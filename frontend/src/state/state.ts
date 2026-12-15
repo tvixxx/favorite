@@ -20,6 +20,7 @@ import type {
   UserProfileResponse,
 } from "@/state/types";
 import { DEFAULT_MAIN_STATE, MAIN_STORE_NAME } from "@/state/constants";
+import { useMoviesStore } from "@/stores/movies/moviesStore";
 import { useUserMoviesStore } from "@/stores/userMovies/userMoviesStore";
 import { useUserListsStore } from "@/stores/userLists/userListsStore";
 import { useNotificationsStore } from "@/stores/notifications/notificationsStore";
@@ -324,6 +325,7 @@ export const useMainStore = defineStore(MAIN_STORE_NAME, () => {
     accessToken.value = null;
     setAuthResult({ status: "guest" });
     state.value.isFetchingUser = false;
+    useMoviesStore().resetSession();
     useUserMoviesStore().resetSession();
     useUserListsStore().resetSession();
     useNotificationsStore().resetSession();

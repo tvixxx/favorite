@@ -3,6 +3,9 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
+  UseGuards,
+  UnauthorizedException,
   HttpStatus,
   Param,
   Patch,
@@ -11,6 +14,7 @@ import {
   Query,
 } from '@nestjs/common';
 import MovieService from './movie.service';
+import { OptionalJwtGuard } from '../common/guards/auth.guard';
 import { CreateMovieRequest, MovieResponse, PatchMovieDto } from './dto';
 import {
   parseCountryFilters,
@@ -65,6 +69,9 @@ export class MovieController {
     description:
       'items — фильмы, total — число совпадений, limit и offset — параметры порции',
   })
+  @ApiQuery({ name: 'missingOnly', required: false, type: Boolean })
+  @Header('Cache-Control', 'private, no-store')
+  @UseGuards(OptionalJwtGuard)
   @Get('page')
   public findPage(
     @Query('q') query?: unknown,
@@ -77,7 +84,11 @@ export class MovieController {
     @Query('offset') offset?: unknown,
     @Query('contentKind') contentKind?: unknown,
     @Query('isSerial') isSerial?: unknown,
+    @Query('missingOnly') missingRaw?: unknown,
+    @Authorized() viewer?: User,
   ): ReturnType<MovieService['findPage']> {
+    const missingOnly = queryBoolean(missingRaw, 'missingOnly');
+    if (missingOnly && !viewer) throw new UnauthorizedException();
     return this.movieService.findPage(
       {
         contentKind: queryEnum(
@@ -95,6 +106,7 @@ export class MovieController {
       queryString(query, 'q'),
       queryInteger(limit, 'limit', 20, 1, 100),
       queryInteger(offset, 'offset', 0, 0, 1_000_000),
+      viewer ? { userId: viewer.id, missingOnly } : undefined,
     );
   }
 

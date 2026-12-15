@@ -23,6 +23,7 @@ import { useMoviesStore, useUserMoviesStore } from "@/stores";
 import type { Movie } from "@/stores/movies/types";
 
 const modelValue = defineModel<boolean>({ required: true });
+const emit = defineEmits<{ membership: [id: string, added: boolean] }>();
 
 const membership = ref<"checking" | "added" | "missing" | "adding" | "error">(
   "checking"
@@ -131,6 +132,15 @@ watch(
   },
   { immediate: true }
 );
+
+watch(membership, (status) => {
+  if (
+    modelValue.value &&
+    props.movieId &&
+    (status === "added" || status === "missing")
+  )
+    emit("membership", props.movieId, status === "added");
+});
 
 watch(modelValue, (open) => {
   if (!open) {

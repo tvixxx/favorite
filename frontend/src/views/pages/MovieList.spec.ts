@@ -30,7 +30,7 @@ vi.mock("@/state/state", () => ({ useMainStore: () => main }));
 vi.mock("@/composable", () => ({
   useFetch: mocks.fetch,
   useEscapeKey: vi.fn(),
-  FETCH_METHOD: { get: "GET", post: "POST", delete: "DELETE" },
+  FETCH_METHOD: { get: "GET", post: "POST", patch: "PATCH", delete: "DELETE" },
 }));
 
 vi.mock("@/constants", async (importOriginal) => ({
@@ -88,6 +88,89 @@ describe("Загрузка коллекции после прямого откр
     wrapper?.unmount();
     disposePinia(getActivePinia()!);
     vi.useRealTimers();
+  });
+
+  it("отмечает серию и отменяет с проверкой версии, не придумывая процент для нескольких сезонов", async () => {
+    const watching = (id: string, seasons: number) => ({
+      ...row(id),
+      watchStatus: "WATCHING",
+      currentEpisode: 2,
+      currentSeason: 1,
+      updatedAt: "2026-01-02T10:00:00Z",
+      lastWatchedAt: "2026-01-01T10:00:00Z",
+      movie: {
+        ...row(id).movie,
+        isSerial: true,
+        episodeCount: 8,
+        seasonCount: seasons,
+      },
+    });
+    let item = watching("1", 1);
+    const writes: unknown[] = [];
+
+    mocks.fetch.mockImplementation(
+      async (
+        url: string,
+        options: { method?: string; data?: Record<string, unknown> } = {}
+      ) => {
+        if (options.method === "PATCH") {
+          writes.push(options.data);
+          item = {
+            ...item,
+            ...options.data,
+            updatedAt: "2026-01-03T10:00:00Z",
+          };
+
+          return { status: 200, data: item };
+        }
+
+        if (url.includes("/page?"))
+          return {
+            status: 200,
+            data: { items: [item, watching("2", 3)], total: 2 },
+          };
+
+        return { status: 200, data: {} };
+      }
+    );
+
+    wrapper = mount(MovieList, {
+      global: {
+        stubs: {
+          MoviePoster: true,
+          BaseIcon: true,
+          CollectionQuickAdd: true,
+          CollectionFiltersBar: true,
+          ConfirmDialog: true,
+        },
+      },
+    });
+
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(1);
+
+    const cards = wrapper.findAll("article");
+
+    expect(cards[0].text()).toContain("серия 2 из 8");
+    expect(cards[1].find(".movie-card__progress").exists()).toBe(false);
+    expect(cards[1].find(".episode-action").exists()).toBe(false);
+    await cards[0].get(".episode-action").trigger("click");
+    await flushPromises();
+    expect(writes).toEqual([
+      expect.objectContaining({
+        currentEpisode: 3,
+        expectedUpdatedAt: "2026-01-02T10:00:00Z",
+      }),
+    ]);
+
+    await wrapper.get('[aria-label="Отменить отметку серии"]').trigger("click");
+    await flushPromises();
+    expect(writes[1]).toMatchObject({
+      currentEpisode: 2,
+      watchStatus: "WATCHING",
+      lastWatchedAt: "2026-01-01T10:00:00Z",
+      expectedUpdatedAt: "2026-01-03T10:00:00Z",
+    });
   });
 
   it("догружает карточки по кнопке и скрывает её после последней порции", async () => {

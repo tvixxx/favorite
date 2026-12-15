@@ -2152,6 +2152,8 @@ export const ActorScalarFieldEnum = {
   id: 'id',
   tvdbId: 'tvdbId',
   name: 'name',
+  originalName: 'originalName',
+  nameAliases: 'nameAliases',
   imageUrl: 'imageUrl',
   imageThumbnailUrl: 'imageThumbnailUrl',
   imageAssetId: 'imageAssetId',

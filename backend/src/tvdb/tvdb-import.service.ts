@@ -1,16 +1,22 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ActorService } from '../actor/actor.service';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import type { CatalogUser } from '../common/utils/catalog-owner';
+import {
+  assertCatalogOwner,
+  type CatalogUser,
+} from '../common/utils/catalog-owner';
 import MovieService from '../movie/movie.service';
 import { UserMovieService } from '../user-movie/user-movie.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TvdbProvider } from './tvdb-provider';
-import { TvdbImportDto } from './tvdb.dto';
+import type { TvdbActorMatchDto, TvdbImportDto } from './tvdb.dto';
+import { linkSelectedActors, previewActorMatches } from './tvdb-actor-links';
 import { CreateMovieRequest } from '../movie/dto/create-movie.dto';
 import { WatchStatus } from '../generated/prisma/enums';
 import { normalizeMovieTitle } from '../common/utils/normalize-movie-title';
@@ -29,6 +35,7 @@ export class TvdbImportService {
     private readonly prisma: PrismaService,
     private readonly movies: MovieService,
     private readonly collection: UserMovieService,
+    private readonly actorService: ActorService,
   ) {}
   public async search(
     query: string,
@@ -64,9 +71,45 @@ export class TvdbImportService {
       };
     });
   }
-  public async preview(type: TvdbType, id: string, user: CatalogUser) {
+  public matchActorName(query: TvdbActorMatchDto, user: CatalogUser) {
     this.provider.assertAvailable();
-    const preview = await this.provider.preview(type, id);
+    return previewActorMatches(
+      this.prisma,
+      [{ id: query.personId, name: query.name }],
+      user,
+    );
+  }
+  public async suggestActorName(
+    id: string,
+    user: CatalogUser,
+  ): Promise<{ name: string | null }> {
+    const actor = await this.prisma.actor.findUnique({
+      where: { id },
+      select: {
+        name: true,
+        originalName: true,
+        tvdbId: true,
+        createdById: true,
+      },
+    });
+    if (!actor) throw new NotFoundException('Актёр не найден');
+    assertCatalogOwner(actor.createdById, user);
+    if (!actor.tvdbId) return { name: null };
+    this.provider.assertAvailable();
+    const [person] = await this.provider.localizeActors([
+      { id: String(actor.tvdbId), name: actor.originalName ?? actor.name },
+    ]);
+    return { name: person.originalName ? person.name : null };
+  }
+
+  public async preview(
+    type: TvdbType,
+    id: string,
+    user: CatalogUser,
+    actorLimit = 15,
+  ) {
+    this.provider.assertAvailable();
+    const preview = await this.provider.preview(type, id, actorLimit);
     const localMatches = await this.movies.titleCandidates(
       preview.title || preview.titleEn || preview.originalTitle,
     );
@@ -82,8 +125,45 @@ export class TvdbImportService {
           }),
         )
       : false;
+    const names = await this.prisma.actor.findMany({
+      where: {
+        tvdbId: { in: preview.actors.map((actor) => Number(actor.id)) },
+      },
+      select: {
+        tvdbId: true,
+        name: true,
+        originalName: true,
+        createdById: true,
+        imageUrl: true,
+        imageThumbnailUrl: true,
+        imageAssetId: true,
+      },
+    });
+    const byId = new Map(names.map((row) => [row.tvdbId, row]));
+    const actors = preview.actors.map((actor) => {
+      const saved = byId.get(Number(actor.id));
+      const original = actor.originalName ?? actor.name;
+      if (!saved) return { ...actor, canEdit: true };
+      const useSaved = !!saved.originalName || saved.name !== original;
+      const name = useSaved ? saved.name : actor.name;
+      const originalName = saved.originalName ?? original;
+      return {
+        ...actor,
+        name,
+        originalName: originalName === name ? undefined : originalName,
+        isLinked: true,
+        canEdit: user.role === 'ADMIN' || saved.createdById === user.id,
+        imageUrl: saved.imageUrl,
+        imageThumbnailUrl: saved.imageThumbnailUrl,
+        imageAssetId: saved.imageAssetId,
+      };
+    });
     return {
       ...preview,
+      actors,
+      actorMatches: bound
+        ? []
+        : await previewActorMatches(this.prisma, actors, user),
       localMatches,
       localMovieId: bound?.id ?? null,
       inCollection,
@@ -125,7 +205,7 @@ export class TvdbImportService {
     const existingId = input.existingMovieId ?? bound?.id;
     const preview = existingId
       ? null
-      : await this.provider.preview(input.type, input.id);
+      : await this.provider.preview(input.type, input.id, input.actorLimit);
     const dto = preview
       ? plainToInstance(CreateMovieRequest, {
           title: (input.title ?? preview.title).trim(),
@@ -164,6 +244,18 @@ export class TvdbImportService {
       }
     }
     if (preview) this.validateProgress(preview, input);
+    const cast = preview?.actors.slice(0, input.actorLimit ?? 15) ?? [];
+    const edits = new Map(
+      (input.actorEdits ?? []).map((edit) => [edit.personId, edit]),
+    );
+    if (
+      edits.size !== (input.actorEdits?.length ?? 0) ||
+      [...edits.keys()].some((id) => !cast.some((actor) => actor.id === id))
+    ) {
+      throw new BadRequestException(
+        'Изменять можно только выбранных актёров без повторов',
+      );
+    }
     const result = await this.prisma.$transaction(
       async (tx) => {
         await lockResource(tx, 'catalog:identity');
@@ -176,19 +268,78 @@ export class TvdbImportService {
           });
         if (!movie && existingId)
           throw new NotFoundException('Карточка не найдена');
+        if (movie && edits.size)
+          throw new ConflictException(
+            'Фильм уже добавлен. Проверьте актёров в каталоге.',
+          );
         if (!movie) {
           if (!preview || !dto)
             throw new BadRequestException('Повторите проверку карточки');
-          for (const actor of preview.actors.slice(0, input.actorLimit ?? 15)) {
+          const linked = await linkSelectedActors(
+            tx,
+            cast.map((actor) => {
+              const name = edits.get(actor.id)?.name;
+              return name
+                ? {
+                    ...actor,
+                    nameAliases: [...(actor.nameAliases ?? []), name],
+                  }
+                : actor;
+            }),
+            user,
+            input.actorLinks,
+          );
+          for (const actor of cast) {
+            const edit = edits.get(actor.id);
+            const localId = linked.get(actor.id);
+            if (localId) {
+              if (edit)
+                await this.actorService.patchInTransaction(
+                  tx,
+                  localId,
+                  edit,
+                  user,
+                );
+              dto.actorIds.push(localId);
+              continue;
+            }
             const stored = await tx.actor.upsert({
               where: { tvdbId: Number(actor.id) },
               update: {},
               create: {
                 tvdbId: Number(actor.id),
                 name: actor.name,
+                originalName: actor.originalName,
+                nameAliases: actor.nameAliases,
                 createdById: user.role === 'ADMIN' ? null : user.id,
               },
             });
+            if (
+              !edit?.name &&
+              actor.originalName &&
+              stored.name === actor.originalName &&
+              !stored.originalName
+            ) {
+              await tx.actor.updateMany({
+                where: {
+                  id: stored.id,
+                  name: actor.originalName,
+                  originalName: null,
+                },
+                data: {
+                  name: actor.name,
+                  originalName: actor.originalName,
+                  nameAliases: actor.nameAliases,
+                },
+              });
+            }
+            if (edit)
+              await this.actorService.patchInTransaction(
+                tx,
+                stored.id,
+                edit,
+                user,
+              );
             dto.actorIds.push(stored.id);
           }
           movie = await this.movies.create(dto, user, tx);

@@ -188,14 +188,20 @@ class MovieService {
     query: string | undefined,
     limit: number,
     offset: number,
+    viewer?: { userId: string; missingOnly?: boolean },
   ): Promise<{
-    items: MovieWithAverageRating[];
+    items: Array<MovieWithAverageRating & { inCollection?: boolean }>;
     total: number;
+    missingTotal?: number;
     limit: number;
     offset: number;
   }> {
-    const where = this.buildWhereClause(filters, query?.trim() || undefined);
-    const [movies, total] = await this.prismaService.$transaction(
+    const base = this.buildWhereClause(filters, query?.trim() || undefined);
+    const missing: Prisma.MovieWhereInput = viewer
+      ? { ...base, userMovies: { none: { userId: viewer.userId } } }
+      : base;
+    const where = viewer?.missingOnly ? missing : base;
+    const [movies, total, missingTotal] = await this.prismaService.$transaction(
       [
         this.prismaService.movie.findMany({
           where,
@@ -209,16 +215,30 @@ class MovieService {
             _count: {
               select: { reviews: { where: { hiddenAt: null } }, actors: true },
             },
+            userMovies: viewer
+              ? {
+                  where: { userId: viewer.userId },
+                  select: { id: true },
+                  take: 1,
+                }
+              : false,
           },
         }),
         this.prismaService.movie.count({ where }),
+        ...(viewer && !viewer.missingOnly
+          ? [this.prismaService.movie.count({ where: missing })]
+          : []),
       ],
       { isolationLevel: 'RepeatableRead' },
     );
-
+    const items = movies.map(({ userMovies, ...movie }) => ({
+      ...movie,
+      ...(viewer ? { inCollection: userMovies.length > 0 } : {}),
+    }));
     return {
-      items: await this.withAverageRatings(movies),
+      items: await this.withAverageRatings(items),
       total,
+      ...(viewer ? { missingTotal: missingTotal ?? total } : {}),
       limit,
       offset,
     };

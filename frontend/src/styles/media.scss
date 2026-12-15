@@ -7,6 +7,12 @@
   }
 }
 
+@mixin mediaMaxHeight($max) {
+  @media (max-height: $max) {
+    @content;
+  }
+}
+
 @mixin mediaMin($min) {
   @media (min-width: $min) {
     @content;

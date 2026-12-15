@@ -46,6 +46,28 @@ describe("Загрузка каталога и предпросмотра", () =
     vi.useRealTimers();
   });
 
+  it("передаёт фильтр серверу и показывает принадлежность и количество новых фильмов", async () => {
+    mocks.fetch.mockResolvedValue({
+      status: 200,
+      data: {
+        ...page(["a"]),
+        items: [{ ...movie("a"), inCollection: false }],
+        missingTotal: 1,
+      },
+    });
+
+    const store = useMoviesStore();
+
+    store.setFilters({ missingOnly: true });
+    await store.fetchMovies();
+    expect(mocks.fetch.mock.calls[0][0]).toContain("missingOnly=true");
+    expect(store.visibleMovies[0].inCollection).toBe(false);
+    expect(store.missingTotal).toBe(1);
+    store.resetSession();
+    expect(store.visibleMovies).toEqual([]);
+    expect(store.missingTotal).toBeNull();
+  });
+
   it("при возврате в течение двух минут сохраняет загруженные страницы без нового запроса", async () => {
     mocks.fetch.mockResolvedValueOnce({ status: 200, data: page(["one"], 2) });
     mocks.fetch.mockResolvedValueOnce({

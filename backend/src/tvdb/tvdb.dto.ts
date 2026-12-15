@@ -1,3 +1,5 @@
+import { PickType } from '@nestjs/mapped-types';
+import { CreateActorDto } from '../actor/dto/create-actor.dto';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -46,6 +48,14 @@ export class TvdbIdentityDto {
   public id: string;
   @IsIn(['movie', 'series']) public type: TvdbType;
 }
+export class TvdbPreviewDto extends TvdbIdentityDto {
+  @ValidateIf((_o, v: unknown) => v !== undefined)
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  public actorLimit?: number;
+}
 export class TvdbCollectionDto {
   @ValidateIf((_o, v: unknown) => v !== undefined)
   @IsEnum(WatchStatus)
@@ -64,7 +74,56 @@ export class TvdbCollectionDto {
   @Max(MAX_SEASONS)
   public currentSeason?: number;
 }
+class TvdbActorLink {
+  @IsString()
+  @ValidateBy({ name: 'personId', validator: { validate: isTvdbId } })
+  public personId: string;
+
+  @IsUUID('4')
+  public actorId: string;
+}
+
+export class TvdbActorMatchDto extends PickType(TvdbActorLink, [
+  'personId',
+] as const) {
+  @IsString()
+  @Matches(/[а-яё]/i)
+  @MaxLength(200)
+  @PlainText()
+  public name: string;
+}
+
+class TvdbActorEdit extends PickType(CreateActorDto, [
+  'imageAssetId',
+  'imageUrl',
+] as const) {
+  @IsString()
+  @ValidateBy({ name: 'personId', validator: { validate: isTvdbId } })
+  public personId: string;
+
+  @ValidateIf((_o, v: unknown) => v !== undefined)
+  @IsString()
+  @Matches(/[а-яё]/i)
+  @MaxLength(200)
+  @PlainText()
+  public name?: string;
+}
+
 export class TvdbImportDto extends TvdbIdentityDto {
+  @ValidateIf((_o, v: unknown) => v !== undefined)
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => TvdbActorEdit)
+  public actorEdits?: TvdbActorEdit[];
+
+  @ValidateIf((_o, v: unknown) => v !== undefined)
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => TvdbActorLink)
+  public actorLinks?: TvdbActorLink[];
+
   @ValidateIf((_o, v: unknown) => v !== undefined)
   @IsInt()
   @Min(1)

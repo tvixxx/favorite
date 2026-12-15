@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { message } from "ant-design-vue";
+import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
+import { isApiConflictError } from "@/services/api";
 import { type UserMovie, useUserMoviesStore, WatchStatus } from "@/stores";
 import { useMainStore } from "@/state/state";
 import { FALLBACK_IMAGE_URL } from "@/constants/movies";
@@ -135,7 +137,12 @@ const handleImageError = (movieId: string) => {
 const watchProgressPercent = (item: UserMovie): number => {
   const { movie } = item;
 
-  if (movie.isSerial && movie.episodeCount && item.currentEpisode) {
+  if (
+    movie.isSerial &&
+    movie.seasonCount === 1 &&
+    movie.episodeCount &&
+    item.currentEpisode
+  ) {
     return Math.min(
       100,
       Math.round((item.currentEpisode / movie.episodeCount) * 100)
@@ -146,6 +153,85 @@ const watchProgressPercent = (item: UserMovie): number => {
     ? 100
     : 0;
 };
+
+const episodeSaving = ref("");
+const lastEpisode = ref<{ before: UserMovie; after: UserMovie } | null>(null);
+let disposed = false;
+let undoTimer: ReturnType<typeof setTimeout>;
+const canAdvance = (item: UserMovie): boolean =>
+  item.movie.isSerial &&
+  item.watchStatus === WatchStatus.WATCHING &&
+  item.movie.seasonCount === 1 &&
+  !!item.movie.episodeCount &&
+  (item.currentSeason ?? 0) <= 1 &&
+  (item.currentEpisode ?? 0) < item.movie.episodeCount &&
+  !!item.updatedAt;
+
+function episodeLabel(item: UserMovie): string {
+  const season = item.currentSeason || (item.movie.seasonCount === 1 ? 1 : "—");
+  const total =
+    item.movie.seasonCount === 1 && item.movie.episodeCount
+      ? " из " + item.movie.episodeCount
+      : "";
+
+  return `Сезон ${season} · серия ${item.currentEpisode ?? 0}${total}`;
+}
+
+function nextLabel(item: UserMovie): string {
+  const next = (item.currentEpisode ?? 0) + 1;
+
+  return next === item.movie.episodeCount
+    ? "Завершить сериал"
+    : `Отметить ${next}-ю серию`;
+}
+
+async function changeEpisode(
+  item: UserMovie,
+  restore?: UserMovie
+): Promise<void> {
+  if (
+    episodeSaving.value ||
+    !item.updatedAt ||
+    !userId.value ||
+    (!restore && !canAdvance(item))
+  )
+    return;
+
+  const owner = userId.value;
+
+  episodeSaving.value = item.movieId;
+  try {
+    const updated = await userMoviesStore.updateUserMovie(owner, item.movieId, {
+      expectedUpdatedAt: item.updatedAt,
+      ...(restore
+        ? {
+            watchStatus: restore.watchStatus,
+            currentSeason: restore.currentSeason,
+            currentEpisode: restore.currentEpisode,
+            startedAt: restore.startedAt,
+            lastWatchedAt: restore.lastWatchedAt,
+          }
+        : { currentSeason: 1, currentEpisode: (item.currentEpisode ?? 0) + 1 }),
+    });
+
+    if (disposed || userId.value !== owner) return;
+    clearTimeout(undoTimer);
+    lastEpisode.value = restore ? null : { before: item, after: updated };
+    if (!restore)
+      undoTimer = setTimeout(() => {
+        lastEpisode.value = null;
+      }, 12000);
+  } catch (error) {
+    if (disposed || userId.value !== owner) return;
+    if (isApiConflictError(error)) {
+      lastEpisode.value = null;
+      message.warning("Прогресс уже изменился. Обновляем коллекцию.");
+      await userMoviesStore.fetchUserMovies(owner).catch(() => undefined);
+    } else message.error("Не удалось изменить прогресс. Попробуйте ещё раз.");
+  } finally {
+    episodeSaving.value = "";
+  }
+}
 
 const removal = ref<UserMovie | null>(null);
 const isRemoving = ref(false);
@@ -174,6 +260,8 @@ const confirmRemoval = async (): Promise<void> => {
   try {
     await userMoviesStore.removeUserMovie(userId.value, item.movieId);
     removal.value = null;
+    if (lastEpisode.value?.after.movieId === item.movieId)
+      lastEpisode.value = null;
     message.success(`${item.movie.title} удален`);
   } catch {
     message.error(`Не удалось удалить: ${item.movie.title}`);
@@ -334,6 +422,8 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  disposed = true;
+  clearTimeout(undoTimer);
   // Сбрасываем общий стор-стейт поиска/фильтров, иначе он «протекает» на другие
   // страницы (напр. в Избранное) и показывает 0 результатов при возврате.
   userMoviesStore.clearSearch();
@@ -363,7 +453,10 @@ watch(
 </script>
 
 <template>
-  <div class="movie-list">
+  <div
+    class="movie-list"
+    :class="{ 'movie-list--tools': showQuickAdd || showWatchTonight }"
+  >
     <div class="movie-list__content">
       <CollectionFiltersBar
         :filters="userMoviesStore.filters"
@@ -372,6 +465,24 @@ watch(
         :result-count="totalMovies"
         @update:filters="handleFiltersUpdate"
       />
+      <div v-if="lastEpisode" class="movie-list__undo" role="status">
+        <span
+          >{{ lastEpisode.after.movie.title }} ·
+          {{
+            lastEpisode.after.watchStatus === WatchStatus.COMPLETED
+              ? "Сериал просмотрен"
+              : "Отмечена серия " + lastEpisode.after.currentEpisode
+          }}</span
+        >
+        <button
+          type="button"
+          aria-label="Отменить отметку серии"
+          :disabled="!!episodeSaving"
+          @click="changeEpisode(lastEpisode.after, lastEpisode.before)"
+        >
+          Отменить
+        </button>
+      </div>
       <StateBlock
         v-if="userMoviesStore.isError"
         v-bind="STATE_PRESETS.collectionError"
@@ -389,7 +500,14 @@ watch(
 
       <StateBlock v-else-if="!totalMovies" v-bind="collectionEmptyState" />
 
-      <div v-else class="movie-list__grid">
+      <div
+        v-else
+        class="movie-list__grid"
+        :class="{
+          'movie-list__grid--watching':
+            userMoviesStore.filters.watchStatus === WatchStatus.WATCHING,
+        }"
+      >
         <MovieCard
           v-for="item in userMoviesStore.visibleUserMovies"
           :key="item.id"
@@ -401,13 +519,38 @@ watch(
           :progress-percent="watchProgressPercent(item)"
           :favorite="item.isFavorite"
           deletable
+          :horizontal="
+            userMoviesStore.filters.watchStatus === WatchStatus.WATCHING
+          "
+          :busy="episodeSaving === item.movieId"
           @open="goToMovie(item)"
           @toggle-favorite="
             item.isFavorite ? removeFromFavorite(item) : addToFavorite(item)
           "
           @delete="removeMovie(item)"
           @poster-error="handleImageError(item.movieId)"
-        />
+        >
+          <template
+            v-if="
+              item.movie.isSerial && item.watchStatus === WatchStatus.WATCHING
+            "
+          >
+            <p class="episode-info">{{ episodeLabel(item) }}</p>
+            <button
+              v-if="canAdvance(item)"
+              type="button"
+              class="episode-action"
+              :aria-label="nextLabel(item) + ' · ' + item.movie.title"
+              :disabled="!!episodeSaving"
+              :aria-busy="episodeSaving === item.movieId"
+              @click.stop="changeEpisode(item)"
+            >
+              <BaseIcon name="ph:check" :width="16" :height="16" />{{
+                nextLabel(item)
+              }}
+            </button>
+          </template>
+        </MovieCard>
       </div>
 
       <div
@@ -447,18 +590,89 @@ watch(
 @use "@/styles/card" as *;
 @use "@/styles/antd-overrides" as *;
 
+.episode-info {
+  font-size: 13px;
+  margin: 6px 0 0;
+  color: var(--fv-color-link);
+}
+.episode-action,
+.movie-list__undo button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  min-height: 44px;
+  color: var(--fv-color-link);
+  background: transparent;
+  &:disabled {
+    opacity: 0.55;
+    cursor: wait;
+  }
+}
+.episode-action {
+  margin-top: 9px;
+  padding: 6px 8px;
+  width: 100%;
+  border-radius: var(--fv-radius-sm);
+  background: var(--fv-color-bg-active-soft);
+  svg {
+    flex-shrink: 0;
+  }
+}
 .movie-list {
   width: 100%;
   display: flex;
   flex-direction: column;
   overflow-x: hidden;
 
+  &__undo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 14px;
+    background: var(--fv-color-positive-soft);
+    border-radius: var(--fv-radius-sm);
+    color: var(--fv-color-text-primary);
+    margin-block: 12px;
+    overflow-wrap: anywhere;
+    button {
+      flex-shrink: 0;
+    }
+  }
+
   &__content {
     @include pageContentContainer;
   }
 
+  &--tools &__content {
+    padding-bottom: 4.5rem;
+  }
+
   &__grid {
     @include cardsGrid;
+
+    &--watching {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+      gap: 16px;
+      margin-top: 20px;
+
+      .episode-info {
+        margin-top: 9px;
+        font-size: 14px;
+      }
+
+      .episode-action {
+        max-width: 240px;
+        background: var(--fv-color-brand);
+        color: #fff;
+      }
+    }
 
     @include mediaMax($tablet) {
       margin-bottom: 0;

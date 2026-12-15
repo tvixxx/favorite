@@ -62,7 +62,8 @@ const catalogueEnabled = ref(false);
 const addMode = shallowRef<"manual" | "search" | null>(null);
 const showMinLoading = useMinLoading(() => addMode.value === null, 300);
 const showSearchSkeleton = computed(
-  () => showMinLoading.value && (addMode.value === null || catalogueEnabled.value)
+  () =>
+    showMinLoading.value && (addMode.value === null || catalogueEnabled.value)
 );
 const capabilityRequest = new AbortController();
 
@@ -91,8 +92,48 @@ const posterSelection = ref<ImageSelection | null>(null);
 const posterUploading = ref(false);
 const posterSeed = Math.random().toString(36).slice(2);
 let actorSelectionRevision = 0;
+const actorQuery = ref("");
+const actorQueryReady = ref("");
+const actorSearching = ref(false);
+const newActorPrefix = "new-actor:";
+let actorSearchTimer: ReturnType<typeof setTimeout>;
+let actorSearchRevision = 0;
+
+function onActorScroll(event: UIEvent): void {
+  const box = event.target;
+
+  if (actorSearching.value || !(box instanceof HTMLElement)) return;
+  if (box.scrollHeight - box.scrollTop - box.clientHeight < 60)
+    void actorsStore
+      .loadMorePickerActors()
+      .catch(() => message.error("Не удалось загрузить ещё актёров"));
+}
+
+const searchActors = (query: string): void => {
+  actorQuery.value = query;
+
+  const revision = ++actorSearchRevision;
+
+  clearTimeout(actorSearchTimer);
+  actorSearching.value = true;
+  actorQueryReady.value = "";
+  actorSearchTimer = setTimeout(async () => {
+    try {
+      await actorsStore.fetchActorsForPickers(query, formData.actorIds);
+      if (revision === actorSearchRevision)
+        actorQueryReady.value = query.trim();
+    } catch {
+      if (revision === actorSearchRevision)
+        message.error("Не удалось загрузить актёров");
+    } finally {
+      if (revision === actorSearchRevision) actorSearching.value = false;
+    }
+  }, 250);
+};
 
 onBeforeUnmount(() => {
+  clearTimeout(actorSearchTimer);
+  actorSearchRevision += 1;
   actorSelectionRevision += 1;
 });
 
@@ -109,7 +150,15 @@ const handleActorSelection = async (selectedValues: string[]) => {
 
     if (!uuidRegex.test(value)) {
       try {
-        const newActor = await actorsStore.addActorByName(value);
+        const explicit = value.startsWith(newActorPrefix);
+        const name = explicit ? value.slice(newActorPrefix.length) : value;
+        const newActor = await actorsStore.addActorByName(
+          name,
+          explicit &&
+            actorsStore.pickerActors.some(
+              (a) => !formData.actorIds.includes(a.id)
+            )
+        );
 
         if (revision !== actorSelectionRevision) {
           return;
@@ -121,7 +170,9 @@ const handleActorSelection = async (selectedValues: string[]) => {
           return;
         }
 
-        message.error(`Не удалось добавить актера: ${value}`);
+        message.error(
+          "Не удалось добавить актёра. Повторите поиск и проверьте совпадения."
+        );
       }
     } else {
       processedValues.push(value);
@@ -131,6 +182,7 @@ const handleActorSelection = async (selectedValues: string[]) => {
   if (revision === actorSelectionRevision) {
     formData.actorIds = [...new Set(processedValues)];
     isActorResolving.value = false;
+    if (actorQuery.value) searchActors("");
   }
 };
 
@@ -493,20 +545,64 @@ const addNewMovie = async () => {
                   />
                   <a-select
                     v-model:value="formData.actorIds"
-                    mode="tags"
+                    mode="multiple"
+                    show-search
+                    :filter-option="false"
+                    :search-value="actorQuery"
                     placeholder="Выберите или введите актёров"
                     size="large"
-                    :loading="actorsStore.isPickerLoading || isActorResolving"
-                    :disabled="actorsStore.isPickerLoading || isSubmitting"
+                    :loading="
+                      actorSearching ||
+                      actorsStore.isPickerLoading ||
+                      isActorResolving
+                    "
+                    :disabled="isSubmitting || isActorResolving"
+                    :not-found-content="
+                      actorSearching ? 'Ищем…' : 'Введите имя актёра'
+                    "
+                    @popup-scroll="onActorScroll"
+                    @search="searchActors"
                     @change="handleActorSelection"
                   >
                     <a-select-option
                       v-for="actor in actorsStore.pickerActors"
                       :key="actor.id"
                       :value="actor.id"
+                      :disabled="
+                        actorSearching && !formData.actorIds.includes(actor.id)
+                      "
                     >
-                      {{ actor.name }}
+                      {{ actor.name
+                      }}{{
+                        actor.originalName && actor.originalName !== actor.name
+                          ? " · " + actor.originalName
+                          : ""
+                      }}
+                      <small
+                        v-if="
+                          actor.movies?.length &&
+                          !formData.actorIds.includes(actor.id)
+                        "
+                      >
+                        · {{ actor.movies[0].title }}</small
+                      >
                     </a-select-option>
+                    <a-select-option
+                      v-if="
+                        actorQueryReady &&
+                        actorQueryReady.length <= 200 &&
+                        !actorSearching
+                      "
+                      :value="newActorPrefix + actorQueryReady"
+                      >{{
+                        actorsStore.pickerActors.some(
+                          (a) => !formData.actorIds.includes(a.id)
+                        )
+                          ? "Другой человек"
+                          : "Создать актёра"
+                      }}
+                      «{{ actorQueryReady }}»</a-select-option
+                    >
                   </a-select>
                 </div>
               </a-form-item>

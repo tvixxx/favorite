@@ -3,8 +3,15 @@ import {
   blurAfterTouchSelect,
   selectPopupContainer,
 } from "@/utils/touchSelect";
-import { computed, reactive, ref } from "vue";
-import type { TvdbPreview } from "@/services/tvdb";
+import { computed, reactive, ref, shallowRef, onBeforeUnmount } from "vue";
+import {
+  previewTvdb,
+  type TvdbPreview,
+  type TvdbActorDraft,
+  type TvdbCastMember,
+} from "@/services/tvdb";
+import TvdbActorEditor from "./TvdbActorEditor.vue";
+import { discardImage } from "@/services/media";
 import { prepareTvdbImport } from "@/services/tvdb-form";
 import CountryFilter from "@/components/Countries/CountryFilter.vue";
 import WatchStatusSelect from "@/components/WatchStatusSelect/WatchStatusSelect.vue";
@@ -55,8 +62,12 @@ const confirmDistinct = ref(false);
 const distinctReason = ref("");
 const actorLimit = ref(15);
 const allActors = ref(false);
+const cast = shallowRef(props.preview.actors);
+const candidates = shallowRef(props.preview.actorMatches);
+const checkingCast = ref(false);
+const castCheck = ref<"idle" | "changed" | "failed" | "checked">("idle");
 const selectedActors = computed(() =>
-  props.preview.actors.slice(
+  cast.value.slice(
     0,
     allActors.value ? props.preview.actors.length : actorLimit.value
   )
@@ -65,7 +76,140 @@ const remainingActors = computed(
   () => props.preview.actors.length - selectedActors.value.length
 );
 
+const actorChoices = reactive<Record<string, string>>({});
+const drafts = reactive<Record<string, TvdbActorDraft>>({});
+const castMatches = computed(() =>
+  selectedActors.value.flatMap((actor) => {
+    if (actor.isLinked) return [];
+
+    const choices =
+      candidates.value?.filter((c) => c.personId === actor.id) ?? [];
+
+    for (const match of drafts[actor.id]?.matches ?? []) {
+      if (!choices.some((c) => c.actorId === match.actorId))
+        choices.push(match);
+    }
+
+    return choices.length ? [{ actor, choices }] : [];
+  })
+);
+
+const editingActor = shallowRef<TvdbCastMember | null>(null);
+const displayedName = (actor: TvdbCastMember) =>
+  drafts[actor.id]?.name ?? actor.name;
+const untranslated = computed(() =>
+  selectedActors.value.filter((a) => !/[а-яё]/i.test(displayedName(a)))
+);
+const castNotice = computed(() => {
+  if (castCheck.value === "changed")
+    return "Состав изменился. Откройте предпросмотр заново.";
+  if (castCheck.value === "failed")
+    return "Не удалось обновить переводы. Вы можете продолжить с текущими именами.";
+  if (castCheck.value !== "checked") return "";
+  if (!untranslated.value.length) return "Все имена указаны на русском.";
+
+  const hint = untranslated.value.some((actor) => actor.canEdit !== false)
+    ? "Нажмите на имя, чтобы заполнить его вручную."
+    : "Изменить оставшиеся имена может автор или администратор.";
+
+  return `Осталось без русского имени: ${untranslated.value.length} из ${selectedActors.value.length}. ${hint}`;
+});
+const actorLabel = (actor: TvdbCastMember) => {
+  const name = displayedName(actor);
+  const original = actor.originalName || actor.name;
+
+  return original !== name ? `${name} (${original})` : name;
+};
+
+function saveActorDraft(draft: TvdbActorDraft): void {
+  const actor = editingActor.value;
+
+  if (!actor) return;
+
+  if (drafts[actor.id]?.name !== draft.name) delete actorChoices[actor.id];
+
+  const old = drafts[actor.id]?.photo?.assetId;
+
+  if (old && old !== draft.photo?.assetId)
+    void discardImage(old).catch(() => undefined);
+  if (draft.name || draft.photo !== undefined) drafts[actor.id] = draft;
+  else delete drafts[actor.id];
+  editingActor.value = null;
+}
+
+function castEdits() {
+  return selectedActors.value.flatMap((actor) => {
+    const draft = drafts[actor.id];
+
+    if (!draft || actor.canEdit === false) return [];
+
+    return [
+      {
+        personId: actor.id,
+        ...(draft.name ? { name: draft.name } : {}),
+        ...(draft.photo === undefined
+          ? {}
+          : draft.photo?.assetId
+          ? { imageAssetId: draft.photo.assetId }
+          : { imageUrl: draft.photo?.url ?? null }),
+      },
+    ];
+  });
+}
+
+let castRequest: AbortController | undefined;
+
+onBeforeUnmount(() => castRequest?.abort());
+
+async function refreshCast(): Promise<void> {
+  if (checkingCast.value || props.busy) return;
+  checkingCast.value = true;
+  castCheck.value = "idle";
+
+  const request = new AbortController();
+
+  castRequest = request;
+  try {
+    const next = await previewTvdb(
+      props.preview,
+      request.signal,
+      selectedActors.value.length
+    );
+
+    if (request.signal.aborted) return;
+    if (
+      next.actors.length !== cast.value.length ||
+      next.actors.some((a, i) => a.id !== cast.value[i].id)
+    ) {
+      castCheck.value = "changed";
+
+      return;
+    }
+
+    cast.value = next.actors.map((a, i) => {
+      const previous = cast.value[i];
+
+      if (!a.originalName && previous.originalName)
+        return {
+          ...a,
+          name: previous.name,
+          originalName: previous.originalName,
+        };
+
+      return a;
+    });
+
+    candidates.value = next.actorMatches;
+    castCheck.value = "checked";
+  } catch {
+    if (!request.signal.aborted) castCheck.value = "failed";
+  } finally {
+    checkingCast.value = false;
+  }
+}
+
 function submit(): void {
+  if (checkingCast.value || props.busy || editingActor.value) return;
   error.value = "";
   try {
     const payload = prepareTvdbImport(
@@ -75,8 +219,32 @@ function submit(): void {
       existingId.value || undefined
     );
 
-    if (!existingId.value && selectedActors.value.length)
+    if (!existingId.value && selectedActors.value.length) {
       payload.actorLimit = selectedActors.value.length;
+
+      const changes = castEdits();
+
+      if (changes.length) payload.actorEdits = changes;
+    }
+
+    if (!existingId.value && castMatches.value.length) {
+      const links = castMatches.value.flatMap(({ actor, choices }) => {
+        const actorId = actorChoices[actor.id];
+
+        if (
+          actorId !== "" &&
+          !choices.some((choice) => choice.actorId === actorId)
+        )
+          throw new Error("Проверьте совпадения актёров перед добавлением");
+
+        return actorId ? [{ personId: actor.id, actorId }] : [];
+      });
+
+      if (new Set(links.map((l) => l.actorId)).size !== links.length)
+        throw new Error("Выберите отдельную карточку для каждого актёра");
+      if (links.length) payload.actorLinks = links;
+    }
+
     if (!existingId.value && props.isAdmin && confirmDistinct.value) {
       if (distinctReason.value.trim().length < 10)
         throw new Error("Объясните различие произведений, минимум 10 символов");
@@ -290,14 +458,95 @@ function toggleGenre(genre: string): void {
               Добавить ещё {{ Math.min(10, remainingActors) }}
             </button>
           </div>
-          <p class="tvdb-confirm__cast">
-            {{ selectedActors.map((actor) => actor.name).join(", ") }}
+          <p
+            v-if="selectedActors.some((actor) => actor.canEdit !== false)"
+            class="tvdb-hint"
+          >
+            Нажмите на имя с карандашом, чтобы указать русское написание или
+            фото.
           </p>
-          <p class="tvdb-hint">
-            Выбранные актёры сохранятся вместе с произведением. Уже имеющиеся
-            записи будут использованы повторно.
+          <p v-else class="tvdb-hint">
+            Изменить имена и фотографии может автор или администратор.
+          </p>
+          <div class="tvdb-confirm__cast">
+            <template v-for="actor in selectedActors" :key="actor.id">
+              <span
+                v-if="actor.canEdit === false"
+                class="cast-person cast-person--locked"
+                title="Изменить может автор или администратор"
+                >{{ actorLabel(actor) }}</span
+              >
+              <button
+                v-else
+                type="button"
+                class="cast-person"
+                :class="{ 'cast-person--edited': drafts[actor.id] }"
+                :disabled="checkingCast || busy"
+                :aria-label="'Изменить актёра ' + displayedName(actor)"
+                @click="editingActor = actor"
+              >
+                <img
+                  v-if="drafts[actor.id]?.photo?.url"
+                  :src="
+                    drafts[actor.id]?.photo?.thumbnailUrl ||
+                    drafts[actor.id]?.photo?.url
+                  "
+                  alt=""
+                />
+                <span>{{ actorLabel(actor) }}</span>
+                <BaseIcon
+                  :name="drafts[actor.id] ? 'ph:check' : 'ph:pencil-simple'"
+                  :width="16"
+                  :height="16"
+                />
+              </button>
+            </template>
+          </div>
+          <button
+            v-if="untranslated.length"
+            type="button"
+            class="tvdb-link"
+            aria-label="Обновить переводы актёров"
+            :disabled="checkingCast || busy"
+            @click="refreshCast"
+          >
+            {{ checkingCast ? "Проверяем…" : "Обновить переводы актёров" }}
+          </button>
+          <p v-if="castNotice" class="tvdb-hint" role="status">
+            {{ castNotice }}
           </p>
         </AppDisclosure>
+        <fieldset
+          v-for="{ actor, choices } in castMatches"
+          :key="actor.id"
+          class="tvdb-actor-match"
+        >
+          <legend>{{ displayedName(actor) }} · возможное совпадение</legend>
+          <p class="tvdb-hint">
+            Если это тот же человек, выберите карточку для привязки к TheTVDB.
+            Сохраним её фильмы и применим ваши правки при добавлении.
+          </p>
+          <label v-for="candidate in choices" :key="candidate.actorId">
+            <input
+              v-model="actorChoices[actor.id]"
+              type="radio"
+              :name="'person-' + actor.id"
+              :value="candidate.actorId"
+            />
+            {{ candidate.name
+            }}{{
+              candidate.movies.length ? " · " + candidate.movies.join(", ") : ""
+            }}
+          </label>
+          <label
+            ><input
+              v-model="actorChoices[actor.id]"
+              type="radio"
+              :name="'person-' + actor.id"
+              value=""
+            />Другой человек · создать отдельную карточку</label
+          >
+        </fieldset>
       </template>
       <AppDisclosure
         v-if="isAdmin && !existingId"
@@ -380,12 +629,21 @@ function toggleGenre(genre: string): void {
           class="cm-footer__submit"
           type="primary"
           html-type="submit"
+          :disabled="checkingCast"
           :loading="busy"
           ><BaseIcon name="ph:plus" :width="18" :height="18" />Добавить</AButton
         >
       </div>
     </fieldset>
   </form>
+  <TvdbActorEditor
+    v-if="editingActor"
+    :key="editingActor.id"
+    :actor="editingActor"
+    :draft="drafts[editingActor.id]"
+    @close="editingActor = null"
+    @apply="saveActorDraft"
+  />
 </template>
 
 <style scoped lang="scss">
@@ -481,6 +739,9 @@ function toggleGenre(genre: string): void {
   }
 
   &__cast {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     line-height: 1.6;
     margin: 12px 0;
     overflow-wrap: anywhere;
@@ -497,6 +758,44 @@ function toggleGenre(genre: string): void {
   }
 
   :deep(.ant-select-arrow) {
+    color: var(--fv-color-text-secondary);
+  }
+}
+
+.cast-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: var(--fv-radius-sm);
+  border: 1px solid var(--fv-color-border);
+  background: var(--fv-color-bg-primary);
+  color: var(--fv-color-text-primary);
+  font: inherit;
+  text-align: left;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  svg {
+    color: var(--fv-color-link);
+    flex: none;
+  }
+  img {
+    width: 26px;
+    height: 26px;
+    object-fit: cover;
+    border-radius: 50%;
+  }
+  &:hover:not(:disabled):not(.cast-person--locked) {
+    border-color: var(--fv-color-accent);
+  }
+  &--edited {
+    background: var(--fv-color-positive-soft);
+  }
+  &--locked {
+    cursor: default;
     color: var(--fv-color-text-secondary);
   }
 }
@@ -535,6 +834,29 @@ function toggleGenre(genre: string): void {
     background: var(--fv-color-text-primary);
     border-color: transparent;
     color: var(--fv-color-bg-primary);
+  }
+}
+
+.tvdb-actor-match {
+  min-width: 0;
+  padding: 12px 16px;
+  margin: 12px 0;
+  border: 1px solid var(--fv-color-border);
+  border-radius: var(--fv-radius-md);
+  overflow-wrap: anywhere;
+  legend {
+    font-weight: 500;
+    max-width: 100%;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  input {
+    accent-color: var(--fv-color-brand);
   }
 }
 

@@ -16,6 +16,7 @@ import {
   tvdbText,
   tvdbIdText,
 } from './tvdb-mapping';
+import { isPlainText } from '../common/validation/plain-text';
 import type { TvdbCandidate, TvdbPreview, TvdbType } from './tvdb.types';
 
 @Injectable()
@@ -23,6 +24,10 @@ export class TvdbProvider {
   private readonly logger = new Logger(TvdbProvider.name);
   private readonly enabled: boolean;
   private readonly key: string;
+  private readonly people = new TtlCache<{
+    name: string;
+    aliases: string[];
+  }>(24 * 60 * 60 * 1000);
   private readonly tokens = new TtlCache<string>(20 * 60 * 60 * 1000);
   private readonly responses = new TtlCache<unknown>(5 * 60 * 1000);
   private readonly previews = new TtlCache<TvdbPreview>(5 * 60 * 1000);
@@ -81,6 +86,7 @@ export class TvdbProvider {
   private async request(
     path: string,
     payload?: object,
+    signal?: AbortSignal,
   ): Promise<Record<string, unknown>> {
     this.assertAvailable();
     const headers: Record<string, string> = {
@@ -105,7 +111,7 @@ export class TvdbProvider {
         headers,
         body: payload ? JSON.stringify(payload) : undefined,
         redirect: 'error',
-        signal: AbortSignal.timeout(8000),
+        signal: signal ?? AbortSignal.timeout(8000),
       });
       if (response.status === 404)
         throw new NotFoundException('Карточка или перевод TheTVDB не найдены');
@@ -210,9 +216,85 @@ export class TvdbProvider {
         Number(b.year === year) - Number(a.year === year),
     );
   }
-  public async preview(type: TvdbType, id: string): Promise<TvdbPreview> {
+  private async personName(id: string, signal: AbortSignal) {
+    try {
+      return await this.people.wrap(id, async () => {
+        const response = await this.request(
+          `people/${id}/translations/rus`,
+          undefined,
+          signal,
+        );
+        if (!response.data) throw new NotFoundException();
+        const row = tvdbObject(response.data);
+        const name = tvdbText(row.name);
+        if (
+          (row.language && row.language !== 'rus') ||
+          !/[а-яё]/i.test(name) ||
+          name.length > 200 ||
+          !isPlainText(name)
+        )
+          throw new NotFoundException();
+        const aliases = Array.isArray(row.aliases)
+          ? row.aliases
+              .map(tvdbText)
+              .filter(
+                (value) =>
+                  value &&
+                  value !== name &&
+                  value.length <= 200 &&
+                  isPlainText(value),
+              )
+              .slice(0, 20)
+          : [];
+        return { name, aliases: [...new Set(aliases)] };
+      });
+    } catch (error) {
+      // Пустой ответ не должен блокировать повторную проверку перевода.
+      if (error instanceof NotFoundException) return null;
+      throw error;
+    }
+  }
+
+  public async localizeActors(
+    actors: TvdbPreview['actors'],
+  ): Promise<TvdbPreview['actors']> {
+    const result = [...actors];
+    const pending = actors.entries();
+    const deadline = AbortSignal.timeout(2500);
+    const worker = async (): Promise<void> => {
+      for (const [index, actor] of pending) {
+        if (deadline.aborted) return;
+        try {
+          const translation = await this.personName(actor.id, deadline);
+          if (translation && translation.name !== actor.name) {
+            result[index] = {
+              ...actor,
+              name: translation.name,
+              originalName: actor.name,
+              nameAliases: translation.aliases.filter(
+                (name) => name !== actor.name,
+              ),
+            };
+          }
+        } catch {
+          // Недоступность переводов не мешает загрузить произведение.
+          return;
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(3, actors.length) }, worker),
+    );
+    return result;
+  }
+
+  public async preview(
+    type: TvdbType,
+    id: string,
+    actorLimit = 15,
+  ): Promise<TvdbPreview> {
     this.assertAvailable();
-    return this.previews.wrap(`${type}:${id}`, async () => {
+    const preview = await this.previews.wrap(`${type}:${id}`, async () => {
       const base = `${type === 'movie' ? 'movies' : 'series'}/${id}`;
       const record = await this.data(`${base}/extended`);
       const translation = async (language: string): Promise<unknown> => {
@@ -230,6 +312,13 @@ export class TvdbProvider {
         Object.assign(result, await this.countEpisodes(id));
       return result;
     });
+    const translated = await this.localizeActors(
+      preview.actors.slice(0, actorLimit),
+    );
+    return {
+      ...preview,
+      actors: [...translated, ...preview.actors.slice(actorLimit)],
+    };
   }
   public async countEpisodes(
     id: string,

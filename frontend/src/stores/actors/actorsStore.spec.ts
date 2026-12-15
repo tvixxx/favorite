@@ -80,8 +80,69 @@ describe("Поиск и выбор актёров", () => {
     const store = useActorsStore();
 
     await store.fetchActorsForPickers();
+    expect(store.pickerActors).toHaveLength(100);
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+    await store.loadMorePickerActors();
     expect(store.pickerActors).toHaveLength(101);
     expect(store.pickerActors[100].id).toBe("actor-100");
+  });
+
+  it("находит человека за пределами первой выборки и не создаёт дубль по оригинальному имени", async () => {
+    const actor = { id: "501", name: "Асами Сэто", originalName: "Asami Seto" };
+
+    mocks.fetch.mockResolvedValue({
+      status: 200,
+      data: { items: [actor], total: 1 },
+    });
+
+    const store = useActorsStore();
+
+    await store.fetchActorsForPickers("Seto");
+    expect(
+      new URL(
+        mocks.fetch.mock.calls[0][0],
+        "http://localhost"
+      ).searchParams.get("q")
+    ).toBe("Seto");
+
+    expect((await store.addActorByName("Asami Seto")).id).toBe("501");
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+  });
+
+  it("при смене запроса оставляет выбранные имена и игнорирует запоздавшие результаты", async () => {
+    const store = useActorsStore();
+    const selected = { id: "keep", name: "Том Хэнкс" };
+
+    mocks.fetch.mockResolvedValueOnce({
+      status: 200,
+      data: { items: [selected], total: 1 },
+    });
+
+    await store.fetchActorsForPickers();
+
+    let finish!: (v: unknown) => void;
+
+    mocks.fetch
+      .mockReturnValueOnce(
+        new Promise((r) => {
+          finish = r;
+        })
+      )
+      .mockResolvedValueOnce({
+        status: 200,
+        data: { items: [{ id: "current", name: "Асами Сэто" }], total: 1 },
+      });
+
+    const old = store.fetchActorsForPickers("first", ["keep"]);
+
+    await store.fetchActorsForPickers("second", ["keep"]);
+    finish({
+      status: 200,
+      data: { items: [{ id: "old", name: "Старый" }], total: 1 },
+    });
+
+    await old;
+    expect(store.pickerActors.map((a) => a.id)).toEqual(["keep", "current"]);
   });
 
   it("не заменяет новый поиск старым ответом страницы", async () => {

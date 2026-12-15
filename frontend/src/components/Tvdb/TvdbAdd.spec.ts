@@ -5,6 +5,7 @@ import TvdbAdd from "./TvdbAdd.vue";
 const api = vi.hoisted(() => ({
   searchTvdb: vi.fn(),
   previewTvdb: vi.fn(),
+  matchTvdbActor: vi.fn(),
   importTvdb: vi.fn(),
 }));
 
@@ -46,6 +47,12 @@ function render(isAdmin = false) {
     global: {
       stubs: {
         MoviePoster: true,
+        BaseModal: {
+          template: '<div><slot name="body"/><slot name="footer"/></div>',
+        },
+        ImagePicker: {
+          template: `<button type="button" data-photo-test @click="$emit('update:modelValue',{assetId:'new-photo',url:'/photo'})">Фото</button>`,
+        },
         WatchStatusSelect: true,
         CountryFilter: true,
         RouterLink: { template: "<a><slot /></a>" },
@@ -67,6 +74,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   api.searchTvdb.mockResolvedValue([candidate]);
   api.previewTvdb.mockResolvedValue(preview);
+  api.matchTvdbActor.mockResolvedValue([]);
 });
 
 describe("Добавление из TheTVDB через интерфейс", () => {
@@ -196,6 +204,221 @@ describe("Добавление из TheTVDB через интерфейс", () =
       type: "series",
       contentKind: "ANIME",
     });
+
+    wrapper.unmount();
+  });
+
+  it("редактирует имя и фото в черновике, отменяет и сохраняет только при добавлении фильма", async () => {
+    const actor = {
+      id: "327534",
+      name: "Jason Statham",
+      canEdit: true,
+      isLinked: true,
+    };
+    const foreign = { id: "40", name: "Other Actor", canEdit: false };
+
+    api.previewTvdb.mockResolvedValue({ ...preview, actors: [actor, foreign] });
+    api.importTvdb.mockResolvedValue({
+      movieId: "movie-1",
+      alreadyInCollection: false,
+    });
+
+    const wrapper = render();
+
+    await search(wrapper);
+    await wrapper.get("button[data-tvdb-select]").trigger("click");
+    await flushPromises();
+
+    const edit = () =>
+      wrapper
+        .get('button[aria-label="Изменить актёра Jason Statham"]')
+        .trigger("click");
+    const name = () =>
+      wrapper.get('input[aria-label="Имя и фамилия на русском"]');
+
+    expect(
+      wrapper.find('button[aria-label="Изменить актёра Other Actor"]').exists()
+    ).toBe(false);
+
+    await edit();
+    await name().setValue("Отменить это");
+    await wrapper.get("[data-actor-cancel]").trigger("click");
+    expect(wrapper.text()).not.toContain("Отменить это");
+    await edit();
+    expect((name().element as HTMLInputElement).value).toBe("");
+    await name().setValue("Джейсон Стэйтем");
+    await wrapper.get("[data-photo-test]").trigger("click");
+    await wrapper.get("[data-actor-apply]").trigger("click");
+    expect(api.importTvdb).not.toHaveBeenCalled();
+    await wrapper
+      .get('button[aria-label="Обновить переводы актёров"]')
+      .trigger("click");
+
+    await flushPromises();
+    expect(wrapper.text()).toContain("Джейсон Стэйтем (Jason Statham)");
+    expect(api.matchTvdbActor).not.toHaveBeenCalled();
+    expect(wrapper.get('[role="status"]').text()).toContain("1 из 2");
+    expect(wrapper.get('[role="status"]').text()).toContain(
+      "автор или администратор"
+    );
+
+    await wrapper
+      .get('form[aria-label="Подтверждение импорта"]')
+      .trigger("submit");
+
+    expect(api.importTvdb.mock.calls[0][0].actorEdits).toEqual([
+      {
+        personId: "327534",
+        name: "Джейсон Стэйтем",
+        imageAssetId: "new-photo",
+      },
+    ]);
+
+    wrapper.unmount();
+  });
+
+  it("проверяет введённое имя и предлагает связать ручную карточку до импорта", async () => {
+    api.previewTvdb.mockResolvedValue({
+      ...preview,
+      actors: [
+        { id: "12", name: "Hugh Grant" },
+        { id: "13", name: "John Doe" },
+      ],
+    });
+
+    const match = {
+      personId: "12",
+      actorId: "manual",
+      name: "Хью Грант",
+      movies: ["Ноттинг Хилл"],
+    };
+
+    api.matchTvdbActor
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce([match]);
+
+    api.importTvdb.mockResolvedValue({
+      movieId: "movie-2",
+      alreadyInCollection: false,
+    });
+
+    const wrapper = render();
+
+    await search(wrapper);
+    await wrapper.get("button[data-tvdb-select]").trigger("click");
+    await flushPromises();
+    await wrapper
+      .get('button[aria-label="Изменить актёра Hugh Grant"]')
+      .trigger("click");
+
+    const name = wrapper.get('input[aria-label="Имя и фамилия на русском"]');
+
+    await name.setValue("Хью Грант");
+    await wrapper.get("[data-actor-apply]").trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Не удалось проверить совпадения");
+    expect((name.element as HTMLInputElement).value).toBe("Хью Грант");
+    await wrapper.get("[data-actor-apply]").trigger("click");
+    await flushPromises();
+    expect(api.matchTvdbActor).toHaveBeenLastCalledWith(
+      "12",
+      "Хью Грант",
+      expect.any(AbortSignal)
+    );
+
+    await wrapper
+      .get('button[aria-label="Обновить переводы актёров"]')
+      .trigger("click");
+
+    await flushPromises();
+    expect(wrapper.text()).toContain("Ноттинг Хилл");
+
+    const form = wrapper.get('form[aria-label="Подтверждение импорта"]');
+
+    await form.trigger("submit");
+    expect(api.importTvdb).not.toHaveBeenCalled();
+    await wrapper.get('input[value="manual"]').setValue();
+    await form.trigger("submit");
+    expect(api.importTvdb.mock.calls[0][0]).toMatchObject({
+      actorLinks: [{ personId: "12", actorId: "manual" }],
+      actorEdits: [{ personId: "12", name: "Хью Грант" }],
+    });
+
+    wrapper.unmount();
+  });
+
+  it("повторяет проверку переводов выбранного состава без потери исправленного заголовка", async () => {
+    api.previewTvdb
+      .mockResolvedValueOnce({
+        ...preview,
+        actors: [{ id: "12", name: "Yuichi Nakamura" }],
+      })
+      .mockResolvedValueOnce({
+        ...preview,
+        actors: [
+          { id: "12", name: "Юити Накамура", originalName: "Yuichi Nakamura" },
+        ],
+      });
+
+    const wrapper = render();
+
+    await search(wrapper);
+    await wrapper.get("button[data-tvdb-select]").trigger("click");
+    await flushPromises();
+
+    const title = wrapper.get(
+      'input[aria-label="Название для русского интерфейса"]'
+    );
+
+    await title.setValue("Мой заголовок");
+    await wrapper
+      .get('button[aria-label="Обновить переводы актёров"]')
+      .trigger("click");
+
+    await flushPromises();
+    expect(wrapper.text()).toContain("Юити Накамура (Yuichi Nakamura)");
+    expect((title.element as HTMLInputElement).value).toBe("Мой заголовок");
+    expect(api.previewTvdb.mock.calls[1][2]).toBe(1);
+    wrapper.unmount();
+  });
+
+  it("связывает совпавшее имя с ручной записью только после явного выбора", async () => {
+    api.previewTvdb.mockResolvedValueOnce({
+      ...preview,
+      actors: [
+        { id: "81", name: "Кевин Костнер", originalName: "Kevin Costner" },
+      ],
+      actorMatches: [
+        {
+          personId: "81",
+          actorId: "manual",
+          name: "Кевин Костнер",
+          movies: ["Йеллоустоун"],
+        },
+      ],
+    });
+
+    api.importTvdb.mockResolvedValue({
+      movieId: "saved",
+      alreadyInCollection: false,
+    });
+
+    const wrapper = render();
+
+    await search(wrapper);
+    await wrapper.get("button[data-tvdb-select]").trigger("click");
+    await flushPromises();
+
+    const form = wrapper.get('form[aria-label="Подтверждение импорта"]');
+
+    await form.trigger("submit");
+    expect(api.importTvdb).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Йеллоустоун");
+    await wrapper.get('input[value="manual"]').setValue();
+    await form.trigger("submit");
+    expect(api.importTvdb.mock.calls[0][0].actorLinks).toEqual([
+      { personId: "81", actorId: "manual" },
+    ]);
 
     wrapper.unmount();
   });

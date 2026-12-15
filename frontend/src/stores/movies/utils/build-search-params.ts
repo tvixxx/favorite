@@ -6,6 +6,7 @@ export const buildSearchParams = (
 ): URLSearchParams => {
   const params = new URLSearchParams();
 
+  if (filters.missingOnly) params.set("missingOnly", "true");
   if (filters.contentKind) params.set("contentKind", filters.contentKind);
   if (filters.isSerial !== undefined)
     params.set("isSerial", String(filters.isSerial));

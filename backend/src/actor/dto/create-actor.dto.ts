@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -11,6 +12,10 @@ import { PartialType } from '@nestjs/mapped-types';
 import { PlainText } from '../../common/validation/plain-text';
 
 export class CreateActorDto {
+  @IsOptional()
+  @IsBoolean()
+  distinct?: boolean;
+
   @IsNotEmpty()
   @IsString()
   @Matches(/\S/)

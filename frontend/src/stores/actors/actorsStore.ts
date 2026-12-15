@@ -12,6 +12,10 @@ import { compareActorNames } from "@/utils/actor-order";
 export interface Actor {
   id: string;
   name: string;
+  tvdbId?: number | null;
+  originalName?: string | null;
+  nameAliases?: string[];
+  movies?: { title: string }[];
   createdById?: string | null;
   imageUrl?: string | null;
   imageThumbnailUrl?: string | null;
@@ -25,7 +29,6 @@ export interface ActorsListResponse {
   offset: number;
 }
 
-const PICKER_LIMIT = 500;
 const API_PAGE_LIMIT = 100;
 
 export const ACTORS_STORE_NAME = "actorsStore";
@@ -54,7 +57,9 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
   const pageRequests = createRequestGuard();
   const detailRequests = createRequestGuard();
   const pickerRequests = createRequestGuard();
-  let pickerRequest: Promise<void> | null = null;
+  const pickerQuery = ref("");
+  let pickerOffset = 0;
+  let pickerTotal = 0;
 
   const setErrorActors = (errorText: string | null) => {
     isActorsError.value = errorText;
@@ -140,73 +145,66 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
     }
   };
 
-  /** Загрузка среза для выпадающих списков (до PICKER_LIMIT записей). */
-  const loadPickerActors = async () => {
+  async function loadPickerPage(
+    query: string,
+    keep: string[],
+    append: boolean
+  ): Promise<void> {
     const isCurrent = pickerRequests.begin();
+    const offset = append ? pickerOffset : 0;
 
     isPickerLoading.value = true;
     setErrorActors(null);
+    if (!append) {
+      pickerOffset = 0;
+      pickerTotal = 0;
+    }
 
     try {
-      const items: Actor[] = [];
-      let total = PICKER_LIMIT;
+      const qs = buildListParams({
+        q: query,
+        limit: API_PAGE_LIMIT,
+        offset,
+        order: "ru-first",
+      });
+      const { data, status } = await useFetch<ActorsListResponse>(
+        `${API_BASE_URL}/actors?${qs}`
+      );
 
-      while (items.length < Math.min(total, PICKER_LIMIT)) {
-        const qs = buildListParams({
-          limit: API_PAGE_LIMIT,
-          offset: items.length,
-          order: "ru-first",
-        });
-        const { data, status } = await useFetch<ActorsListResponse>(
-          `${API_BASE_URL}/actors?${qs}`
-        );
+      if (!isCurrent()) return;
+      if (status !== 200) throw new Error("Ошибка загрузки актёров");
 
-        if (!isCurrent()) {
-          return;
-        }
+      const retained = append
+        ? pickerActors.value
+        : pickerActors.value.filter((a) => keep.includes(a.id));
 
-        if (status !== 200) {
-          throw new Error("Ошибка загрузки актёров");
-        }
+      pickerActors.value = [
+        ...new Map([...retained, ...data.items].map((a) => [a.id, a])).values(),
+      ];
 
-        total = data.total;
-        items.push(...data.items);
-        if (!data.items.length) {
-          break;
-        }
-      }
+      pickerQuery.value = query;
+      pickerTotal = data.total;
+      pickerOffset = data.items.length
+        ? offset + data.items.length
+        : data.total;
 
-      pickerActors.value = items.slice(0, PICKER_LIMIT);
       isActorsLoaded.value = true;
-    } catch (err) {
-      if (!isCurrent()) {
-        return;
-      }
-
+    } catch (error) {
+      if (!isCurrent()) return;
       setErrorActors("Ошибка загрузки актёров");
-      throw err;
+      throw error;
     } finally {
-      if (isCurrent()) {
-        isPickerLoading.value = false;
-      }
+      if (isCurrent()) isPickerLoading.value = false;
     }
-  };
+  }
 
-  const fetchActorsForPickers = (): Promise<void> => {
-    if (pickerRequest) {
-      return pickerRequest;
-    }
+  const fetchActorsForPickers = (q = "", selectedIds: string[] = []) =>
+    loadPickerPage(q.trim(), selectedIds, false);
 
-    const request = loadPickerActors().finally(() => {
-      if (pickerRequest === request) {
-        pickerRequest = null;
-      }
-    });
-
-    pickerRequest = request;
-
-    return request;
-  };
+  async function loadMorePickerActors(): Promise<void> {
+    if (isPickerLoading.value || pickerOffset >= pickerTotal) return;
+    await loadPickerPage(pickerQuery.value, [], true);
+  }
 
   const fetchActorById = async (id: string): Promise<Actor | null> => {
     const isCurrent = detailRequests.begin();
@@ -241,7 +239,10 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
     detailActor.value = null;
   };
 
-  const createActor = async (actorData: Omit<Actor, "id">): Promise<Actor> => {
+  const createActor = async (actorData: {
+    name: string;
+    distinct?: boolean;
+  }): Promise<Actor> => {
     const response = await useFetch<Actor>(`${ACTORS_ENDPOINT}`, {
       method: FETCH_METHOD.post,
       data: actorData,
@@ -261,31 +262,37 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
   };
 
   const pendingActorsByName = new Map<string, Promise<Actor>>();
-  const addActorByName = async (name: string): Promise<Actor> => {
+  const addActorByName = async (
+    name: string,
+    distinct = false
+  ): Promise<Actor> => {
     const normalized = name.trim();
 
     if (!normalized) {
       throw new Error("Введите имя актёра");
     }
 
-    const existingActor = pickerActors.value.find(
-      (actor) => actor.name.trim().toLowerCase() === normalized.toLowerCase()
+    const existing = pickerActors.value.filter((actor) =>
+      [actor.name, actor.originalName, ...(actor.nameAliases ?? [])].some(
+        (v) => v?.trim().toLowerCase() === normalized.toLowerCase()
+      )
     );
 
-    if (existingActor) {
-      return existingActor;
-    }
+    if (!distinct && existing.length === 1) return existing[0];
+    if (!distinct && existing.length > 1)
+      throw new Error("Выберите конкретного актёра");
 
-    const key = normalized.toLowerCase();
+    const key = String(distinct) + ":" + normalized.toLowerCase();
     const existingRequest = pendingActorsByName.get(key);
 
     if (existingRequest) {
       return existingRequest;
     }
 
-    const request = createActor({ name: normalized }).finally(() =>
-      pendingActorsByName.delete(key)
-    );
+    const request = createActor({
+      name: normalized,
+      ...(distinct ? { distinct: true } : {}),
+    }).finally(() => pendingActorsByName.delete(key));
 
     pendingActorsByName.set(key, request);
 
@@ -294,15 +301,34 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
 
   async function updateActorImage(
     actor: Actor,
-    selection: ImageSelection | null
+    selection: ImageSelection | null,
+    name = actor.name
   ): Promise<void> {
+    const renamed = name.trim() !== actor.name;
+    const imageChanged =
+      (selection?.assetId ?? null) !== (actor.imageAssetId ?? null) ||
+      (selection?.url ?? null) !== (actor.imageUrl ?? null);
+
+    if (!renamed && !imageChanged) return;
     await api.patch(`/actors/${actor.id}`, {
-      imageAssetId: selection?.assetId ?? null,
-      imageUrl: selection?.assetId ? undefined : selection?.url ?? null,
+      ...(renamed ? { name: name.trim() } : {}),
+      ...(imageChanged
+        ? {
+            imageAssetId: selection?.assetId ?? null,
+            imageUrl: selection?.assetId ? undefined : selection?.url ?? null,
+          }
+        : {}),
     });
 
     const updated = {
       ...actor,
+      ...(renamed
+        ? {
+            name: name.trim(),
+            originalName: actor.originalName || actor.name,
+            nameAliases: [actor.name, ...(actor.nameAliases ?? [])],
+          }
+        : {}),
       imageUrl: selection?.url ?? null,
       imageThumbnailUrl: selection?.thumbnailUrl ?? null,
       imageAssetId: selection?.assetId ?? null,
@@ -328,7 +354,9 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
     actorsPageCurrent,
     actorsSearchQ,
     pickerActors: computed(() =>
-      [...pickerActors.value].sort(compareActorNames)
+      pickerQuery.value
+        ? pickerActors.value
+        : [...pickerActors.value].sort(compareActorNames)
     ),
     detailActor,
 
@@ -340,6 +368,7 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
 
     fetchActorsPage,
     fetchActorsForPickers,
+    loadMorePickerActors,
     fetchActorById,
     clearDetailActor,
 

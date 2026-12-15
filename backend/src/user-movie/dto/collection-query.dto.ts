@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -24,6 +25,10 @@ import {
 } from '../../common/utils/query-value';
 
 export class CollectionQueryDto {
+  @IsOptional()
+  @IsUUID('4')
+  excludeListId?: string;
+
   @IsOptional()
   @IsEnum(ContentKind)
   contentKind?: ContentKind;

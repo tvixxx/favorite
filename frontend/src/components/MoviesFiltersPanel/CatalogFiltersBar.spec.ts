@@ -39,6 +39,24 @@ describe("Фильтры каталога", () => {
       },
     });
 
+  it("фильтрует новинки в рамках поиска и выбранной фильмографии", async () => {
+    mocks.store.searchQuery = "Дом";
+    mocks.store.filters = { actorIds: ["a"] };
+
+    const wrapper = render();
+    const chip = wrapper.get('[data-test="missing-only"]');
+
+    await chip.trigger("click");
+    expect(mocks.store.filters).toEqual({ actorIds: ["a"], missingOnly: true });
+    expect(mocks.store.fetchMovies).toHaveBeenCalledWith("Дом");
+    await wrapper
+      .get('[aria-label="Наличие в коллекции"] button')
+      .trigger("click");
+
+    expect(mocks.store.filters).toEqual({ actorIds: ["a"] });
+    wrapper.unmount();
+  });
+
   it("отменяет отложенный поиск при уходе со страницы", async () => {
     const wrapper = render();
 

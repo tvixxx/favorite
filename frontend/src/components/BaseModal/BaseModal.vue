@@ -157,7 +157,13 @@ const handleConfirm = () => {
             </button>
           </div>
 
-          <div class="modal__body" data-sheet-scroll>
+          <slot v-else name="cover" />
+
+          <div
+            class="modal__body"
+            :class="{ 'modal__body--with-cover': headerless && $slots.cover }"
+            data-sheet-scroll
+          >
             <slot name="body" />
           </div>
 
@@ -504,6 +510,10 @@ const handleConfirm = () => {
   overscroll-behavior-y: contain;
 
   @include customScrollbar();
+
+  &--with-cover {
+    scrollbar-gutter: auto;
+  }
 }
 
 .modal__footer {

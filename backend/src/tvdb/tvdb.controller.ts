@@ -3,6 +3,8 @@ import {
   Controller,
   Get,
   Header,
+  Param,
+  ParseUUIDPipe,
   Post,
   Query,
   UseGuards,
@@ -14,7 +16,12 @@ import { AuthOriginGuard } from '../common/guards/auth-origin.guard';
 import type { CatalogUser } from '../common/utils/catalog-owner';
 import { TvdbProvider } from './tvdb-provider';
 import { TvdbImportService } from './tvdb-import.service';
-import { TvdbIdentityDto, TvdbImportDto, TvdbSearchDto } from './tvdb.dto';
+import {
+  TvdbActorMatchDto,
+  TvdbPreviewDto,
+  TvdbImportDto,
+  TvdbSearchDto,
+} from './tvdb.dto';
 
 @Controller('catalog/tvdb')
 export class TvdbController {
@@ -34,8 +41,27 @@ export class TvdbController {
   }
   @Get('preview')
   @AuthProtected()
-  preview(@Query() query: TvdbIdentityDto, @Authorized() user: CatalogUser) {
-    return this.imports.preview(query.type, query.id, user);
+  @Header('Cache-Control', 'private, no-store')
+  preview(@Query() query: TvdbPreviewDto, @Authorized() user: CatalogUser) {
+    return this.imports.preview(query.type, query.id, user, query.actorLimit);
+  }
+  @Get('actor-matches')
+  @AuthProtected()
+  @Header('Cache-Control', 'private, no-store')
+  matchActorName(
+    @Query() query: TvdbActorMatchDto,
+    @Authorized() user: CatalogUser,
+  ) {
+    return this.imports.matchActorName(query, user);
+  }
+  @Get('actors/:id/name')
+  @AuthProtected()
+  @Header('Cache-Control', 'private, no-store')
+  suggestActorName(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Authorized() user: CatalogUser,
+  ) {
+    return this.imports.suggestActorName(id, user);
   }
   @Post('import')
   @AuthCatalogWrite()

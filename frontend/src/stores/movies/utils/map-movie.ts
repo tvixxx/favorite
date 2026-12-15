@@ -8,6 +8,7 @@ import {
 export function mapMovieFromApi(raw: MovieApiResponse): Movie {
   return {
     id: raw.id,
+    inCollection: raw.inCollection,
     createdById: raw.createdById,
     title: raw.title,
     titleEn: raw.titleEn,
@@ -45,6 +46,7 @@ export function mapUserMovieFromApi(raw: UserMovieApiResponse): UserMovie {
   return {
     id: raw.id,
     userId: raw.userId,
+    updatedAt: raw.updatedAt,
     movieId: raw.movieId,
     isFavorite: raw.isFavorite,
     seeLater: raw.seeLater,
