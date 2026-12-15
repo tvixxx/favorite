@@ -31,6 +31,13 @@ export NGINX_CONFIG="$DEPLOY_DIR/nginx/app.conf"
 if [[ -f "$DEPLOY_DIR/.state/nginx-ssl.conf" ]]; then
   export NGINX_CONFIG="$DEPLOY_DIR/.state/nginx-ssl.conf"
 fi
+# Opt in only after testing the host proxy. Keep existing installations unchanged.
+export FAVKINO_LOOPBACK=0
+if [[ -f "$DEPLOY_DIR/.state/host-proxy" ]]; then
+  export FAVKINO_LOOPBACK=1
+  export NGINX_CONFIG="$DEPLOY_DIR/nginx/loopback.conf"
+  export COMPOSE_FILE="$DEPLOY_DIR/docker-compose.yml:$DEPLOY_DIR/loopback.yml"
+fi
 step() { printf '\n==> %s\n' "$1"; }
 require_media_config() {
   : "${MEDIA_PUBLIC_BASE_URL:?Укажите HTTPS-адрес изображений}"
@@ -50,7 +57,7 @@ start_application() {
 }
 check_application() {
   local origin="http://127.0.0.1"
-  if [[ "$NGINX_CONFIG" == */.state/nginx-ssl.conf ]]; then
+  if [[ "$FAVKINO_LOOPBACK" == 1 || "$NGINX_CONFIG" == */.state/nginx-ssl.conf ]]; then
     origin="https://$DOMAIN"
   fi
   # Проверка тела не принимает SPA вместо API.

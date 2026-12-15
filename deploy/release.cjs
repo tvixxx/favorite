@@ -4,6 +4,7 @@ const { randomBytes } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 
 const deploy = __dirname;
+const loopback = process.env.FAVKINO_LOOPBACK === "1";
 const root = path.join(
   process.env.BACKUP_DIR || "/srv/favorite/backups",
   "releases",
@@ -110,11 +111,14 @@ function snapshot() {
   write(path.join(dir, "point.json"), {
     id: pointId,
     createdAt: new Date().toISOString(),
-    origin: /^\s*ssl_certificate\s/m.test(
-      fs.readFileSync(path.join(dir, "nginx.conf"), "utf8"),
-    )
-      ? `https://${process.env.DOMAIN}`
-      : "http://127.0.0.1",
+    loopback,
+    origin:
+      loopback ||
+      /^\s*ssl_certificate\s/m.test(
+        fs.readFileSync(path.join(dir, "nginx.conf"), "utf8"),
+      )
+        ? `https://${process.env.DOMAIN}`
+        : "http://127.0.0.1",
     checkoutBefore: run("git", ["rev-parse", "HEAD"]),
     images,
     ready: false,
@@ -177,6 +181,11 @@ function restore() {
   if (!confirmed) {
     console.log("Только план. Для выполнения добавьте --yes");
     return;
+  }
+  if (point.loopback && !loopback) {
+    throw new Error(
+      "Сначала восстановите внешний nginx или выберите точку с прямым доступом",
+    );
   }
   if (action === "app") {
     const currentMigrations = migrations();
@@ -246,6 +255,12 @@ function restore() {
       throw error;
     }
   }
+  // Old snapshots contain a public TLS listener. Keep the current host port layout.
+  const nginxConfig =
+    loopback && !point.loopback
+      ? process.env.NGINX_CONFIG
+      : path.join(dir, "nginx.conf");
+  const origin = loopback ? `https://${process.env.DOMAIN}` : point.origin;
   const compose = (...args) =>
     run(
       "docker",
@@ -257,10 +272,11 @@ function restore() {
         path.join(dir, "compose.yml"),
         "-f",
         path.join(dir, "images.json"),
+        ...(loopback ? ["-f", path.join(deploy, "loopback.yml")] : []),
         ...args,
       ],
       {
-        env: { ...process.env, NGINX_CONFIG: path.join(dir, "nginx.conf") },
+        env: { ...process.env, NGINX_CONFIG: nginxConfig },
         stdio: "inherit",
       },
     );
@@ -301,7 +317,7 @@ function restore() {
     "--retry-delay",
     "1",
     "--retry-connrefused",
-    `${point.origin}/api/health`,
+    `${origin}/api/health`,
   ]);
   if (JSON.parse(health).status !== "ok")
     throw new Error("После отката API не готов");
@@ -311,7 +327,7 @@ function restore() {
     "--show-error",
     "--max-time",
     "15",
-    `${point.origin}/`,
+    `${origin}/`,
     "-o",
     "/dev/null",
   ]);

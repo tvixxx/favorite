@@ -48,6 +48,8 @@ function setup(t) {
         env: {
           BACKUP_DIR: path.join(root, "backups"),
           PG_CONTAINER: "postgres",
+          DOMAIN: "example.test",
+          FAVKINO_LOOPBACK: state.loopback ? "1" : "0",
           POSTGRES_USER: "qa",
           POSTGRES_DB: "qa",
           NGINX_CONFIG: path.join(deploy, "nginx.conf"),
@@ -198,6 +200,34 @@ test("при ошибке восстановления возвращает пр
   assert.equal(execute("database", id, "--yes").code, 1);
   assert.equal(state.database, 42);
   assert.equal(state.running, true);
+});
+
+test("откат старой версии за внешним nginx не занимает публичные порты", (t) => {
+  const { root, snapshot, complete, state, execute, calls } = setup(t);
+  const id = snapshot();
+  complete(id);
+  state.loopback = true;
+  calls.length = 0;
+  const result = execute("app", id, "--yes");
+  assert.equal(result.code, 0, result.output);
+  const web = calls.find(
+    (call) => call.includes("up") && call.at(-1) === "web",
+  );
+  assert.ok(web.includes(path.join(root, "deploy/loopback.yml")));
+  assert.ok(
+    calls.some((call) => call.includes("https://example.test/api/health")),
+  );
+});
+
+test("точка для локального порта не публикуется напрямую после выхода из режима прокси", (t) => {
+  const { snapshot, complete, state, execute, calls } = setup(t);
+  state.loopback = true;
+  const id = snapshot();
+  complete(id);
+  state.loopback = false;
+  calls.length = 0;
+  assert.equal(execute("database", id, "--yes").code, 1);
+  assert.equal(calls.length, 0);
 });
 
 test("путь вместо идентификатора точки отклоняется до любых действий", (t) => {

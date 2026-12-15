@@ -7,6 +7,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_media_config
 [[ "$(git -c safe.directory="$DEPLOY_DIR/.." rev-parse HEAD)" == "$expected_sha" ]]
 export COMPOSE_FILE="$DEPLOY_DIR/docker-compose.yml:$DEPLOY_DIR/.state/ci-images.json"
+if [[ "$FAVKINO_LOOPBACK" == 1 ]]; then
+  export COMPOSE_FILE="$COMPOSE_FILE:$DEPLOY_DIR/loopback.yml"
+fi
 trap 'echo "DEPLOY_FAILED restore_point=$restore_point. Inspect migrations before choosing rollback." >&2' ERR
 docker compose config --quiet
 docker exec favorite-postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
