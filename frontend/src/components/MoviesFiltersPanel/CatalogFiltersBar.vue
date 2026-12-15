@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useDebouncedSearch } from "@/composable/useDebouncedSearch";
-import { clearedCatalogFacets, useCatalogFacets } from "@/composable/useCatalogFacets";
+import {
+  clearedCatalogFacets,
+  useCatalogFacets,
+} from "@/composable/useCatalogFacets";
 
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import FiltersSheet from "@/components/MoviesFiltersPanel/FiltersSheet.vue";
@@ -44,6 +47,18 @@ function updateFilters(patch: MoviesFilters): void {
     ...(props.lockedActorIds?.length ? { actorIds: props.lockedActorIds } : {}),
   });
 
+  moviesStore.setCurrentPage(1);
+  runFetch();
+}
+
+function setMissingOnly(value: boolean): void {
+  if (value === !!moviesStore.filters.missingOnly) return;
+
+  const next = { ...moviesStore.filters };
+
+  if (value) next.missingOnly = true;
+  else delete next.missingOnly;
+  moviesStore.setFilters(next);
   moviesStore.setCurrentPage(1);
   runFetch();
 }
@@ -102,6 +117,30 @@ const { searchValue, onSearchInput, onSearchEnter } = useDebouncedSearch(
       </button>
     </div>
 
+    <div
+      class="catalog-filters__membership"
+      role="group"
+      aria-label="Наличие в коллекции"
+    >
+      <button
+        type="button"
+        :aria-pressed="!moviesStore.filters.missingOnly"
+        @click="setMissingOnly(false)"
+      >
+        Все
+      </button>
+      <button
+        data-test="missing-only"
+        type="button"
+        :aria-pressed="!!moviesStore.filters.missingOnly"
+        @click="setMissingOnly(true)"
+      >
+        Ещё не в коллекции<span v-if="moviesStore.missingTotal != null">
+          · {{ moviesStore.missingTotal }}</span
+        >
+      </button>
+    </div>
+
     <FiltersActiveTags
       :tags="activeTags"
       @remove="removeTag"
@@ -133,6 +172,30 @@ const { searchValue, onSearchInput, onSearchEnter } = useDebouncedSearch(
 .catalog-filters {
   margin-top: 16px;
   width: 100%;
+
+  &__membership {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    button {
+      min-height: 40px;
+      padding: 6px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--fv-color-border);
+      background: var(--fv-color-bg-primary);
+      color: var(--fv-color-text-primary);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      &[aria-pressed="true"] {
+        background: var(--fv-color-text-primary);
+        color: var(--fv-color-bg-primary);
+        border-color: transparent;
+      }
+    }
+  }
 
   &__row {
     // До планшета: поиск и кнопка-иконка в одной строке

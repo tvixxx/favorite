@@ -147,13 +147,14 @@ function setup() {
       prisma as never,
       movies,
       collection,
+      { patchInTransaction: jest.fn() } as never,
     ),
     failCollection: () => {
       fail = true;
     },
   };
 }
-const user = { id: 'owner', role: 'USER' };
+const user = { id: 'owner', role: 'USER' } as const;
 const input = { id: '6187', type: 'movie' as const };
 
 describe('Добавление из TheTVDB', () => {

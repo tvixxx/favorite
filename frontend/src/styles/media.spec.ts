@@ -17,6 +17,7 @@ describe("Общие медиамиксины", () => {
       .inclusive { @include mediaMax($tablet) { color: blue; } }
       .desktop { @include mediaDesktopXS { color: green; } }
       .custom { @include mediaMin(520px) { color: black; } }
+      .short { @include mediaMaxHeight(480px) { color: red; } }
     `,
       { loadPaths: [styles] }
     );
@@ -25,6 +26,7 @@ describe("Общие медиамиксины", () => {
     expect(css).toContain("(max-width: 768px)");
     expect(css).toContain("(min-width: 960px)");
     expect(css).toContain("(min-width: 520px)");
+    expect(css).toContain("(max-height: 480px)");
   });
 
   it("сохраняет условия наведения и уменьшения движения", () => {

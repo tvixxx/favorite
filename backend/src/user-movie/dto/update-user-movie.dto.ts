@@ -19,6 +19,12 @@ import {
 export class UpdateUserMovieDto {
   @ApiProperty({ required: false })
   @ValidateIf((_object, value) => value !== undefined)
+  @Type(() => Date)
+  @IsDate()
+  expectedUpdatedAt?: Date;
+
+  @ApiProperty({ required: false })
+  @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()
   isFavorite?: boolean;
 

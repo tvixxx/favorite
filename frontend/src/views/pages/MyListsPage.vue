@@ -7,6 +7,7 @@ import { message } from "ant-design-vue";
 import AppSpinner from "@/components/AppSpinner/AppSpinner.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
+import ListCollectionPicker from "@/components/UserLists/ListCollectionPicker.vue";
 import ConfirmDialog from "@/components/ConfirmDialog/ConfirmDialog.vue";
 import MovieCard from "@/components/MovieCard/MovieCard.vue";
 import PosterGridSkeleton from "@/components/Skeleton/PosterGridSkeleton.vue";
@@ -88,6 +89,8 @@ const repeatLoad = (): Promise<void> => loadLists();
 /* ------------------------------------------------- Детальная модалка */
 const detailListId = ref<string | null>(null);
 const isDetailOpen = ref(false);
+const choosingMovie = ref(false);
+const pickerMounted = ref(false);
 const imageErrors = ref<Set<string>>(new Set());
 const isItemRemoving = ref(false);
 
@@ -142,13 +145,15 @@ const closeListDetail = (): void => {
 watch(isDetailOpen, (open) => {
   if (!open) {
     detailListId.value = null;
+    choosingMovie.value = false;
+    pickerMounted.value = false;
   }
 });
 
-// «Добавить кино»: список пополняется со страницы фильма («В список») — ведём в каталог
 const addMovieToCurrentList = (): void => {
-  closeListDetail();
-  void router.push("/library/catalog");
+  if (!displayedList.value) return;
+  pickerMounted.value = true;
+  choosingMovie.value = true;
 };
 
 const removeMovieFromList = async (movieId: string): Promise<void> => {
@@ -165,6 +170,7 @@ const removeMovieFromList = async (movieId: string): Promise<void> => {
       movieId
     );
 
+    pickerMounted.value = false;
     message.success("Произведение удалено из списка");
   } catch {
     message.error(
@@ -469,7 +475,10 @@ onMounted(() => {
 
       <template #body>
         <div class="list-form">
-          <div class="list-form__preview" :style="{ backgroundColor: formColor }">
+          <div
+            class="list-form__preview"
+            :style="{ backgroundColor: formColor }"
+          >
             <BaseIcon
               name="ph:bookmarks-simple-fill"
               class="list-form__preview-icon"
@@ -560,46 +569,68 @@ onMounted(() => {
       </template>
     </BaseModal>
 
-    <BaseModal v-model="isDetailOpen" headerless>
+    <BaseModal
+      v-model="isDetailOpen"
+      headerless
+      :aria-label="displayedList?.name || 'Список'"
+    >
+      <template #cover>
+        <header
+          class="list-detail-modal__cover"
+          data-sheet-handle
+          :style="{
+            backgroundColor: displayedList?.color || 'var(--fv-color-brand)',
+          }"
+        >
+          <div class="list-detail-modal__cover-actions">
+            <button
+              v-if="displayedList"
+              type="button"
+              class="list-detail-modal__icon-btn"
+              aria-label="Изменить список"
+              @click="openEditForm(displayedList)"
+            >
+              <BaseIcon name="ph:pencil-simple" :width="18" :height="18" />
+            </button>
+            <button
+              type="button"
+              class="list-detail-modal__icon-btn"
+              aria-label="Закрыть"
+              @click="closeListDetail"
+            >
+              <BaseIcon name="ph:x" :width="18" :height="18" />
+            </button>
+          </div>
+
+          <h3 class="list-detail-modal__title">
+            {{ displayedList?.name || "Список" }}
+          </h3>
+          <p class="list-detail-modal__subtitle">
+            {{ formatTitlesCount(currentListItems.length) }}
+          </p>
+        </header>
+      </template>
       <template #body>
         <div class="list-detail-modal">
-          <header
-            class="list-detail-modal__cover"
-            :style="{
-              backgroundColor: displayedList?.color || 'var(--fv-color-brand)',
-            }"
+          <div
+            v-if="displayedList && pickerMounted"
+            v-show="choosingMovie"
+            class="list-detail-modal__content"
           >
-            <div class="list-detail-modal__cover-actions">
-              <button
-                v-if="displayedList"
-                type="button"
-                class="list-detail-modal__icon-btn"
-                aria-label="Изменить список"
-                @click="openEditForm(displayedList)"
-              >
-                <BaseIcon name="ph:pencil-simple" :width="18" :height="18" />
-              </button>
-              <button
-                type="button"
-                class="list-detail-modal__icon-btn"
-                aria-label="Закрыть"
-                @click="closeListDetail"
-              >
-                <BaseIcon name="ph:x" :width="18" :height="18" />
-              </button>
-            </div>
-
-            <h3 class="list-detail-modal__title">
-              {{ displayedList?.name || "Список" }}
-            </h3>
-            <p class="list-detail-modal__subtitle">
-              <template v-if="displayedList?.description"
-                >{{ displayedList.description }} · </template
-              >{{ formatTitlesCount(currentListItems.length) }}
+            <ListCollectionPicker
+              :key="displayedList.id"
+              :list-id="displayedList.id"
+              :user-id="userId"
+              :included-ids="currentListItems.map((i) => i.movieId)"
+            />
+          </div>
+          <div v-show="!choosingMovie" class="list-detail-modal__content">
+            <p
+              v-if="displayedList?.description"
+              class="list-detail-modal__description"
+            >
+              {{ displayedList.description }}
             </p>
-          </header>
-
-          <div class="list-detail-modal__content">
             <PosterGridSkeleton
               v-if="userListsStore.isLoading && !displayedList"
               :count="4"
@@ -620,6 +651,7 @@ onMounted(() => {
                 :poster-src="getPosterSrc(item)"
                 :title="movieCardTitle(item.movie)"
                 :meta="movieCardMeta(item.movie)"
+                horizontal
                 deletable
                 :busy="isItemRemoving"
                 @open="openMovieDetail(item.movieId)"
@@ -632,7 +664,16 @@ onMounted(() => {
       </template>
 
       <template #footer>
-        <div class="list-detail-modal__footer">
+        <div v-if="choosingMovie" class="list-detail-modal__footer">
+          <button
+            type="button"
+            class="list-detail-modal__btn list-detail-modal__btn--primary"
+            @click="choosingMovie = false"
+          >
+            К списку
+          </button>
+        </div>
+        <div v-else class="list-detail-modal__footer">
           <button
             v-if="displayedList"
             type="button"
@@ -642,16 +683,17 @@ onMounted(() => {
           >
             <AppSpinner v-if="isListDeleting" :size="18" />
             <BaseIcon v-else name="ph:trash" :width="18" :height="18" />
-            Удалить
+            Удалить список
           </button>
 
           <button
             type="button"
+            :disabled="!displayedList || isItemRemoving"
             class="list-detail-modal__btn list-detail-modal__btn--primary"
             @click="addMovieToCurrentList"
           >
             <BaseIcon name="ph:plus" :width="18" :height="18" />
-            Добавить кино
+            Из моей коллекции
           </button>
         </div>
       </template>
@@ -1016,6 +1058,7 @@ onMounted(() => {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
+    flex: none;
     min-height: 116px;
     padding: 22px 24px 20px;
     color: #fff;
@@ -1051,7 +1094,11 @@ onMounted(() => {
 
   &__title {
     margin: 0;
-    padding-right: 88px; // не заезжаем под кнопки
+    padding-right: 88px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
     font-family: var(--fv-font-display);
     font-size: 1.5rem;
     font-weight: 500;
@@ -1069,14 +1116,49 @@ onMounted(() => {
     padding: 20px 24px 8px;
   }
 
-  &__row {
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    gap: 14px;
+  &__description {
+    margin: 0 0 12px;
+    color: var(--fv-color-text-secondary);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
 
-    :deep(.movie-card) {
-      flex: 0 0 128px;
+  &__row {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+
+    :deep(.movie-card--horizontal) {
+      grid-template-columns: 64px minmax(0, 1fr);
+      gap: 16px;
+      padding: 0 0 12px;
+      box-shadow: none;
+      border-radius: 0;
+      border-bottom: 1px solid var(--fv-color-border);
+
+      &:last-child {
+        padding-bottom: 0;
+        border: 0;
+      }
+    }
+
+    :deep(.movie-card__title) {
+      font: 500 1rem/1.35 var(--fv-font-ui);
+    }
+
+    :deep(.movie-card__meta) {
+      white-space: normal;
+    }
+  }
+
+  @include mediaMaxHeight(480px) {
+    &__cover {
+      min-height: 82px;
+      padding-block: 16px 10px;
+    }
+    &__title {
+      font-size: 1.1rem;
+      -webkit-line-clamp: 1;
     }
   }
 
@@ -1093,8 +1175,9 @@ onMounted(() => {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    height: 46px;
-    padding: 0 22px;
+    min-height: 46px;
+    padding: 8px clamp(8px, 2vw, 18px);
+    min-width: 0;
     border: 0;
     border-radius: var(--fv-radius-sm);
     font: inherit;

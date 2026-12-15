@@ -152,11 +152,17 @@ export class UserMovieService {
     userId: string,
     query: CollectionQueryDto,
   ): Prisma.UserMovieWhereInput {
-    const { q, countryCode, ...filters } = query;
+    const { q, countryCode, excludeListId, ...filters } = query;
     const where = this.buildWhereClause(userId, {
       ...filters,
       countryCodes: countryCode,
     });
+    if (excludeListId) {
+      const available = {
+        listItems: { none: { listId: excludeListId, list: { userId } } },
+      };
+      where.movie = where.movie ? { AND: [where.movie, available] } : available;
+    }
     if (q) {
       const title = movieTitleFilter(q);
       where.movie = where.movie ? { AND: [where.movie, title] } : title;
@@ -545,6 +551,14 @@ export class UserMovieService {
       throw new NotFoundException('Movie not found');
     }
 
+    if (
+      dto.expectedUpdatedAt &&
+      dto.expectedUpdatedAt.getTime() !== userMovie.updatedAt.getTime()
+    ) {
+      throw new ConflictException(
+        'Прогресс изменился. Обновите коллекцию и повторите.',
+      );
+    }
     const normalizedDto = resolveWatchProgress(movie, dto, {
       watchStatus: userMovie.watchStatus,
       currentSeason: userMovie.currentSeason,

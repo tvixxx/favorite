@@ -96,6 +96,31 @@ describe("Состояние пользовательских списков", (
     expect(store.lists).toEqual([]);
   });
 
+  it("сразу показывает добавленное кино внутри открытого списка и позволяет отменить", async () => {
+    const store = useUserListsStore();
+    const item = {
+      id: "item",
+      movieId: "movie",
+      listId: "list",
+      movie: { title: "Светлячок" },
+    };
+
+    mocks.fetch
+      .mockResolvedValueOnce({ status: 200, data: [list("list")] })
+      .mockResolvedValueOnce({ status: 200, data: list("list") })
+      .mockResolvedValueOnce({ status: 201, data: item })
+      .mockResolvedValueOnce({ status: 200, data: true });
+
+    await store.fetchLists("me");
+    await store.fetchListById("me", "list");
+    await store.addMovieToList("me", "list", "movie");
+    expect(store.currentList?.items).toEqual([item]);
+    expect(store.lists[0]._count.items).toBe(3);
+    await store.removeMovieFromList("me", "list", "movie");
+    expect(store.currentList?.items).toEqual([]);
+    expect(store.lists[0]._count.items).toBe(2);
+  });
+
   it("обновляет счётчик списка после удаления тайтла", async () => {
     mocks.fetch.mockResolvedValueOnce({ status: 200, data: [list("list-id")] });
     mocks.fetch.mockResolvedValueOnce({ status: 200, data: true });

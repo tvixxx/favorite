@@ -1,5 +1,6 @@
 import api from "./api";
 import type { TvdbFormPreview } from "./tvdb-form";
+import type { ImageSelection } from "./media";
 import type { ContentKind } from "@/utils/content-kind";
 
 export interface TvdbCandidate {
@@ -14,10 +15,36 @@ export interface TvdbCandidate {
   localMovieId: string | null;
   inCollection: boolean;
 }
+export interface TvdbCastMember {
+  id: string;
+  name: string;
+  originalName?: string;
+  nameAliases?: string[];
+  canEdit?: boolean;
+  isLinked?: boolean;
+  imageAssetId?: string | null;
+  imageUrl?: string | null;
+  imageThumbnailUrl?: string | null;
+}
+
+export interface TvdbActorMatch {
+  personId: string;
+  actorId: string;
+  name: string;
+  movies: string[];
+}
+
+export interface TvdbActorDraft {
+  name?: string;
+  matches?: TvdbActorMatch[];
+  photo?: ImageSelection | null;
+}
+
 export interface TvdbPreview extends TvdbCandidate, TvdbFormPreview {
   contentKind: ContentKind;
   unmappedGenres: string[];
-  actors: { id: string; name: string }[];
+  actorMatches?: TvdbActorMatch[];
+  actors: TvdbCastMember[];
   localMatches: {
     id: string;
     title: string;
@@ -57,11 +84,25 @@ export async function searchTvdb(
 
 export async function previewTvdb(
   candidate: TvdbCandidate,
-  signal: AbortSignal
+  signal: AbortSignal,
+  actorLimit?: number
 ): Promise<TvdbPreview> {
   return (
     await api.get<TvdbPreview>("/catalog/tvdb/preview", {
-      params: { id: candidate.id, type: candidate.type },
+      params: { id: candidate.id, type: candidate.type, actorLimit },
+      signal,
+    })
+  ).data;
+}
+
+export async function matchTvdbActor(
+  personId: string,
+  name: string,
+  signal: AbortSignal
+): Promise<TvdbActorMatch[]> {
+  return (
+    await api.get<TvdbActorMatch[]>("/catalog/tvdb/actor-matches", {
+      params: { personId, name },
       signal,
     })
   ).data;

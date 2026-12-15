@@ -38,6 +38,7 @@ export type ActorMinAggregateOutputType = {
   id: string | null
   tvdbId: number | null
   name: string | null
+  originalName: string | null
   imageUrl: string | null
   imageThumbnailUrl: string | null
   imageAssetId: string | null
@@ -50,6 +51,7 @@ export type ActorMaxAggregateOutputType = {
   id: string | null
   tvdbId: number | null
   name: string | null
+  originalName: string | null
   imageUrl: string | null
   imageThumbnailUrl: string | null
   imageAssetId: string | null
@@ -62,6 +64,8 @@ export type ActorCountAggregateOutputType = {
   id: number
   tvdbId: number
   name: number
+  originalName: number
+  nameAliases: number
   imageUrl: number
   imageThumbnailUrl: number
   imageAssetId: number
@@ -84,6 +88,7 @@ export type ActorMinAggregateInputType = {
   id?: true
   tvdbId?: true
   name?: true
+  originalName?: true
   imageUrl?: true
   imageThumbnailUrl?: true
   imageAssetId?: true
@@ -96,6 +101,7 @@ export type ActorMaxAggregateInputType = {
   id?: true
   tvdbId?: true
   name?: true
+  originalName?: true
   imageUrl?: true
   imageThumbnailUrl?: true
   imageAssetId?: true
@@ -108,6 +114,8 @@ export type ActorCountAggregateInputType = {
   id?: true
   tvdbId?: true
   name?: true
+  originalName?: true
+  nameAliases?: true
   imageUrl?: true
   imageThumbnailUrl?: true
   imageAssetId?: true
@@ -207,6 +215,8 @@ export type ActorGroupByOutputType = {
   id: string
   tvdbId: number | null
   name: string
+  originalName: string | null
+  nameAliases: string[]
   imageUrl: string | null
   imageThumbnailUrl: string | null
   imageAssetId: string | null
@@ -242,6 +252,8 @@ export type ActorWhereInput = {
   id?: Prisma.StringFilter<"Actor"> | string
   tvdbId?: Prisma.IntNullableFilter<"Actor"> | number | null
   name?: Prisma.StringFilter<"Actor"> | string
+  originalName?: Prisma.StringNullableFilter<"Actor"> | string | null
+  nameAliases?: Prisma.StringNullableListFilter<"Actor">
   imageUrl?: Prisma.StringNullableFilter<"Actor"> | string | null
   imageThumbnailUrl?: Prisma.StringNullableFilter<"Actor"> | string | null
   imageAssetId?: Prisma.StringNullableFilter<"Actor"> | string | null
@@ -257,6 +269,8 @@ export type ActorOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   tvdbId?: Prisma.SortOrderInput | Prisma.SortOrder
   name?: Prisma.SortOrder
+  originalName?: Prisma.SortOrderInput | Prisma.SortOrder
+  nameAliases?: Prisma.SortOrder
   imageUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   imageThumbnailUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   imageAssetId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -276,6 +290,8 @@ export type ActorWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.ActorWhereInput[]
   NOT?: Prisma.ActorWhereInput | Prisma.ActorWhereInput[]
   name?: Prisma.StringFilter<"Actor"> | string
+  originalName?: Prisma.StringNullableFilter<"Actor"> | string | null
+  nameAliases?: Prisma.StringNullableListFilter<"Actor">
   imageUrl?: Prisma.StringNullableFilter<"Actor"> | string | null
   imageThumbnailUrl?: Prisma.StringNullableFilter<"Actor"> | string | null
   createdById?: Prisma.StringNullableFilter<"Actor"> | string | null
@@ -290,6 +306,8 @@ export type ActorOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   tvdbId?: Prisma.SortOrderInput | Prisma.SortOrder
   name?: Prisma.SortOrder
+  originalName?: Prisma.SortOrderInput | Prisma.SortOrder
+  nameAliases?: Prisma.SortOrder
   imageUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   imageThumbnailUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   imageAssetId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -310,6 +328,8 @@ export type ActorScalarWhereWithAggregatesInput = {
   id?: Prisma.StringWithAggregatesFilter<"Actor"> | string
   tvdbId?: Prisma.IntNullableWithAggregatesFilter<"Actor"> | number | null
   name?: Prisma.StringWithAggregatesFilter<"Actor"> | string
+  originalName?: Prisma.StringNullableWithAggregatesFilter<"Actor"> | string | null
+  nameAliases?: Prisma.StringNullableListFilter<"Actor">
   imageUrl?: Prisma.StringNullableWithAggregatesFilter<"Actor"> | string | null
   imageThumbnailUrl?: Prisma.StringNullableWithAggregatesFilter<"Actor"> | string | null
   imageAssetId?: Prisma.StringNullableWithAggregatesFilter<"Actor"> | string | null
@@ -322,6 +342,8 @@ export type ActorCreateInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   createdAt?: Date | string
@@ -335,6 +357,8 @@ export type ActorUncheckedCreateInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   imageAssetId?: string | null
@@ -348,6 +372,8 @@ export type ActorUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -361,6 +387,8 @@ export type ActorUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -374,6 +402,8 @@ export type ActorCreateManyInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   imageAssetId?: string | null
@@ -386,6 +416,8 @@ export type ActorUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -396,6 +428,8 @@ export type ActorUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -423,6 +457,8 @@ export type ActorCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   tvdbId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  originalName?: Prisma.SortOrder
+  nameAliases?: Prisma.SortOrder
   imageUrl?: Prisma.SortOrder
   imageThumbnailUrl?: Prisma.SortOrder
   imageAssetId?: Prisma.SortOrder
@@ -439,6 +475,7 @@ export type ActorMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   tvdbId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  originalName?: Prisma.SortOrder
   imageUrl?: Prisma.SortOrder
   imageThumbnailUrl?: Prisma.SortOrder
   imageAssetId?: Prisma.SortOrder
@@ -451,6 +488,7 @@ export type ActorMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   tvdbId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  originalName?: Prisma.SortOrder
   imageUrl?: Prisma.SortOrder
   imageThumbnailUrl?: Prisma.SortOrder
   imageAssetId?: Prisma.SortOrder
@@ -575,10 +613,21 @@ export type ActorUncheckedUpdateManyWithoutMoviesNestedInput = {
   deleteMany?: Prisma.ActorScalarWhereInput | Prisma.ActorScalarWhereInput[]
 }
 
+export type ActorCreatenameAliasesInput = {
+  set: string[]
+}
+
+export type ActorUpdatenameAliasesInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
 export type ActorCreateWithoutImageAssetInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   createdAt?: Date | string
@@ -591,6 +640,8 @@ export type ActorUncheckedCreateWithoutImageAssetInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   createdById?: string | null
@@ -619,6 +670,8 @@ export type ActorUpdateWithoutImageAssetInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -631,6 +684,8 @@ export type ActorUncheckedUpdateWithoutImageAssetInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -643,6 +698,8 @@ export type ActorCreateWithoutCreatedByInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   createdAt?: Date | string
@@ -655,6 +712,8 @@ export type ActorUncheckedCreateWithoutCreatedByInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   imageAssetId?: string | null
@@ -696,6 +755,8 @@ export type ActorScalarWhereInput = {
   id?: Prisma.StringFilter<"Actor"> | string
   tvdbId?: Prisma.IntNullableFilter<"Actor"> | number | null
   name?: Prisma.StringFilter<"Actor"> | string
+  originalName?: Prisma.StringNullableFilter<"Actor"> | string | null
+  nameAliases?: Prisma.StringNullableListFilter<"Actor">
   imageUrl?: Prisma.StringNullableFilter<"Actor"> | string | null
   imageThumbnailUrl?: Prisma.StringNullableFilter<"Actor"> | string | null
   imageAssetId?: Prisma.StringNullableFilter<"Actor"> | string | null
@@ -708,6 +769,8 @@ export type ActorCreateWithoutMoviesInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   createdAt?: Date | string
@@ -720,6 +783,8 @@ export type ActorUncheckedCreateWithoutMoviesInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   imageAssetId?: string | null
@@ -753,6 +818,8 @@ export type ActorCreateManyCreatedByInput = {
   id?: string
   tvdbId?: number | null
   name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
   imageUrl?: string | null
   imageThumbnailUrl?: string | null
   imageAssetId?: string | null
@@ -764,6 +831,8 @@ export type ActorUpdateWithoutCreatedByInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -776,6 +845,8 @@ export type ActorUncheckedUpdateWithoutCreatedByInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -788,6 +859,8 @@ export type ActorUncheckedUpdateManyWithoutCreatedByInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -799,6 +872,8 @@ export type ActorUpdateWithoutMoviesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -811,6 +886,8 @@ export type ActorUncheckedUpdateWithoutMoviesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -823,6 +900,8 @@ export type ActorUncheckedUpdateManyWithoutMoviesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -866,6 +945,8 @@ export type ActorSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   id?: boolean
   tvdbId?: boolean
   name?: boolean
+  originalName?: boolean
+  nameAliases?: boolean
   imageUrl?: boolean
   imageThumbnailUrl?: boolean
   imageAssetId?: boolean
@@ -882,6 +963,8 @@ export type ActorSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   id?: boolean
   tvdbId?: boolean
   name?: boolean
+  originalName?: boolean
+  nameAliases?: boolean
   imageUrl?: boolean
   imageThumbnailUrl?: boolean
   imageAssetId?: boolean
@@ -896,6 +979,8 @@ export type ActorSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   id?: boolean
   tvdbId?: boolean
   name?: boolean
+  originalName?: boolean
+  nameAliases?: boolean
   imageUrl?: boolean
   imageThumbnailUrl?: boolean
   imageAssetId?: boolean
@@ -910,6 +995,8 @@ export type ActorSelectScalar = {
   id?: boolean
   tvdbId?: boolean
   name?: boolean
+  originalName?: boolean
+  nameAliases?: boolean
   imageUrl?: boolean
   imageThumbnailUrl?: boolean
   imageAssetId?: boolean
@@ -918,7 +1005,7 @@ export type ActorSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ActorOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tvdbId" | "name" | "imageUrl" | "imageThumbnailUrl" | "imageAssetId" | "createdById" | "createdAt" | "updatedAt", ExtArgs["result"]["actor"]>
+export type ActorOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tvdbId" | "name" | "originalName" | "nameAliases" | "imageUrl" | "imageThumbnailUrl" | "imageAssetId" | "createdById" | "createdAt" | "updatedAt", ExtArgs["result"]["actor"]>
 export type ActorInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   imageAsset?: boolean | Prisma.Actor$imageAssetArgs<ExtArgs>
   createdBy?: boolean | Prisma.Actor$createdByArgs<ExtArgs>
@@ -945,6 +1032,8 @@ export type $ActorPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     id: string
     tvdbId: number | null
     name: string
+    originalName: string | null
+    nameAliases: string[]
     imageUrl: string | null
     imageThumbnailUrl: string | null
     imageAssetId: string | null
@@ -1380,6 +1469,8 @@ export interface ActorFieldRefs {
   readonly id: Prisma.FieldRef<"Actor", 'String'>
   readonly tvdbId: Prisma.FieldRef<"Actor", 'Int'>
   readonly name: Prisma.FieldRef<"Actor", 'String'>
+  readonly originalName: Prisma.FieldRef<"Actor", 'String'>
+  readonly nameAliases: Prisma.FieldRef<"Actor", 'String[]'>
   readonly imageUrl: Prisma.FieldRef<"Actor", 'String'>
   readonly imageThumbnailUrl: Prisma.FieldRef<"Actor", 'String'>
   readonly imageAssetId: Prisma.FieldRef<"Actor", 'String'>

@@ -17,6 +17,32 @@ describe("BaseModal", () => {
     vi.unstubAllGlobals();
   });
 
+  it("отделяет обложку списка от области с прокруткой и сохраняет имя диалога", () => {
+    wrapper = mount(Modal, {
+      props: {
+        modelValue: true,
+        headerless: true,
+        ariaLabel: "Сериалы про агентов",
+      },
+      slots: {
+        cover: "<header>Сериалы про агентов</header>",
+        body: "<article>Светлячок</article>",
+      },
+      global: { stubs: { BaseIcon: true, "a-button": true } },
+    });
+
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const scroll = dialog.querySelector("[data-sheet-scroll]")!;
+
+    expect(dialog.getAttribute("aria-label")).toBe("Сериалы про агентов");
+    expect(dialog.querySelector("header")?.textContent).toBe(
+      "Сериалы про агентов"
+    );
+
+    expect(scroll.querySelector("header")).toBeNull();
+    expect(scroll.textContent).toContain("Светлячок");
+  });
+
   it("оставляет закрытие диалога, когда действие применяется без футера", () => {
     wrapper = mount(Modal, {
       props: { modelValue: true, hideFooter: true },

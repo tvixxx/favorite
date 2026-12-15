@@ -208,6 +208,8 @@ model Actor {
   id        String   @id @default(uuid())
   tvdbId    Int?     @unique @map("tvdb_id")
   name      String
+  originalName String? @map("original_name")
+  nameAliases String[] @default([]) @map("name_aliases")
   imageUrl String? @map("image_url")
   imageThumbnailUrl String? @map("image_thumbnail_url")
   imageAssetId String? @unique @map("image_asset_id")

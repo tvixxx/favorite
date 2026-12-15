@@ -4,6 +4,8 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const POINT = /^\d{8}T\d{6}Z-[a-f0-9]{8}$/;
+const ROLLBACK_TAG =
+  /^(favorite-rollback-(?:backend|web)):\d{8}T\d{6}Z-[a-f0-9]{8}$/;
 const SHA = /^[a-f0-9]{40}$/;
 const IMAGE = /^sha256:[a-f0-9]{64}$/;
 const ROLES = ["backend", "migrate", "web"];
@@ -40,8 +42,22 @@ function ownedReference(ref) {
     (/^ghcr\.io\/tvixxx\/favkino-private-(backend|migrate|web)(:[a-f0-9]{40}|@sha256:[a-f0-9]{64})$/.test(
       ref
     ) ||
-      /^favorite-rollback-(backend|web):\d{8}T\d{6}Z-[a-f0-9]{8}$/.test(ref) ||
+      ROLLBACK_TAG.test(ref) ||
       /^favorite-(backend|migrate|web):latest$/.test(ref))
+  );
+}
+
+function hasOnlyOwnedReferences(id, tags, digests) {
+  if (!tags.every(ownedReference)) return false;
+
+  // Для локального тега Docker может добавить в RepoDigests ссылку на тот же ID.
+  const rollbackDigests = new Set();
+  for (const tag of tags) {
+    const match = ROLLBACK_TAG.exec(tag);
+    if (match) rollbackDigests.add(`${match[1]}@${id}`);
+  }
+  return digests.every(
+    (ref) => ownedReference(ref) || rollbackDigests.has(ref)
   );
 }
 
@@ -257,15 +273,14 @@ function rotateReleases({
     const digests = image.digests ?? [];
     if (!Array.isArray(tags) || !Array.isArray(digests))
       throw new Error("Invalid image references");
-    const refs = [...tags, ...digests];
     const owned =
       pointImages.has(image.id) ||
       (image.source === "https://github.com/tvixxx/favorite" &&
         SHA.test(image.revision));
     if (
       !owned ||
-      (!refs.length && !pointImages.has(image.id)) ||
-      !refs.every(ownedReference)
+      (!tags.length && !digests.length && !pointImages.has(image.id)) ||
+      !hasOnlyOwnedReferences(image.id, tags, digests)
     )
       continue;
     removeImages.push({

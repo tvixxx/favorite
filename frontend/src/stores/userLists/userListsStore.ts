@@ -7,6 +7,7 @@ import type {
   CreateUserListPayload,
   UpdateUserListPayload,
   UserListDetail,
+  UserListItem,
   UserListSummary,
 } from "./types";
 
@@ -212,16 +213,26 @@ export const useUserListsStore = defineStore("userLists", () => {
     movieId: string
   ) => {
     const requestRevision = sessionRevision;
-    const response = await useFetch(`/users/${userId}/lists/${listId}/movies`, {
-      method: FETCH_METHOD.post,
-      data: { movieId },
-    });
+    const response = await useFetch<UserListItem>(
+      `/users/${userId}/lists/${listId}/movies`,
+      {
+        method: FETCH_METHOD.post,
+        data: { movieId },
+      }
+    );
 
     if (requestRevision !== sessionRevision)
       throw new Error("Сессия изменилась");
 
     if (!isSuccessStatus(response.status)) {
       throw new Error("Не удалось добавить произведение в список");
+    }
+
+    if (
+      currentList.value?.id === listId &&
+      !currentList.value.items.some((item) => item.movieId === movieId)
+    ) {
+      currentList.value.items.unshift(response.data);
     }
 
     lists.value = lists.value.map((list) => {

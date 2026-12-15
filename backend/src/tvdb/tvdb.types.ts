@@ -19,7 +19,12 @@ export interface TvdbPreview extends TvdbCandidate {
   unmappedGenres: string[];
   contentKind: ContentKind;
   isSerial: boolean;
-  actors: Array<{ id: string; name: string }>;
+  actors: Array<{
+    id: string;
+    name: string;
+    originalName?: string;
+    nameAliases?: string[];
+  }>;
   seasonCount: number | null;
   episodeCount: number | null;
 }

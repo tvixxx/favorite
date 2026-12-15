@@ -16,6 +16,8 @@ interface Props {
   favorite?: boolean;
   /** Каталог: вместо сердца — круглая красная «+» */
   addable?: boolean;
+  inCollection?: boolean;
+  horizontal?: boolean;
   /** Показывать кнопку удаления (hover на десктопе, всегда на тач) */
   deletable?: boolean;
   posterAlt?: string;
@@ -28,6 +30,7 @@ const props = withDefaults(defineProps<Props>(), {
   progressPercent: 0,
   favorite: undefined,
   addable: false,
+  inCollection: undefined,
   deletable: false,
   posterAlt: "",
   busy: false,
@@ -51,6 +54,7 @@ const emit = defineEmits<{
 <template>
   <article
     class="movie-card"
+    :class="{ 'movie-card--horizontal': horizontal }"
     tabindex="0"
     :aria-label="title"
     @click="emit('open')"
@@ -84,7 +88,7 @@ const emit = defineEmits<{
         </button>
 
         <button
-          v-if="addable"
+          v-if="addable && inCollection === false"
           type="button"
           class="movie-card__action movie-card__action--add"
           aria-label="Добавить в коллекцию"
@@ -129,6 +133,10 @@ const emit = defineEmits<{
     <div class="movie-card__body">
       <h3 class="movie-card__title">{{ title }}</h3>
       <p v-if="meta" class="movie-card__meta">{{ meta }}</p>
+      <span v-if="addable && inCollection" class="movie-card__owned">
+        <BaseIcon name="ph:check" :width="16" :height="16" />У меня
+      </span>
+      <slot />
     </div>
   </article>
 </template>
@@ -184,6 +192,22 @@ const emit = defineEmits<{
     color: var(--fv-color-accent);
     font-size: 13px;
     font-weight: 500;
+  }
+
+  &__owned {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 6px;
+    font-weight: 500;
+    padding: 4px 10px;
+    font-size: 13px;
+    border-radius: var(--fv-radius-sm);
+    background: var(--fv-color-positive-soft);
+    color: var(--fv-color-text-primary);
+    svg {
+      color: var(--fv-color-positive);
+    }
   }
 
   &__actions {
@@ -276,6 +300,39 @@ const emit = defineEmits<{
 
   &__body {
     margin-top: 11px;
+  }
+
+  &--horizontal {
+    display: grid;
+    grid-template-columns: clamp(94px, 28%, 138px) minmax(0, 1fr);
+    gap: clamp(12px, 2vw, 22px);
+    align-items: center;
+    border-radius: var(--fv-radius-md);
+    padding: clamp(12px, 2vw, 20px);
+    background: var(--fv-color-bg-primary);
+    box-shadow: var(--fv-shadow-card);
+
+    .movie-card__body {
+      min-width: 0;
+      margin-top: 0;
+    }
+
+    .movie-card__title {
+      font-family: var(--fv-font-display);
+      font-size: clamp(16px, 2.4vw, 21px);
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+
+    .movie-card__actions {
+      top: 6px;
+      right: 6px;
+    }
+
+    .movie-card__rate {
+      top: auto;
+      bottom: 10px;
+    }
   }
 
   &__title {

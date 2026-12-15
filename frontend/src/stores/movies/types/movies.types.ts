@@ -18,6 +18,7 @@ export enum WatchStatus {
 
 // API ответ для Movie (общие данные фильма)
 export interface MovieApiResponse {
+  inCollection?: boolean;
   titleEn?: string | null;
   originalTitle?: string | null;
   descriptionLanguage?: "ru" | "en";
@@ -50,6 +51,7 @@ export interface MovieApiResponse {
 
 // FE модель Movie (общие данные)
 export interface Movie {
+  inCollection?: boolean;
   titleEn?: string | null;
   originalTitle?: string | null;
   descriptionLanguage?: "ru" | "en";
@@ -119,6 +121,7 @@ export interface UserMovieApiResponse {
 // FE модель UserMovie (персональные данные)
 export interface UserMovie {
   id: string;
+  updatedAt?: string;
   userId: string;
   movieId: string;
   isFavorite: boolean;
@@ -205,6 +208,7 @@ export interface UserMoviesAnalytics {
 }
 
 export interface MoviesFilters {
+  missingOnly?: boolean;
   contentKind?: ContentKind;
   isSerial?: boolean;
   genres?: Genre[];

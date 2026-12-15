@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateActorDto } from './dto/create-actor.dto';
 import type { ActorsListResponseDto } from './dto/actors-list-response.dto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -23,57 +27,60 @@ export class ActorService {
     offset: number;
     order?: 'name' | 'ru-first';
   }): Promise<ActorsListResponseDto> {
-    const { q, limit, offset } = params;
-    const trimmed = q?.trim();
-
-    const where: Prisma.ActorWhereInput = trimmed
-      ? {
-          name: {
-            contains: trimmed,
-            mode: 'insensitive',
+    const { limit, offset } = params;
+    const search = params.q?.trim() ?? '';
+    const ruFirst = params.order === 'ru-first';
+    // Все написания одного человека дают одну строку до подсчёта и пагинации.
+    const [page] = await this.prismaService.$queryRaw<
+      Array<{ ids: string[]; total: number }>
+    >`
+      WITH query AS (
+        SELECT actor_name_key(${search}) AS literal
+      ), matches AS (
+        SELECT a.id, a.name, min(CASE
+          WHEN key = q.literal THEN 0
+          WHEN starts_with(key, q.literal) THEN 1
+          WHEN strpos(key, q.literal) > 0 THEN 2
+          ELSE 3 END) AS priority
+        FROM actors a CROSS JOIN query q
+        CROSS JOIN LATERAL (
+          SELECT actor_name_key(v) AS key
+          FROM unnest(array_prepend(a.name, array_prepend(a.original_name, a.name_aliases))) v
+          WHERE v IS NOT NULL
+        ) names
+        WHERE q.literal = '' OR NOT EXISTS (
+          SELECT 1 FROM unnest(string_to_array(actor_latin_key(q.literal), ' ')) word
+          WHERE strpos(actor_latin_key(key), word) = 0
+        )
+        GROUP BY a.id
+      )
+      SELECT count(*)::int AS total, ARRAY(
+        SELECT id FROM matches
+        ORDER BY priority,
+          CASE WHEN ${ruFirst} AND regexp_replace(name, '^[^[:alpha:]]*', '') ~ '^[А-Яа-яЁё]' THEN 0 ELSE 1 END,
+          translate(lower(name), 'ё', 'е') COLLATE "C", id
+        LIMIT ${limit} OFFSET ${offset}
+      ) AS ids FROM matches
+    `;
+    const actors = page.ids.length
+      ? await this.prismaService.actor.findMany({
+          where: { id: { in: page.ids } },
+          include: {
+            movies: {
+              select: { title: true },
+              orderBy: { id: 'asc' },
+              take: 2,
+            },
           },
-        }
-      : {};
-
-    if (params.order === 'ru-first') {
-      const pattern = trimmed ? `%${trimmed}%` : null;
-      const [ids, total] = await Promise.all([
-        this.prismaService.$queryRaw<Array<{ id: string }>>`
-          SELECT id FROM actors
-          WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern})
-          ORDER BY CASE WHEN regexp_replace(name, '^[^[:alpha:]]*', '') ~ '^[А-Яа-яЁё]' THEN 0 ELSE 1 END,
-            translate(lower(name), 'ё', 'е') COLLATE "C", id
-          LIMIT ${limit} OFFSET ${offset}
-        `,
-        this.prismaService.actor.count({ where }),
-      ]);
-      const actors = ids.length
-        ? await this.prismaService.actor.findMany({
-            where: { id: { in: ids.map((actor) => actor.id) } },
-          })
-        : [];
-      const byId = new Map(actors.map((actor) => [actor.id, actor]));
-      return {
-        items: ids
-          .map((actor) => byId.get(actor.id))
-          .filter((actor): actor is Actor => actor !== undefined),
-        total,
-        limit,
-        offset,
-      };
-    }
-
-    const [items, total] = await Promise.all([
-      this.prismaService.actor.findMany({
-        where,
-        orderBy: { name: 'asc' },
-        skip: offset,
-        take: limit,
-      }),
-      this.prismaService.actor.count({ where }),
-    ]);
-
-    return { items, total, limit, offset };
+        })
+      : [];
+    const byId = new Map(actors.map((actor) => [actor.id, actor]));
+    return {
+      items: page.ids.flatMap((id) => byId.get(id) ?? []),
+      total: page.total,
+      limit,
+      offset,
+    };
   }
 
   public async findById(id: string) {
@@ -99,43 +106,49 @@ export class ActorService {
 
     assertCatalogOwner(actor.createdById, user);
 
-    await this.prismaService.$transaction(async (tx) => {
-      await lockResource(tx, `actor:${id}`);
-      const current = await tx.actor.findUnique({ where: { id } });
+    return this.prismaService.$transaction((tx) =>
+      this.patchInTransaction(tx, id, dto, user),
+    );
+  }
 
-      if (!current) {
-        throw new NotFoundException('Актёр не найден');
-      }
-
-      assertCatalogOwner(current.createdById, user);
-
-      const data: Prisma.ActorUpdateInput = { name: dto.name };
-
-      if (dto.imageAssetId !== undefined || dto.imageUrl !== undefined) {
-        const selected = await this.media.select(
-          tx,
-          { assetId: dto.imageAssetId, url: dto.imageUrl },
-          user.id,
-          'ACTOR_PHOTO',
-          current.imageAssetId,
-        );
-
-        data.imageUrl = selected.url;
-        data.imageThumbnailUrl = selected.thumbnailUrl;
-        data.imageAsset = selected.assetId
-          ? { connect: { id: selected.assetId } }
-          : { disconnect: true };
-
-        await tx.actor.update({ where: { id }, data });
-
-        if (current.imageAssetId !== selected.assetId) {
-          await this.media.release(tx, current.imageAssetId);
-        }
-      } else {
-        await tx.actor.update({ where: { id }, data });
-      }
-    });
-
+  public async patchInTransaction(
+    tx: Prisma.TransactionClient,
+    id: string,
+    dto: Partial<CreateActorDto>,
+    user: CatalogUser,
+  ): Promise<boolean> {
+    await lockResource(tx, `actor:${id}`);
+    const current = await tx.actor.findUnique({ where: { id } });
+    if (!current) throw new NotFoundException('Актёр не найден');
+    assertCatalogOwner(current.createdById, user);
+    const data: Prisma.ActorUpdateInput = {};
+    if (dto.name !== undefined && dto.name.trim() !== current.name) {
+      data.name = dto.name.trim();
+      data.originalName = current.originalName ?? current.name;
+      data.nameAliases = [
+        ...new Set([current.name, ...current.nameAliases]),
+      ].filter((value) => value !== data.name && value !== data.originalName);
+    }
+    let previousPhoto: string | null = null;
+    if (dto.imageAssetId !== undefined || dto.imageUrl !== undefined) {
+      const selected = await this.media.select(
+        tx,
+        { assetId: dto.imageAssetId, url: dto.imageUrl },
+        user.id,
+        'ACTOR_PHOTO',
+        current.imageAssetId,
+      );
+      data.imageUrl = selected.url;
+      data.imageThumbnailUrl = selected.thumbnailUrl;
+      data.imageAsset = selected.assetId
+        ? { connect: { id: selected.assetId } }
+        : { disconnect: true };
+      if (current.imageAssetId !== selected.assetId)
+        previousPhoto = current.imageAssetId;
+    }
+    if (Object.keys(data).length)
+      await tx.actor.update({ where: { id }, data });
+    if (previousPhoto) await this.media.release(tx, previousPhoto);
     return true;
   }
 
@@ -143,9 +156,24 @@ export class ActorService {
     createActorDto: CreateActorDto,
     user: CatalogUser,
   ): Promise<Actor> {
-    const { name } = createActorDto;
+    const name = createActorDto.name.trim();
 
     return this.prismaService.$transaction(async (tx) => {
+      await lockResource(tx, 'catalog:identity');
+      if (!createActorDto.distinct) {
+        const matches = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM actors a
+          WHERE EXISTS (
+            SELECT 1 FROM unnest(array_prepend(a.name, array_prepend(a.original_name, a.name_aliases))) v
+            WHERE actor_name_key(v) = actor_name_key(${name})
+          )
+          LIMIT 1
+        `;
+        if (matches.length)
+          throw new ConflictException(
+            'Выберите актёра из списка или подтвердите, что это другой человек',
+          );
+      }
       const photo =
         createActorDto.imageUrl || createActorDto.imageAssetId
           ? await this.media.select(

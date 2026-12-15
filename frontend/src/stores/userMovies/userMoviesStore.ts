@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { useMoviesStore } from "@/stores/movies/moviesStore";
 import { useUserListsStore } from "@/stores/userLists/userListsStore";
 import { computed, ref, shallowRef } from "vue";
 import { FETCH_METHOD, useFetch } from "@/composable";
@@ -357,6 +358,7 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
   };
 
   const refreshAfterImport = async (userId: string): Promise<void> => {
+    useMoviesStore().invalidateCatalog();
     freshUntil = 0;
     await Promise.allSettled([
       requestPage(userId, searchQuery.value.trim()),
@@ -390,6 +392,7 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
 
     if (response?.data && isSuccessStatus(response.status)) {
       freshUntil = 0;
+      useMoviesStore().invalidateCatalog();
 
       const userMovie = mapUserMovieFromApi(response.data);
 
@@ -416,7 +419,7 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
   const updateUserMovie = async (
     userId: string,
     movieId: string,
-    data: Partial<UserMovie>
+    data: Partial<UserMovie> & { expectedUpdatedAt?: string }
   ) => {
     if (!userId?.trim()) {
       throw new Error("Не указан пользователь");
@@ -445,7 +448,17 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
         um.movieId === movieId ? updatedUserMovie : um
       );
 
-      if (isLoaded.value && (hasActiveFilters.value || searchQuery.value)) {
+      const staysVisible =
+        !!data.expectedUpdatedAt &&
+        (!filters.value.watchStatus ||
+          filters.value.watchStatus === updatedUserMovie.watchStatus) &&
+        currentList.value.some((entry) => entry.movieId === movieId);
+
+      if (
+        !staysVisible &&
+        isLoaded.value &&
+        (hasActiveFilters.value || searchQuery.value)
+      ) {
         await requestPage(userId, searchQuery.value.trim()).catch(
           () => undefined
         );
@@ -599,6 +612,7 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
       );
 
       if (wasVisible) totalCount.value = Math.max(0, totalCount.value - 1);
+      useMoviesStore().invalidateCatalog();
       useUserListsStore().resetSession();
       await refreshDerivedData(userId);
     } else {

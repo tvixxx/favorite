@@ -26,6 +26,77 @@ function mockFetch(respond: (url: string) => Response) {
 describe('Источник TheTVDB', () => {
   afterEach(() => jest.restoreAllMocks());
 
+  it('берёт перевод по ID человека и сохраняет оригинал, если перевод недоступен', async () => {
+    const fetch = mockFetch((url) => {
+      if (url.endsWith('/login')) return envelope({ token: 'test-token' });
+      if (url.endsWith('/people/21/translations/rus'))
+        return envelope({
+          name: 'Асами Сэто',
+          aliases: ['Асами Сето', 'Асами Сэто'],
+        });
+      if (url.endsWith('/people/22/translations/rus'))
+        return new Response(null, { status: 503 });
+      if (url.endsWith('/extended'))
+        return envelope({
+          id: '6187',
+          characters: [
+            {
+              id: 1,
+              peopleId: 21,
+              peopleType: 'Actor',
+              personName: 'Asami Seto',
+            },
+            {
+              id: 2,
+              peopleId: 22,
+              peopleType: 'Actor',
+              personName: 'John Doe',
+            },
+          ],
+        });
+      return new Response(null, { status: 404 });
+    });
+    const provider = new TvdbProvider(
+      configuration({ TVDB_API_KEY: 'test-key' }),
+    );
+    const preview = await provider.preview('movie', '6187');
+    expect(preview.actors).toEqual([
+      {
+        id: '21',
+        name: 'Асами Сэто',
+        originalName: 'Asami Seto',
+        nameAliases: ['Асами Сето'],
+      },
+      { id: '22', name: 'John Doe' },
+    ]);
+    await provider.preview('movie', '6187');
+    expect(
+      fetch.mock.calls.filter(
+        ([url]) => typeof url === 'string' && url.includes('/people/21/'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('при следующей проверке запрашивает перевод заново после пустого ответа', async () => {
+    let calls = 0;
+    mockFetch((url) => {
+      if (url.endsWith('/login')) return envelope({ token: 'test-token' });
+      calls++;
+      return calls === 1
+        ? new Response(null, { status: 404 })
+        : envelope({ name: 'Джейсон Стэйтем' });
+    });
+    const provider = new TvdbProvider(
+      configuration({ TVDB_API_KEY: 'test-key' }),
+    );
+    const actors = [{ id: '327534', name: 'Jason Statham' }];
+    expect(await provider.localizeActors(actors)).toEqual(actors);
+    expect((await provider.localizeActors(actors))[0]).toMatchObject({
+      name: 'Джейсон Стэйтем',
+      originalName: 'Jason Statham',
+    });
+  });
+
   it('без включённого флага отклоняет запрос без ключа и соединения с источником', async () => {
     const fetch = jest.spyOn(globalThis, 'fetch');
     const provider = new TvdbProvider(configuration());

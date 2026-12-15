@@ -1,3 +1,4 @@
+import { ActorService } from '../src/actor/actor.service';
 import { featuresDatabase } from './features-database';
 import { TvdbImportService } from '../src/tvdb/tvdb-import.service';
 import MovieService from '../src/movie/movie.service';
@@ -11,7 +12,7 @@ let db: Awaited<ReturnType<typeof featuresDatabase>>;
 let service: TvdbImportService;
 let movies: MovieService;
 let collection: UserMovieService;
-let users: { id: string; role: string }[];
+let users: import('../src/common/utils/catalog-owner').CatalogUser[];
 const preview: TvdbPreview = {
   id: '6187',
   type: 'movie',
@@ -54,7 +55,13 @@ beforeAll(async () => {
     assertAvailable() {},
     preview: () => Promise.resolve(preview),
   } as unknown as TvdbProvider;
-  service = new TvdbImportService(provider, prisma, movies, collection);
+  service = new TvdbImportService(
+    provider,
+    prisma,
+    movies,
+    collection,
+    new ActorService(prisma, {} as never),
+  );
 });
 afterAll(async () => {
   await db?.close();

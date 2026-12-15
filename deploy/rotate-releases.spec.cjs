@@ -174,6 +174,76 @@ function setup(t) {
   };
 }
 
+function rollbackImage(role, number) {
+  const id = imageId(number);
+  const ref = registry + role + "@" + id;
+  const local = "favorite-rollback-" + role;
+  const point = "20260930T120000Z-" + number.toString(16).padStart(8, "0");
+  return {
+    id,
+    tags: [ref, local + ":" + point],
+    digests: [ref, local + "@" + id],
+    source: "https://github.com/tvixxx/favorite",
+    revision: revision(number),
+  };
+}
+
+test("производный digest Docker не оставляет образ после удаления старой точки", (t) => {
+  const f = setup(t);
+  const backend = f.images[0];
+  const local = "favorite-rollback-backend@" + backend.id;
+  backend.digests.push(local);
+  const web = rollbackImage("web", 202);
+  f.images.push(web);
+  for (const tag of web.tags) f.references.set(tag, web.id);
+
+  const plan = f.run();
+  assert.ok(plan.removePoints.includes(f.points[0]));
+  for (const image of [backend, web]) {
+    const item = plan.removeImages.find((x) => x.id === image.id);
+    assert.deepEqual(item?.references, image.tags);
+  }
+  assert.ok(!f.calls.some((args) => args[1] === "rm"));
+
+  f.run(true);
+  const removals = f.calls.filter((args) => args[1] === "rm");
+  for (const image of [backend, web]) {
+    assert.deepEqual(
+      removals.find((args) => args.includes(image.tags[0])),
+      ["image", "rm", "--no-prune", ...image.tags]
+    );
+  }
+});
+
+test("исключение для digest требует точного rollback-тега, роли и ID того же образа", (t) => {
+  const f = setup(t);
+  const wrongId = rollbackImage("backend", 202);
+  wrongId.digests[1] = "favorite-rollback-backend@" + imageId(203);
+  const wrongRole = rollbackImage("backend", 203);
+  wrongRole.digests[1] = "favorite-rollback-web@" + wrongRole.id;
+  const noTag = rollbackImage("web", 204);
+  noTag.tags.pop();
+  const extraTag = rollbackImage("web", 205);
+  extraTag.tags.push(extraTag.digests[1]);
+  const foreign = rollbackImage("web", 206);
+  foreign.digests.push("other-project@" + foreign.id);
+  const unverified = rollbackImage("backend", 207);
+  unverified.source = null;
+  unverified.revision = null;
+  const protectedImages = [
+    wrongId,
+    wrongRole,
+    noTag,
+    extraTag,
+    foreign,
+    unverified,
+  ];
+  f.images.push(...protectedImages);
+  const plan = f.run();
+  for (const image of protectedImages)
+    assert.ok(!plan.removeImages.some((x) => x.id === image.id), image.id);
+});
+
 test("предпросмотр оставляет три точки, текущие образы и все файлы без изменений", (t) => {
   const f = setup(t);
   const plan = f.run();

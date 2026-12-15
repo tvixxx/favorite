@@ -23,6 +23,7 @@ import {
 } from "@/stores/movies/utils";
 
 interface MoviesPage {
+  missingTotal?: number;
   items: MovieApiResponse[];
   total: number;
   limit: number;
@@ -40,6 +41,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
   );
   const isMoviesError = ref<string | null>(null);
   const totalMovies = ref(0);
+  const missingTotal = ref<number | null>(null);
   const isLoadingMore = computed(() => loadPhase.value === "appending");
   const loadMoreError = ref<string | null>(null);
   const nextOffset = ref(0);
@@ -142,6 +144,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
   const hasActiveFilters = computed(() => {
     return (
       !!searchQuery.value ||
+      !!filters.value.missingOnly ||
       !!filters.value.contentKind ||
       filters.value.isSerial !== undefined ||
       !!filters.value.genres?.length ||
@@ -205,6 +208,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
       currentPage.value = 1;
       nextOffset.value = 0;
       totalMovies.value = 0;
+      missingTotal.value = null;
       setLoadingMovies(true);
     }
 
@@ -252,6 +256,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
         : data.total;
 
       totalMovies.value = data.total;
+      missingTotal.value = data.missingTotal ?? null;
       loadedQueryKey = queryKey;
       if (!append) freshUntil = Date.now() + 120000;
 
@@ -382,7 +387,28 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
     }
   };
 
+  function invalidateCatalog(): void {
+    freshUntil = 0;
+  }
+
+  function resetSession(): void {
+    clearSearch();
+    invalidateCatalog();
+    setCurrentMovie(null);
+    moviesList.value = [];
+    totalMovies.value = 0;
+    missingTotal.value = null;
+    filters.value = {};
+    isMoviesLoaded.value = false;
+    nextOffset.value = 0;
+    currentPage.value = 1;
+    loadedQueryKey = "";
+  }
+
   return {
+    resetSession,
+    invalidateCatalog,
+    missingTotal,
     moviesList,
     isMoviesLoaded,
     isMoviesLoading,

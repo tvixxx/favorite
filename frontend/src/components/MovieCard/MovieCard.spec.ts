@@ -3,6 +3,32 @@ import { describe, expect, it } from "vitest";
 import MovieCard from "./MovieCard.vue";
 
 describe("Доступность карточки фильма", () => {
+  it("показывает статус вместо повторного добавления фильма из коллекции", async () => {
+    const wrapper = mount(MovieCard, {
+      props: {
+        title: "Светлячок",
+        posterSrc: "/poster.jpg",
+        addable: true,
+        inCollection: true,
+      },
+      global: { stubs: { BaseIcon: true } },
+    });
+
+    expect(wrapper.text()).toContain("У меня");
+    expect(wrapper.find('[aria-label="Добавить в коллекцию"]').exists()).toBe(
+      false
+    );
+
+    await wrapper.get("article").trigger("click");
+    expect(wrapper.emitted("open")).toHaveLength(1);
+    await wrapper.setProps({ inCollection: false });
+    expect(wrapper.find('[aria-label="Добавить в коллекцию"]').exists()).toBe(
+      true
+    );
+
+    wrapper.unmount();
+  });
+
   it("открывает фильм клавишами Enter и пробелом", async () => {
     const wrapper = mount(MovieCard, {
       props: { title: "Светлячок", posterSrc: "/poster.jpg" },

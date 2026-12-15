@@ -195,15 +195,23 @@ const gradientFor = (id: string): string => {
                 <template v-else>{{ initial(a.name) }}</template>
               </span>
               <span class="actor-card__name">{{ a.name }}</span>
+              <small
+                v-if="a.originalName && a.originalName !== a.name"
+                class="actor-card__info"
+                >{{ a.originalName }}</small
+              >
+              <small v-if="a.movies?.length" class="actor-card__info">{{
+                a.movies.map((m) => m.title).join(" · ")
+              }}</small>
             </RouterLink>
             <button
               v-if="canEditPhoto(a)"
               type="button"
               class="actor-card__photo-action"
-              :aria-label="`Сменить фото: ${a.name}`"
+              :aria-label="`Изменить имя и фото: ${a.name}`"
               @click="editPhoto(a)"
             >
-              <BaseIcon name="ph:camera" :width="18" :height="18" />
+              <BaseIcon name="ph:pencil-simple" :width="18" :height="18" />
             </button>
           </div>
         </div>
@@ -218,6 +226,11 @@ const gradientFor = (id: string): string => {
             :total="actorsStore.actorsPageTotal"
             show-size-changer
             :page-size-options="['10', '20', '50', '100']"
+            :locale="{
+              items_per_page: 'на странице',
+              prev_page: 'Предыдущая страница',
+              next_page: 'Следующая страница',
+            }"
             @change="onPageChange"
             @show-size-change="onPageSizeChange"
           />
@@ -323,6 +336,14 @@ const gradientFor = (id: string): string => {
     gap: 12px;
     text-decoration: none;
     width: 100%;
+  }
+
+  &__info {
+    color: var(--fv-color-text-secondary);
+    margin-top: -6px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
   }
 
   &__photo-action {

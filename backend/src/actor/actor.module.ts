@@ -7,5 +7,6 @@ import { MediaModule } from '../media/media.module';
   imports: [MediaModule],
   controllers: [ActorController],
   providers: [ActorService],
+  exports: [ActorService],
 })
 export class ActorModule {}

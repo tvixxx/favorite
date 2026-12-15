@@ -74,6 +74,27 @@ const showSkeleton = useMinLoading(() => moviesStore.isMoviesLoading);
 const catalogEmptyState = computed(() => {
   const query = moviesStore.searchQuery?.trim();
 
+  if (moviesStore.filters.missingOnly && moviesStore.missingTotal === 0) {
+    return {
+      ...STATE_PRESETS.catalogSearchEmpty,
+      title: "Новых совпадений нет",
+      description: "Покажите и те произведения, которые уже есть в коллекции.",
+      actions: [
+        {
+          label: "Показать все",
+          kind: "secondary" as const,
+          onClick: () => {
+            const next = { ...moviesStore.filters };
+
+            delete next.missingOnly;
+            moviesStore.setFilters(next);
+            void repeatFetch();
+          },
+        },
+      ],
+    };
+  }
+
   if (moviesStore.hasActiveFilters) {
     const resetAction: StateAction = {
       label: "Сбросить фильтры",
@@ -173,6 +194,24 @@ const repeatFetch = async (): Promise<void> => {
   }
 };
 
+function syncMembership(id: string, added: boolean): void {
+  const item = moviesStore.visibleMovies.find((entry) => entry.id === id);
+
+  if (!item || item.inCollection === added) return;
+  if (moviesStore.filters.missingOnly || item.inCollection === undefined) {
+    void repeatFetch();
+
+    return;
+  }
+
+  item.inCollection = added;
+  if (moviesStore.missingTotal !== null)
+    moviesStore.missingTotal = Math.max(
+      0,
+      moviesStore.missingTotal + (added ? -1 : 1)
+    );
+}
+
 async function resetCatalogFilters(): Promise<void> {
   moviesStore.clearSearch();
 
@@ -242,6 +281,7 @@ async function resetCatalogFilters(): Promise<void> {
           :meta="movieCardMeta(item)"
           :rate="ratingLabel(item)"
           addable
+          :in-collection="item.inCollection"
           @open="openPreview(item.id)"
           @add="openPreview(item.id)"
           @poster-error="handleImageError(item.id)"
@@ -267,6 +307,7 @@ async function resetCatalogFilters(): Promise<void> {
       v-if="!actorId"
       v-model="previewOpen"
       :movie-id="previewMovieId"
+      @membership="syncMembership"
     />
   </div>
 </template>
