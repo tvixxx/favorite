@@ -53,6 +53,10 @@ start_stack() {
 }
 
 obtain_certs() {
+  if [[ "$FAVKINO_LOOPBACK" == 1 ]]; then
+    echo "TLS is managed by the host proxy" >&2
+    exit 1
+  fi
   step "Сертификат Let's Encrypt для $DOMAIN"
 
   # Проверка ACME идёт через тот же nginx: он уже отдаёт /.well-known/acme-challenge

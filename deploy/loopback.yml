@@ -1,0 +1,11 @@
+# Compose >= 2.24.4. Replace both lists, otherwise Compose retains public ports.
+services:
+  web:
+    ports: !override
+      - "127.0.0.1:8081:80"
+    volumes: !override
+      - type: bind
+        source: ${NGINX_CONFIG:-./nginx/loopback.conf}
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+        bind: { create_host_path: false }
