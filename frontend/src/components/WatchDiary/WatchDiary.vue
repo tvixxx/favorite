@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import SectionHeading from "@/components/SectionHeading/SectionHeading.vue";
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import {
+  defineAsyncComponent,
+  computed,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
 import { useRouter } from "vue-router";
 import {
   Button as AButton,
-  DatePicker as ADatePicker,
   Input as AInput,
   Pagination as APagination,
   message,
 } from "ant-design-vue";
+import { ADatePicker } from "@/components/DeferredDatePicker";
 import dateLocale from "ant-design-vue/es/date-picker/locale/ru_RU";
 import "dayjs/locale/ru";
 import { useMainStore } from "@/state/state";
@@ -32,8 +39,12 @@ import {
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import ConfirmDialog from "@/components/ConfirmDialog/ConfirmDialog.vue";
 import AppSpinner from "@/components/AppSpinner/AppSpinner.vue";
-import DiaryForm from "./DiaryForm.vue";
 import DiaryList from "./DiaryList.vue";
+
+const DiaryForm = defineAsyncComponent({
+  loader: () => import("./DiaryForm.vue"),
+  suspensible: false,
+});
 
 const props = defineProps<{
   compact?: boolean;
@@ -364,7 +375,7 @@ onBeforeUnmount(resetSession);
     <div class="watch-diary__toolbar">
       <div v-if="compact" class="watch-diary__heading">
         <SectionHeading title="Дневник просмотров" icon="ph:book-open-text" />
-        <p>Записей: {{ total }} · история впечатлений</p>
+        <p>Записей в дневнике: {{ total }}</p>
       </div>
       <div v-else class="watch-diary__filters">
         <ADatePicker
@@ -520,7 +531,9 @@ onBeforeUnmount(resetSession);
     <ConfirmDialog
       v-model="deleteOpen"
       title="Удалить запись дневника?"
-      :subject="removal ? `${removal.movie.title} · ${removal.viewedOn}` : ''"
+      :subject="
+        removal ? `${removal.movie.title}\u2002${removal.viewedOn}` : ''
+      "
       description="Произведение, текущая оценка и прогресс останутся в коллекции."
       confirm-text="Удалить запись"
       :loading="saving"

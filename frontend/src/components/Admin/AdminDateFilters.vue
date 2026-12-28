@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DatePicker as ADatePicker } from "ant-design-vue";
 import { useId } from "vue";
 import ruRU from "ant-design-vue/es/date-picker/locale/ru_RU";
 import "dayjs/locale/ru";

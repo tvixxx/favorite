@@ -26,7 +26,7 @@ const avgLabel = computed(() =>
         :title="movie.title"
         :alt="`${movie.title} постер`"
         class="catalog-preview__poster-img"
-        loading="lazy"
+        priority
       />
       <SkeletonBar v-else width="100%" height="100%" radius="0" />
     </div>

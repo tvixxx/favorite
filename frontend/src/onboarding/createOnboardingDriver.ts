@@ -1,4 +1,6 @@
 import { driver, type Driver, type DriveStep } from "driver.js";
+import "driver.js/dist/driver.css";
+import "@/styles/driver-overrides.scss";
 import { nextTick } from "vue";
 import type { Router } from "vue-router";
 

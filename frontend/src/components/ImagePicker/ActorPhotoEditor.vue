@@ -9,7 +9,10 @@ import type { ImageSelection } from "@/services/media";
 import { friendlyRequestError } from "@/utils/friendlyError";
 
 const props = defineProps<{ modelValue: boolean; actor: Actor | null }>();
-const emit = defineEmits<{ "update:modelValue": [value: boolean] }>();
+const emit = defineEmits<{
+  "update:modelValue": [value: boolean];
+  renamed: [id: string];
+}>();
 const store = useActorsStore();
 const selection = ref<ImageSelection | null>(null);
 const actorName = ref("");
@@ -78,11 +81,15 @@ async function save(): Promise<void> {
     return;
   }
 
+  const name = actorName.value.trim();
+  const renamed = name !== actor.name;
+
   saving.value = true;
 
   try {
-    await store.updateActorImage(actor, selection.value, actorName.value);
+    await store.updateActorImage(actor, selection.value, name);
     if (props.actor?.id === actor.id) {
+      if (renamed) emit("renamed", actor.id);
       message.success("Данные актёра сохранены");
       emit("update:modelValue", false);
     }

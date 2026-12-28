@@ -75,6 +75,64 @@ async function open(path = "/profile/settings") {
 }
 
 describe("Дополнительные настройки", () => {
+  it("предлагает только согласованные варианты и сохраняет три независимых выбора", async () => {
+    await open();
+
+    const picked = () =>
+      wrapper
+        .findAll(".layout-option input")
+        .filter((x) => (x.element as HTMLInputElement).checked)
+        .map((x) => x.attributes("value"));
+
+    expect(wrapper.findAll(".layout-option")).toHaveLength(7);
+    expect(picked()).toEqual(["COVERS", "MULTIPLE", "DIRECTORY"]);
+    for (const [key, value] of [
+      ["listsLayout", "COLUMNS"],
+      ["listAddMode", "QUICK"],
+      ["listAddMode", "INLINE"],
+      ["actorsLayout", "FILMS"],
+    ]) {
+      await wrapper.get('input[value="' + value + '"]').setValue(true);
+      await flushPromises();
+      expect(mocks.main.updateProfile).toHaveBeenLastCalledWith({
+        [key]: value,
+      });
+    }
+
+    await wrapper.get('[aria-label="Раздел «Актёры»"]').trigger("click");
+    await flushPromises();
+    expect(picked()).toEqual(["COLUMNS", "INLINE", "FILMS"]);
+    await wrapper.get(".restore-layouts").trigger("click");
+    await flushPromises();
+    expect(picked()).toEqual(["COVERS", "MULTIPLE", "DIRECTORY"]);
+    expect(mocks.main.userData.showActorsSection).toBe(false);
+  });
+
+  it("при отказе сервера показывает сохранённый вид и повторяет только неудачную смену", async () => {
+    await open();
+    mocks.main.updateProfile.mockRejectedValueOnce(new Error("network"));
+    await wrapper.get('input[value="INLINE"]').setValue(true);
+    await flushPromises();
+    expect(
+      (wrapper.get('input[value="MULTIPLE"]').element as HTMLInputElement)
+        .checked
+    ).toBe(true);
+
+    expect(
+      (wrapper.get('input[value="INLINE"]').element as HTMLInputElement).checked
+    ).toBe(false);
+
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+    expect(mocks.main.updateProfile).toHaveBeenLastCalledWith({
+      listAddMode: "INLINE",
+    });
+
+    expect(
+      (wrapper.get('input[value="INLINE"]').element as HTMLInputElement).checked
+    ).toBe(true);
+  });
+
   it("открывает только выбранную категорию и сохраняет изменённый выбор между категориями", async () => {
     const router = await open();
 

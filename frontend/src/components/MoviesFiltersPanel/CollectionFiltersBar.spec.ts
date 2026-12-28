@@ -83,7 +83,7 @@ describe("Поиск в коллекции", () => {
     wrapper.unmount();
   });
 
-  it("ищет последнюю строку через 350 мс, а Enter не дублирует отложенный запрос", async () => {
+  it("ищет последнюю строку через 220 мс, а Enter не дублирует отложенный запрос", async () => {
     vi.useFakeTimers();
 
     const searchHandler = vi.fn().mockResolvedValue(undefined);
@@ -97,13 +97,13 @@ describe("Поиск в коллекции", () => {
     await wrapper.get("input").setValue("Свет");
     await vi.advanceTimersByTimeAsync(200);
     await wrapper.get("input").setValue("  Светлячок  ");
-    await vi.advanceTimersByTimeAsync(349);
+    await vi.advanceTimersByTimeAsync(219);
     expect(searchHandler).not.toHaveBeenCalled();
     await wrapper.get("input").trigger("keydown.enter");
     await vi.advanceTimersByTimeAsync(350);
     expect(searchHandler).toHaveBeenCalledExactlyOnceWith("Светлячок");
     await wrapper.get("input").setValue("Дюна");
-    await vi.advanceTimersByTimeAsync(350);
+    await vi.advanceTimersByTimeAsync(220);
     expect(searchHandler).toHaveBeenLastCalledWith("Дюна");
     wrapper.unmount();
   });

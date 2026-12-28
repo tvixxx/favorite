@@ -23,6 +23,11 @@ export * from './enums.js';
  */
 export type MediaAsset = Prisma.MediaAssetModel
 /**
+ * Model FavoriteActor
+ * 
+ */
+export type FavoriteActor = Prisma.FavoriteActorModel
+/**
  * Model User
  * 
  */

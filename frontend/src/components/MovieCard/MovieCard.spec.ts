@@ -3,6 +3,30 @@ import { describe, expect, it } from "vitest";
 import MovieCard from "./MovieCard.vue";
 
 describe("Доступность карточки фильма", () => {
+  it("запрашивает первую миниатюру сразу и при ошибке пробует оригинал до заглушки", async () => {
+    const original =
+      "https://artworks.thetvdb.com/banners/v4/movie/1620/posters/69d28320631a6.jpg";
+    const wrapper = mount(MovieCard, {
+      props: { title: "Механик", posterSrc: original, priority: true },
+      global: { stubs: { BaseIcon: true } },
+    });
+    const img = wrapper.get("img");
+
+    expect(img.attributes("src")).toBe(original.replace(".jpg", "_t.jpg"));
+    expect(img.attributes("loading")).toBe("eager");
+    expect(img.attributes("fetchpriority")).toBe("high");
+    await img.trigger("error");
+    expect(wrapper.get("img").attributes("src")).toBe(original);
+    expect(wrapper.emitted("poster-error")).toBeUndefined();
+    await wrapper.get("img").trigger("error");
+    expect(wrapper.get("img").attributes("src")).toMatch(/^data:image/);
+    expect(wrapper.emitted("poster-error")).toHaveLength(1);
+    await wrapper.setProps({ priority: false, posterSrc: original + "?v=2" });
+    expect(wrapper.get("img").attributes("src")).toBe(original + "?v=2");
+    expect(wrapper.get("img").attributes("loading")).toBe("lazy");
+    wrapper.unmount();
+  });
+
   it("показывает статус вместо повторного добавления фильма из коллекции", async () => {
     const wrapper = mount(MovieCard, {
       props: {

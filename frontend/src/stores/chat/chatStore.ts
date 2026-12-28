@@ -56,6 +56,10 @@ export const useChatStore = defineStore("chat", () => {
   const isMessagesLoading = ref(false);
   let sessionRevision = 0;
   let syncing = false;
+  let startFallback: ReturnType<typeof setTimeout> | undefined;
+  let conversationFlight:
+    | { userId: string; promise: Promise<void> }
+    | undefined;
   let syncGeneration = 0;
   let notificationTimer: ReturnType<typeof setInterval> | undefined;
   let notificationSyncing = false;
@@ -150,6 +154,7 @@ export const useChatStore = defineStore("chat", () => {
 
   const connect = (userId: string) => {
     if (!accessToken.value || !userId.trim()) return;
+    if (currentUserId.value && currentUserId.value !== userId) disconnect();
     // Любой существующий сокет (в т.ч. переподключающийся) не пересоздаём —
     // иначе старый осиротеет с автопереподключением и слушателями
     if (socket.value) {
@@ -170,9 +175,28 @@ export const useChatStore = defineStore("chat", () => {
       auth: (callback) => callback({ token: accessToken.value }),
     });
 
+    // Счётчики нужны и без работающего сокета. При успешном подключении их загружает resume.
+    let firstConnection = true;
+    const fallback = (): void => {
+      if (!firstConnection || currentUserId.value !== userId) return;
+      firstConnection = false;
+      clearTimeout(startFallback);
+      void Promise.allSettled([
+        fetchConversations(userId),
+        useNotificationsStore().hydrate(userId),
+      ]);
+    };
+
+    startFallback = setTimeout(fallback, 500);
+    socket.value.on("connect_error", fallback);
     socket.value.on("connect", () => {
+      clearTimeout(startFallback);
       connectionState.value = "connected";
-      void resume();
+
+      const initial = firstConnection;
+
+      firstConnection = false;
+      void resume(initial);
     });
 
     document.addEventListener("visibilitychange", onResume);
@@ -190,6 +214,8 @@ export const useChatStore = defineStore("chat", () => {
 
     socket.value.on("disconnect", (reason) => {
       connectionState.value = "reconnecting";
+      syncing = false;
+      syncGeneration++;
       userStatusStore.clearStatuses();
       if (reason === "io server disconnect" && currentUserId.value) {
         const connection = socket.value;
@@ -232,7 +258,7 @@ export const useChatStore = defineStore("chat", () => {
       const patched = patchConversationFromMessage(message, me);
 
       if (!patched) {
-        await fetchConversations(userId);
+        await fetchConversations(userId, true);
       }
 
       const openPeer = currentChatUserId.value;
@@ -352,7 +378,7 @@ export const useChatStore = defineStore("chat", () => {
         notificationSyncAgain = false;
         await Promise.allSettled([
           useNotificationsStore().hydrate(me),
-          fetchConversations(me),
+          fetchConversations(me, true),
         ]);
       } while (notificationSyncAgain && revision === sessionRevision);
     } finally {
@@ -383,7 +409,7 @@ export const useChatStore = defineStore("chat", () => {
     void resume();
   }
 
-  async function resume(): Promise<void> {
+  async function resume(initial = false): Promise<void> {
     const me = currentUserId.value;
 
     if (!me || !socket.value || document.visibilityState === "hidden") return;
@@ -394,6 +420,7 @@ export const useChatStore = defineStore("chat", () => {
     }
 
     if (syncing) return;
+    clearTimeout(startFallback);
     syncing = true;
 
     const generation = ++syncGeneration;
@@ -404,10 +431,12 @@ export const useChatStore = defineStore("chat", () => {
     socket.value.emit("presence:sync");
     try {
       await Promise.allSettled([
-        fetchConversations(me),
+        initial && hasLoadedConversations.value
+          ? Promise.resolve()
+          : fetchConversations(me, !initial),
         peer ? fetchMessages(me, peer) : Promise.resolve(),
         useNotificationsStore().hydrate(me),
-        refreshFriends(me),
+        initial ? Promise.resolve() : refreshFriends(me),
       ]);
 
       if (
@@ -427,6 +456,8 @@ export const useChatStore = defineStore("chat", () => {
   const disconnect = () => {
     sessionRevision++;
     syncGeneration++;
+    clearTimeout(startFallback);
+    conversationFlight = undefined;
     clearInterval(notificationTimer);
     notificationTimer = undefined;
     notificationSyncing = false;
@@ -458,7 +489,21 @@ export const useChatStore = defineStore("chat", () => {
     userStatusStore.clearStatuses();
   };
 
-  const fetchConversations = async (userId: string) => {
+  function fetchConversations(userId: string, force = false): Promise<void> {
+    if (!force && conversationFlight?.userId === userId)
+      return conversationFlight.promise;
+
+    const promise = requestConversations(userId).finally(() => {
+      if (conversationFlight?.promise === promise)
+        conversationFlight = undefined;
+    });
+
+    conversationFlight = { userId, promise };
+
+    return promise;
+  }
+
+  const requestConversations = async (userId: string) => {
     const requestRevision = sessionRevision;
     const isCurrent = conversationRequests.begin();
 
@@ -582,7 +627,8 @@ export const useChatStore = defineStore("chat", () => {
     const thread = messages.value.get(receiverId)!;
 
     if (!thread.some((item) => item.id === saved.id)) thread.push(saved);
-    if (!patchConversationFromMessage(saved, me)) void fetchConversations(me);
+    if (!patchConversationFromMessage(saved, me))
+      void fetchConversations(me, true);
 
     return saved;
   };

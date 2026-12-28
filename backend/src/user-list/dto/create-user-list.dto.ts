@@ -2,6 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   IsArray,
+  IsUUID,
+  ValidateIf,
   IsHexColor,
   IsOptional,
   IsString,
@@ -54,4 +56,12 @@ export class CreateUserListDto {
   @Length(1, 24, { each: true })
   @PlainText({ each: true })
   labels?: string[];
+
+  @ApiProperty({
+    required: false,
+    description: 'Сразу добавить произведение из коллекции',
+  })
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @IsUUID('4')
+  movieId?: string;
 }

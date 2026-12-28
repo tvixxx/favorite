@@ -2,10 +2,8 @@
 import { onScopeDispose, watch } from "vue";
 import { useRouter } from "vue-router";
 import { setOnboardingDone } from "@/composable/useOnboarding";
-import {
-  createOnboardingDriver,
-  settleLayout,
-} from "@/onboarding/createOnboardingDriver";
+import type { createOnboardingDriver } from "@/onboarding/createOnboardingDriver";
+import { message } from "ant-design-vue";
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 
@@ -67,7 +65,21 @@ const startInteractiveTour = async (): Promise<void> => {
 
   launch = current;
   openModel.value = false;
-  await settleLayout();
+
+  const driver = await import("@/onboarding/createOnboardingDriver").catch(
+    () => null
+  );
+
+  if (launch !== current) return;
+  if (!driver) {
+    launch = undefined;
+    openModel.value = true;
+    message.error("Не удалось загрузить обучение. Попробуйте ещё раз.");
+
+    return;
+  }
+
+  await driver.settleLayout();
   if (launch !== current) return;
   if (openModel.value) {
     launch = undefined;
@@ -75,7 +87,7 @@ const startInteractiveTour = async (): Promise<void> => {
     return;
   }
 
-  const tourDriver = createOnboardingDriver(router, {
+  const tourDriver = driver.createOnboardingDriver(router, {
     onCompleted: () => {
       if (activeTour !== tourDriver) return;
       activeTour = undefined;

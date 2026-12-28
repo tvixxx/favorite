@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsEnum,
   IsInt,
   IsNumber,
@@ -25,6 +26,10 @@ import {
 } from '../../common/utils/query-value';
 
 export class CollectionQueryDto {
+  @IsOptional()
+  @IsIn(['cards'])
+  view?: 'cards';
+
   @IsOptional()
   @IsUUID('4')
   excludeListId?: string;

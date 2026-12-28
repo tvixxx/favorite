@@ -13,7 +13,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/stores", () => ({
   useChatStore: () => mocks.chat,
   useUserStatusStore: () => ({ isUserOnline: () => false }),
-  useFriendsStore: () => ({ friends: [] }),
+  useFriendsStore: () => ({
+    friends: [],
+    fetchFriends: vi.fn().mockResolvedValue([]),
+  }),
 }));
 
 vi.mock("@/stores/chat/chatStore", () => ({ useChatStore: () => mocks.chat }));

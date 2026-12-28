@@ -26,6 +26,13 @@ defineEmits<{
 
 const items = [
   {
+    key: "showActorsSection",
+    title: "Раздел «Актёры»",
+    label: "Раздел «Актёры»",
+    description:
+      "Вкладка медиатеки. Актёрский состав в карточках произведений остаётся.",
+  },
+  {
     key: "showAchievements",
     title: "Достижения",
     label: "Показывать достижения",
@@ -45,13 +52,6 @@ const items = [
     label: "Топы сообщества",
     description:
       "Пункт «Топ» в основном меню. Участие в рейтингах не меняется.",
-  },
-  {
-    key: "showActorsSection",
-    title: "Раздел «Актёры»",
-    label: "Раздел «Актёры»",
-    description:
-      "Вкладка медиатеки. Актёрский состав в карточках произведений остаётся.",
   },
 ] as const;
 </script>
@@ -124,7 +124,7 @@ const items = [
             </div></Transition
           >
           <span class="visibility-settings__preview-base"
-            >Коллекция · Основные счётчики</span
+            >Основные счётчики коллекции</span
           >
           <p>
             {{

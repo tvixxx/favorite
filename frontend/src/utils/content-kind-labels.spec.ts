@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { movieCardTitle } from "./format-movie.utils";
+import { movieCardMeta, movieCardTitle } from "./format-movie.utils";
 import {
   alignChipsToQuotedTitles,
   expandMessageWithMovieUrls,
@@ -21,7 +21,22 @@ describe("Подписи категорий и ссылки одноимённы
         isSerial: true,
         ...{ contentKind: "ANIME" as const },
       })
-    ).toBe("Тайтл (аниме · сериал)");
+    ).toBe("Тайтл (аниме-сериал)");
+  });
+
+  it("разделяет год и страну отступом, сохраняя обе подписи", () => {
+    const movie = {
+      title: "Кино",
+      publishDate: "2022-01-01",
+      countryCodes: ["US"],
+    };
+
+    expect(movieCardMeta(movie)).toBe("2022\u2002США");
+    expect(movieCardMeta({ ...movie, countryCodes: [] })).toBe("2022");
+    expect(movieCardMeta({ ...movie, publishDate: null })).toBe("США");
+    expect(
+      movieCardTitle({ ...movie, contentKind: "TV_SHOW", isSerial: true })
+    ).toBe("Кино (тв-шоу с выпусками)");
   });
 
   it("не подставляет случайную ссылку при двух чипах с одинаковой подписью", () => {

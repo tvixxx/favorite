@@ -1,11 +1,14 @@
 <script lang="ts" setup>
 import { computed } from "vue";
+import { useModuleIntent } from "@/composable/useModuleIntent";
+import { loadMovieDetail } from "@/router/movieNavigation";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
 
 interface Props {
   movieId?: string;
   posterSrc: string;
+  priority?: boolean;
   title: string;
   meta?: string;
   /** Оценка (число — своя, строка — средняя «9.0»); пилюля скрыта при 0/пусто */
@@ -36,6 +39,10 @@ const props = withDefaults(defineProps<Props>(), {
   busy: false,
 });
 
+const intent = useModuleIntent(
+  loadMovieDetail,
+  () => !!props.movieId && !props.addable
+);
 const showRate = computed<boolean>(() => {
   const r = props.rate;
 
@@ -54,9 +61,14 @@ const emit = defineEmits<{
 <template>
   <article
     class="movie-card"
+    :data-movie-id="movieId"
     :class="{ 'movie-card--horizontal': horizontal }"
     tabindex="0"
     :aria-label="title"
+    @pointerenter="intent.hover"
+    @pointerleave="intent.cancel"
+    @focus="intent.prepare"
+    @blur="intent.cancel"
     @click="emit('open')"
     @keydown.enter.self.prevent="emit('open')"
     @keydown.space.self.prevent="emit('open')"
@@ -69,7 +81,8 @@ const emit = defineEmits<{
         :meta="meta"
         :alt="posterAlt || `${title} постер`"
         class="movie-card__poster"
-        loading="lazy"
+        thumbnail
+        :priority="priority"
         @error="emit('poster-error')"
       />
 

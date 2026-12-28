@@ -28,7 +28,7 @@ export function movieCardTitle(movie: MovieCardLike): string {
   return `${movie.title}${movie.isSerial ? " (сериал)" : ""}`;
 }
 
-/** Компактная мета-строка карточки: год · страны */
+/** Год выпуска и страны производства на карточке. */
 export function movieCardMeta(movie: MovieCardLike): string {
   const parts: string[] = [];
 
@@ -40,5 +40,5 @@ export function movieCardMeta(movie: MovieCardLike): string {
     parts.push(countriesLabelsRu(movie.countryCodes));
   }
 
-  return parts.join(" · ");
+  return parts.join("\u2002");
 }

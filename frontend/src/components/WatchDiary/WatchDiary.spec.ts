@@ -86,6 +86,16 @@ describe("Загрузка личного дневника", () => {
     mocks.movies.mockResolvedValue([]);
   });
 
+  it("не монтирует форму и календарь на компактной карточке до действия", async () => {
+    const wrapper = render({ compact: true, movie: entry("запись").movie });
+
+    await flushPromises();
+    expect(wrapper.find(".diary-date-picker").exists()).toBe(false);
+    expect(wrapper.find("[data-confirm]").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Моя заметка");
+    wrapper.unmount();
+  });
+
   it("по переходу из карточки показывает всю историю произведения без ограничения текущим месяцем", async () => {
     const wrapper = render({ movieIdFilter: "movie" });
 
@@ -102,6 +112,8 @@ describe("Загрузка личного дневника", () => {
   it("сбрасывает месяц отдельной доступной кнопкой и загружает всю историю", async () => {
     const wrapper = render();
 
+    await flushPromises();
+    await vi.dynamicImportSettled();
     await flushPromises();
     expect(mocks.list.mock.calls.at(-1)?.[1]).toHaveProperty("from");
     await wrapper.get('button[aria-label="Сбросить месяц"]').trigger("click");

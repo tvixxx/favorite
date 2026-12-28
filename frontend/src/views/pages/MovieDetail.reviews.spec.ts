@@ -5,6 +5,8 @@ import type { Review } from "@/stores";
 import MovieDetail from "./MovieDetail.vue";
 
 const mocks = vi.hoisted(() => ({
+  mobile: false,
+  fetch: vi.fn(),
   average: 5.3 as number | null,
   create: vi.fn(),
   update: vi.fn(),
@@ -18,6 +20,11 @@ const ownReview = {
   text: "Существующий отзыв",
   rate: 7,
 } as Review;
+
+vi.mock("@vueuse/core", async (actual) => ({
+  ...(await actual<object>()),
+  useMediaQuery: () => ref(mocks.mobile),
+}));
 
 vi.mock("vue-router", () => ({
   useRoute: () => ({ params: { id: "movie-id" }, query: {} }),
@@ -54,6 +61,7 @@ vi.mock("@/stores", async (original) => ({
         countryCodes: [],
         actors: [],
         averageRating: mocks.average,
+        _count: { reviews: 12, actors: 0 },
       },
     }),
   }),
@@ -66,7 +74,7 @@ vi.mock("@/composable/useReviews", () => ({
     isLoading: ref(false),
     isLoaded: ref(true),
     isError: ref(false),
-    fetchReviews: vi.fn(),
+    fetchReviews: mocks.fetch,
     createReview: mocks.create,
     updateReview: mocks.update,
     deleteReview: mocks.remove,
@@ -87,6 +95,8 @@ describe("Средняя оценка на странице фильма", () =>
   let wrapper: ReturnType<typeof mount>;
 
   beforeEach(() => {
+    mocks.mobile = false;
+    mocks.fetch.mockReset();
     mocks.average = 5.3;
     mocks.create.mockReset();
     mocks.update.mockReset();
@@ -126,6 +136,8 @@ describe("Средняя оценка на странице фильма", () =>
     });
 
     await flushPromises();
+    await vi.dynamicImportSettled();
+    await flushPromises();
   };
 
   const click = async (text: string): Promise<void> => {
@@ -139,6 +151,28 @@ describe("Средняя оценка на странице фильма", () =>
   };
 
   const average = () => wrapper.findAll(".detail-panel__rate-num")[1].text();
+
+  it("на телефоне показывает число отзывов без запроса списка и сохраняет вкладку при возврате", async () => {
+    mocks.mobile = true;
+    await render();
+
+    const tabs = () => wrapper.findAll('[role="tab"]');
+
+    expect(tabs().at(-1)?.text()).toContain("12");
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    await tabs().at(-1)!.trigger("click");
+    await flushPromises();
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith("movie-id", 10, true);
+
+    const form = wrapper.get(".movie-detail__review-widget").element;
+
+    await tabs()[0].trigger("click");
+    await tabs().at(-1)!.trigger("click");
+    expect(wrapper.get(".movie-detail__review-widget").element).toBe(form);
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+  });
 
   it("показывает серверную среднюю после создания, а не среднюю загруженных отзывов", async () => {
     mocks.create.mockImplementation(async () => {

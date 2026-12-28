@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsUUID } from 'class-validator';
+import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsUUID,
+} from 'class-validator';
 
 export class AddMovieToListDto {
   @ApiProperty({
@@ -8,4 +14,15 @@ export class AddMovieToListDto {
   })
   @IsUUID('4')
   movieId: string;
+}
+
+export class SetListMembershipDto extends AddMovieToListDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  listIds: string[];
+
+  @IsBoolean()
+  include: boolean;
 }

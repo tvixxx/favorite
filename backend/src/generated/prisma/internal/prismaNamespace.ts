@@ -398,6 +398,7 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   MediaAsset: 'MediaAsset',
+  FavoriteActor: 'FavoriteActor',
   User: 'User',
   PasswordReset: 'PasswordReset',
   Movie: 'Movie',
@@ -433,7 +434,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "mediaAsset" | "user" | "passwordReset" | "movie" | "moviePoster" | "review" | "actor" | "userMovie" | "watchEntry" | "userList" | "userListItem" | "friendship" | "message" | "userStatus" | "notification" | "announcement" | "announcementRead" | "feedback" | "reviewReport" | "adminAuditLog" | "usageEvent"
+    modelProps: "mediaAsset" | "favoriteActor" | "user" | "passwordReset" | "movie" | "moviePoster" | "review" | "actor" | "userMovie" | "watchEntry" | "userList" | "userListItem" | "friendship" | "message" | "userStatus" | "notification" | "announcement" | "announcementRead" | "feedback" | "reviewReport" | "adminAuditLog" | "usageEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -508,6 +509,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.MediaAssetCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.MediaAssetCountAggregateOutputType> | number
+        }
+      }
+    }
+    FavoriteActor: {
+      payload: Prisma.$FavoriteActorPayload<ExtArgs>
+      fields: Prisma.FavoriteActorFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.FavoriteActorFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.FavoriteActorFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload>
+        }
+        findFirst: {
+          args: Prisma.FavoriteActorFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.FavoriteActorFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload>
+        }
+        findMany: {
+          args: Prisma.FavoriteActorFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload>[]
+        }
+        create: {
+          args: Prisma.FavoriteActorCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload>
+        }
+        createMany: {
+          args: Prisma.FavoriteActorCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.FavoriteActorCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload>[]
+        }
+        delete: {
+          args: Prisma.FavoriteActorDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload>
+        }
+        update: {
+          args: Prisma.FavoriteActorUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload>
+        }
+        deleteMany: {
+          args: Prisma.FavoriteActorDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.FavoriteActorUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.FavoriteActorUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload>[]
+        }
+        upsert: {
+          args: Prisma.FavoriteActorUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteActorPayload>
+        }
+        aggregate: {
+          args: Prisma.FavoriteActorAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateFavoriteActor>
+        }
+        groupBy: {
+          args: Prisma.FavoriteActorGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FavoriteActorGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.FavoriteActorCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FavoriteActorCountAggregateOutputType> | number
         }
       }
     }
@@ -2050,6 +2125,14 @@ export const MediaAssetScalarFieldEnum = {
 export type MediaAssetScalarFieldEnum = (typeof MediaAssetScalarFieldEnum)[keyof typeof MediaAssetScalarFieldEnum]
 
 
+export const FavoriteActorScalarFieldEnum = {
+  userId: 'userId',
+  actorId: 'actorId'
+} as const
+
+export type FavoriteActorScalarFieldEnum = (typeof FavoriteActorScalarFieldEnum)[keyof typeof FavoriteActorScalarFieldEnum]
+
+
 export const UserScalarFieldEnum = {
   id: 'id',
   email: 'email',
@@ -2067,6 +2150,9 @@ export const UserScalarFieldEnum = {
   showDetailedAnalytics: 'showDetailedAnalytics',
   showCommunityTops: 'showCommunityTops',
   showActorsSection: 'showActorsSection',
+  listsLayout: 'listsLayout',
+  listAddMode: 'listAddMode',
+  actorsLayout: 'actorsLayout',
   role: 'role',
   blockedAt: 'blockedAt',
   blockedReason: 'blockedReason',
@@ -2488,6 +2574,48 @@ export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
+ * Reference to a field of type 'ListsLayout'
+ */
+export type EnumListsLayoutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ListsLayout'>
+    
+
+
+/**
+ * Reference to a field of type 'ListsLayout[]'
+ */
+export type ListEnumListsLayoutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ListsLayout[]'>
+    
+
+
+/**
+ * Reference to a field of type 'ListAddMode'
+ */
+export type EnumListAddModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ListAddMode'>
+    
+
+
+/**
+ * Reference to a field of type 'ListAddMode[]'
+ */
+export type ListEnumListAddModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ListAddMode[]'>
+    
+
+
+/**
+ * Reference to a field of type 'ActorsLayout'
+ */
+export type EnumActorsLayoutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ActorsLayout'>
+    
+
+
+/**
+ * Reference to a field of type 'ActorsLayout[]'
+ */
+export type ListEnumActorsLayoutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ActorsLayout[]'>
+    
+
+
+/**
  * Reference to a field of type 'UserRole'
  */
 export type EnumUserRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'UserRole'>
@@ -2792,6 +2920,7 @@ export interface PrismaClientOptionsWithAdapter extends PrismaClientBaseOptions 
 export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaClientOptionsWithAdapter
 export type GlobalOmitConfig = {
   mediaAsset?: Prisma.MediaAssetOmit
+  favoriteActor?: Prisma.FavoriteActorOmit
   user?: Prisma.UserOmit
   passwordReset?: Prisma.PasswordResetOmit
   movie?: Prisma.MovieOmit

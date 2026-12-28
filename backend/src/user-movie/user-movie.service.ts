@@ -105,6 +105,7 @@ export class UserMovieService {
       prisma.review.aggregate({
         where: { movieId, hiddenAt: null },
         _avg: { rate: true },
+        _count: true,
       }),
     ]);
 
@@ -115,8 +116,9 @@ export class UserMovieService {
     return {
       ...userMovie,
       movie: {
-        ...(userMovie as UserMovie & { movie: object }).movie,
+        ...userMovie.movie,
         averageRating: avg._avg.rate ?? null,
+        _count: { reviews: avg._count, actors: userMovie.movie.actors.length },
       },
     } as UserMovie;
   }
@@ -139,7 +141,32 @@ export class UserMovieService {
           take: limit,
           skip: offset,
           orderBy: [{ addedAt: 'desc' }, { id: 'asc' }],
-          include: { movie: { include: { poster: true, actors: true } } },
+          include: {
+            movie:
+              query.view === 'cards'
+                ? {
+                    omit: { titleNormalized: true, titleAliases: true },
+                    include: {
+                      poster: {
+                        select: {
+                          url: true,
+                          thumbnailUrl: true,
+                          assetId: true,
+                        },
+                      },
+                      actors: {
+                        select: {
+                          id: true,
+                          name: true,
+                          originalName: true,
+                          imageUrl: true,
+                          imageThumbnailUrl: true,
+                        },
+                      },
+                    },
+                  }
+                : { include: { poster: true, actors: true } },
+          },
         }),
         this.prismaService.userMovie.count({ where }),
       ],
@@ -688,45 +715,26 @@ export class UserMovieService {
   }
 
   public async getUserStats(userId: string) {
-    const [
-      totalMovies,
-      totalFavorites,
-      totalSeeLater,
-      totalWatching,
-      totalCompleted,
-    ] = await Promise.all([
-      this.prismaService.userMovie.count({ where: { userId } }),
-      this.prismaService.userMovie.count({
-        where: { userId, isFavorite: true },
-      }),
-      this.prismaService.userMovie.count({
-        where: { userId, seeLater: true },
-      }),
-      this.prismaService.userMovie.count({
-        where: { userId, watchStatus: 'WATCHING' },
-      }),
-      this.prismaService.userMovie.count({
-        where: { userId, watchStatus: 'COMPLETED' },
-      }),
-    ]);
-
-    const totalSerials = await this.prismaService.userMovie.count({
-      where: {
-        userId,
-        movie: {
-          isSerial: true,
-        },
-      },
-    });
-
-    return {
-      totalMovies,
-      totalFavorites,
-      totalSeeLater,
-      totalWatching,
-      totalCompleted,
-      totalSerials,
-    };
+    const [stats] = await this.prismaService.$queryRaw<
+      Array<{
+        totalMovies: number;
+        totalFavorites: number;
+        totalSeeLater: number;
+        totalWatching: number;
+        totalCompleted: number;
+        totalSerials: number;
+      }>
+    >`
+      SELECT count(*)::int AS "totalMovies",
+             count(*) FILTER (WHERE um.is_favorite)::int AS "totalFavorites",
+             count(*) FILTER (WHERE um.see_later)::int AS "totalSeeLater",
+             count(*) FILTER (WHERE um.watch_status = 'WATCHING')::int AS "totalWatching",
+             count(*) FILTER (WHERE um.watch_status = 'COMPLETED')::int AS "totalCompleted",
+             count(*) FILTER (WHERE m.is_serial)::int AS "totalSerials"
+      FROM user_movies um JOIN movies m ON m.id = um.movie_id
+      WHERE um.user_id = ${userId}
+    `;
+    return stats;
   }
 
   public async getUserAnalytics(userId: string): Promise<UserMovieAnalytics> {

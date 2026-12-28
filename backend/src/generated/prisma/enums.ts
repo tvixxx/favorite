@@ -37,6 +37,31 @@ export const MediaStatus = {
 export type MediaStatus = (typeof MediaStatus)[keyof typeof MediaStatus]
 
 
+export const ListsLayout = {
+  COVERS: 'COVERS',
+  COLUMNS: 'COLUMNS'
+} as const
+
+export type ListsLayout = (typeof ListsLayout)[keyof typeof ListsLayout]
+
+
+export const ListAddMode = {
+  MULTIPLE: 'MULTIPLE',
+  QUICK: 'QUICK',
+  INLINE: 'INLINE'
+} as const
+
+export type ListAddMode = (typeof ListAddMode)[keyof typeof ListAddMode]
+
+
+export const ActorsLayout = {
+  DIRECTORY: 'DIRECTORY',
+  FILMS: 'FILMS'
+} as const
+
+export type ActorsLayout = (typeof ActorsLayout)[keyof typeof ActorsLayout]
+
+
 export const ContentKind = {
   GENERAL: 'GENERAL',
   ANIME: 'ANIME',

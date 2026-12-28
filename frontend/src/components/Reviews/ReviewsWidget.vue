@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { defineAsyncComponent, computed, ref, watch } from "vue";
 import { useReviews } from "@/composable/useReviews";
 import { useEscapeKey } from "@/composable";
 import RowsSkeleton from "@/components/Skeleton/RowsSkeleton.vue";
@@ -12,7 +12,11 @@ import { message } from "ant-design-vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import SectionHeading from "@/components/SectionHeading/SectionHeading.vue";
 import { useMainStore } from "@/state/state";
-import ReportReviewModal from "./ReportReviewModal.vue";
+
+const ReportReviewModal = defineAsyncComponent({
+  loader: () => import("./ReportReviewModal.vue"),
+  suspensible: false,
+});
 
 const { movieId } = defineProps<{ movieId: string }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -266,7 +270,11 @@ const handleDelete = async (reviewId: string) => {
       </template>
     </div>
   </section>
-  <ReportReviewModal v-model="reportOpen" :review-id="reportedId" />
+  <ReportReviewModal
+    v-if="reportOpen"
+    v-model="reportOpen"
+    :review-id="reportedId"
+  />
 </template>
 
 <style scoped lang="scss">
@@ -296,6 +304,11 @@ const handleDelete = async (reviewId: string) => {
     color: var(--fv-color-accent);
     font-size: 0.85rem;
     font-weight: 500;
+  }
+
+  &__list > :nth-child(n + 5) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 156px;
   }
 
   &__list {

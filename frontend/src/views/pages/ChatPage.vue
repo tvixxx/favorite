@@ -219,6 +219,7 @@ watch(
 onMounted(async () => {
   if (!userId.value) return;
   if (isMobile.value) chatStore.closeChat();
+  void friendsStore.fetchFriends(userId.value).catch(() => undefined);
   await chatStore.fetchConversations(userId.value);
   if (!isActive) return;
   routeReady = true;

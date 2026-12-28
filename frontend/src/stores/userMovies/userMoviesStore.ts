@@ -6,7 +6,10 @@ import { FETCH_METHOD, useFetch } from "@/composable";
 import { getDefaultLoaderDelayTime } from "@/constants";
 import { isSuccessStatus } from "@/utils";
 import { isAxiosError } from "axios";
-import { createRequestGuard } from "@/utils/requestGuard";
+import {
+  createAbortableRequestGuard,
+  createRequestGuard,
+} from "@/utils/requestGuard";
 import { buildUserSearchParams } from "./build-user-search-params";
 import type {
   UserMovie,
@@ -39,13 +42,15 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
 
   const filters = ref<UserMoviesFilters>({});
 
-  const queryRequests = createRequestGuard();
+  const queryRequests = createAbortableRequestGuard();
   const detailRequests = createRequestGuard();
   const statsRequests = createRequestGuard();
   const analyticsRequests = createRequestGuard();
   let sessionRevision = 0;
   let loadedQueryKey = "";
   let freshUntil = 0;
+  let statsOwner = "";
+  let statsFreshUntil = 0;
 
   const currentPage = ref(1);
   // Порция догрузки: 20 = 4 полных ряда сетки на десктопе (5 карточек в ряд)
@@ -103,12 +108,9 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
     );
   });
 
-  const setLoading = (value: boolean) => {
-    loadPhase.value = value
-      ? isLoaded.value
-        ? "refreshing"
-        : "loading"
-      : "idle";
+  const isRefreshing = computed(() => loadPhase.value === "refreshing");
+  const setLoading = (value: boolean, refreshing = isLoaded.value): void => {
+    loadPhase.value = value ? (refreshing ? "refreshing" : "loading") : "idle";
   };
 
   const setError = (errorText: string | null) => {
@@ -161,22 +163,24 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
 
     searchQuery.value = query;
     isSearching.value = !!query;
+
+    const params = buildUserSearchParams(filters.value, query || undefined);
+
+    params.set("limit", String(pageSize.value));
+
+    const queryKey = `${userId}?${params.toString()}`;
+    const samePage =
+      isLoaded.value &&
+      loadedQueryKey === queryKey &&
+      currentList.value.length > 0;
+
     if (append) loadPhase.value = "appending";
-    if (!append) {
-      setLoading(true);
-      setError(null);
-    }
-
-    const start = Date.now();
-
+    else setLoading(true, samePage);
+    if (!append) setError(null);
     try {
-      const params = buildUserSearchParams(filters.value, query || undefined);
-
-      params.set("limit", String(pageSize.value));
-
-      const queryKey = `${userId}?${params.toString()}`;
-
       params.set("offset", String(append ? currentList.value.length : 0));
+
+      params.set("view", "cards");
 
       const queryString = params.toString();
       const endpoint = `/users/${userId}/movies/page${
@@ -187,6 +191,7 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
         items: UserMovieApiResponse[];
         total: number;
       }>(endpoint, {
+        signal: queryRequests.signal,
         method: FETCH_METHOD.get,
       });
 
@@ -236,13 +241,10 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
       if (!append) setError("Ошибка загрузки фильмов");
       throw err;
     } finally {
-      if (isCurrent() && append) loadPhase.value = "idle";
-      setTimeout(() => {
-        if (isCurrent()) {
-          setLoading(false);
-          isSearching.value = false;
-        }
-      }, getDefaultLoaderDelayTime(start));
+      if (isCurrent()) {
+        loadPhase.value = "idle";
+        isSearching.value = false;
+      }
     }
   };
 
@@ -284,12 +286,18 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
       return;
     }
 
+    if (statsOwner !== userId) {
+      stats.value = null;
+      statsOwner = userId;
+    }
+
+    if (stats.value && !isStatsError.value && Date.now() < statsFreshUntil)
+      return;
+
     const isCurrent = statsRequests.begin();
 
     isStatsLoading.value = true;
     isStatsError.value = null;
-
-    const start = Date.now();
 
     try {
       const { data, status } = await useFetch<UserMoviesStats>(
@@ -303,14 +311,13 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
       }
 
       stats.value = data;
+      statsFreshUntil = Date.now() + 120000;
     } catch (err) {
       if (!isCurrent()) return;
       isStatsError.value = "Ошибка загрузки статистики";
       throw err;
     } finally {
-      setTimeout(() => {
-        if (isCurrent()) isStatsLoading.value = false;
-      }, getDefaultLoaderDelayTime(start));
+      if (isCurrent()) isStatsLoading.value = false;
     }
   };
 
@@ -578,6 +585,8 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
     isLoaded.value = false;
     setLoading(false);
     isSearching.value = false;
+    statsRequests.invalidate();
+    isStatsLoading.value = false;
     stats.value = null;
     analytics.value = null;
   }
@@ -629,6 +638,8 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
   const resetSession = () => {
     freshUntil = 0;
     loadedQueryKey = "";
+    statsOwner = "";
+    statsFreshUntil = 0;
     sessionRevision++;
     queryRequests.invalidate();
     detailRequests.invalidate();
@@ -656,6 +667,7 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
   return {
     userMovies,
     isLoaded,
+    isRefreshing,
     isLoading,
     isLoadingMore,
     totalCount,

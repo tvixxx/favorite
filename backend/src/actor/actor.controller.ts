@@ -16,9 +16,15 @@ import {
 } from '@nestjs/swagger';
 import { ActorService } from './actor.service';
 import { CreateActorDto, PatchActorDto } from './dto/create-actor.dto';
-import { AuthCatalogWrite, Authorized } from '../common/decorators';
+import { FavoriteActorDto } from './dto/favorite-actor.dto';
+import {
+  AuthCatalogWrite,
+  AuthProtected,
+  Authorized,
+} from '../common/decorators';
 import type { User } from '../generated/prisma/client';
 import {
+  queryBoolean,
   queryInteger,
   queryString,
   queryEnum,
@@ -53,6 +59,13 @@ export class ActorController {
     @Query('offset') offsetRaw?: unknown,
     @Query('order') orderRaw?: unknown,
   ) {
+    return this.actorService.findMany({
+      ...this.page(q, limitRaw, offsetRaw),
+      order: queryEnum(orderRaw, 'order', ['name', 'ru-first']),
+    });
+  }
+
+  private page(q: unknown, limitRaw: unknown, offsetRaw: unknown) {
     const limit = queryInteger(limitRaw, 'limit', DEFAULT_LIMIT, 1, MAX_LIMIT);
     const offset = queryInteger(offsetRaw, 'offset', 0, 0, 2147483647);
     const search = queryString(q, 'q');
@@ -60,13 +73,38 @@ export class ActorController {
       throw new BadRequestException(
         'Поисковый запрос должен содержать не больше 200 символов без управляющих знаков',
       );
+    return { limit, offset, q: search };
+  }
 
-    return this.actorService.findMany({
-      q: search,
-      order: queryEnum(orderRaw, 'order', ['name', 'ru-first']),
-      limit,
-      offset,
-    });
+  @Get('library')
+  @AuthProtected()
+  @ApiOperation({ summary: 'Актёры медиатеки и личные отметки' })
+  public library(
+    @Authorized() user: User,
+    @Query('q') q?: unknown,
+    @Query('limit') limit?: unknown,
+    @Query('offset') offset?: unknown,
+    @Query('favoritesOnly') favorites?: unknown,
+    @Query('view') view?: unknown,
+  ) {
+    const page = {
+      ...this.page(q, limit, offset),
+      favoritesOnly: queryBoolean(favorites, 'favoritesOnly'),
+    };
+    if (queryEnum(view, 'view', ['directory', 'films']) === 'films')
+      return this.actorService.films(user.id, page);
+    return this.actorService.findMany({ ...page, viewer: user.id });
+  }
+
+  @Patch(':id/favorite')
+  @AuthProtected()
+  @ApiOperation({ summary: 'Изменить личную отметку избранного актёра' })
+  public favorite(
+    @Param('id') id: string,
+    @Body() dto: FavoriteActorDto,
+    @Authorized() user: User,
+  ) {
+    return this.actorService.setFavorite(user.id, id, dto.favorite);
   }
 
   @Get(':id')

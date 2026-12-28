@@ -14,6 +14,7 @@ export enum FETCH_METHOD {
 
 export interface FetchOptions {
   method?: FETCH_METHOD;
+  signal?: AbortSignal;
   data?: unknown;
 }
 
@@ -45,7 +46,7 @@ export async function useFetch<T = unknown>(
       break;
     case FETCH_METHOD.get:
     default:
-      response = await api.get<T>(urlValue);
+      response = await api.get<T>(urlValue, { signal: options.signal });
   }
 
   trackUsage(urlValue, options.method ?? FETCH_METHOD.get, options.data);

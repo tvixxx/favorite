@@ -12,16 +12,29 @@ const props = withDefaults(
     meta?: string;
     alt?: string;
     loading?: "lazy" | "eager";
+    priority?: boolean;
+    thumbnail?: boolean;
   }>(),
   { src: "", seed: "", meta: "", alt: "", loading: "lazy" }
 );
 const emit = defineEmits<{ error: [] }>();
 const failed = ref(false);
+const fullSize = ref(false);
+const preview = computed(() => {
+  if (!props.thumbnail || !props.src || fullSize.value) return null;
+
+  const path = props.src.match(
+    /^https:\/\/artworks\.thetvdb\.com\/banners\/v4\/(?:movie|series)\/[0-9]+\/posters\/[a-f0-9]{10,32}\.jpg$/i
+  );
+
+  return path ? props.src.slice(0, -4) + "_t.jpg" : null;
+});
 
 watch(
   () => props.src,
   () => {
     failed.value = false;
+    fullSize.value = false;
   }
 );
 
@@ -33,10 +46,16 @@ const source = computed(() =>
     ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
         fallbackPosterSvg(props.seed || props.title, currentTheme.value)
       )}`
-    : props.src!
+    : preview.value ?? props.src!
 );
 
 function onError(): void {
+  if (preview.value) {
+    fullSize.value = true;
+
+    return;
+  }
+
   if (!fallback.value) {
     failed.value = true;
     emit("error");
@@ -49,7 +68,8 @@ function onError(): void {
     <img
       :src="source"
       :alt="alt || `${title} постер`"
-      :loading="loading"
+      :loading="priority ? 'eager' : loading"
+      :fetchpriority="priority ? 'high' : undefined"
       referrerpolicy="no-referrer"
       @error="onError"
     />

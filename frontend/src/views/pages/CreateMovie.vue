@@ -8,6 +8,8 @@ import {
   computed,
   watch,
 } from "vue";
+import { ADatePicker, loadCalendar } from "@/components/DeferredDatePicker";
+import { useModuleIntent } from "@/composable/useModuleIntent";
 import { useNavigateBack } from "@/composable/useNavigateBack";
 
 import { message, type FormInstance } from "ant-design-vue";
@@ -60,6 +62,10 @@ const mainStore = useMainStore();
 const userId = computed(() => mainStore.userData?.id || "");
 const catalogueEnabled = ref(false);
 const addMode = shallowRef<"manual" | "search" | null>(null);
+const calendarIntent = useModuleIntent(loadCalendar);
+const calendarRequested = computed<boolean>(
+  (shown) => shown || addMode.value === "manual"
+);
 const showMinLoading = useMinLoading(() => addMode.value === null, 300);
 const showSearchSkeleton = computed(
   () =>
@@ -473,6 +479,9 @@ const addNewMovie = async () => {
           <button
             type="button"
             :aria-pressed="addMode === 'manual'"
+            @focus="calendarIntent.prepare"
+            @pointerenter="calendarIntent.hover"
+            @pointerleave="calendarIntent.cancel"
             @click="addMode = 'manual'"
           >
             Вручную
@@ -575,7 +584,7 @@ const addNewMovie = async () => {
                       {{ actor.name
                       }}{{
                         actor.originalName && actor.originalName !== actor.name
-                          ? " · " + actor.originalName
+                          ? " (" + actor.originalName + ")"
                           : ""
                       }}
                       <small
@@ -584,7 +593,7 @@ const addNewMovie = async () => {
                           !formData.actorIds.includes(actor.id)
                         "
                       >
-                        · {{ actor.movies[0].title }}</small
+                        {{ "\u2002" + actor.movies[0].title }}</small
                       >
                     </a-select-option>
                     <a-select-option
@@ -610,6 +619,7 @@ const addNewMovie = async () => {
               <div class="cm-row2">
                 <a-form-item label="Дата выхода" name="publishDate">
                   <a-date-picker
+                    v-if="calendarRequested"
                     v-model:value="formData.publishDate"
                     size="large"
                     picker="year"

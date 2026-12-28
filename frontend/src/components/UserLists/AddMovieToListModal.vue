@@ -1,437 +1,451 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { message } from "ant-design-vue";
-import BaseModal from "@/components/BaseModal/BaseModal.vue";
+import { computed, ref, watch } from "vue";
+import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
 import RowsSkeleton from "@/components/Skeleton/RowsSkeleton.vue";
-import { useUserListsStore } from "@/stores";
-import {
-  DEFAULT_LIST_COLOR,
-  LIST_COLOR_SWATCHES,
-} from "@/constants/listColors";
-import { getApiResponseMessage, isApiConflictError } from "@/services/api";
-import { FETCH_METHOD, useFetch } from "@/composable";
+import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
+import { DEFAULT_LIST_COLOR } from "@/constants/listColors";
 import { PLURAL, pluralize } from "@/utils";
-import { parseListLabels } from "@/utils/list-labels";
-import type { UserListDetail, UserListSummary } from "@/stores/userLists/types";
-import { createRequestGuard } from "@/utils/requestGuard";
+import type { LayoutPreferences } from "@/utils/userPreferences";
+import type { Movie } from "@/stores/movies/types";
+import type { UserListSummary } from "@/stores/userLists/types";
+import ListPickerFrame from "./ListPickerFrame.vue";
+import NewListFields from "./NewListFields.vue";
+import { useMovieLists } from "./useMovieLists";
 
 const open = defineModel<boolean>({ required: true });
-const props = defineProps<{ userId: string; movieId: string | null }>();
-const userListsStore = useUserListsStore();
-const newListName = ref("");
-const newListLabelsInput = ref("");
-const newListColor = ref<string>(DEFAULT_LIST_COLOR);
-const isListActionLoading = ref(false);
-const listIdsWithCurrentMovie = ref<Set<string>>(new Set());
-const presenceRequests = createRequestGuard();
-const addedListIds = new Set<string>();
-let contextRevision = 0;
-const availableUserLists = computed<UserListSummary[]>(() => {
-  return userListsStore.sortedLists;
+const props = withDefaults(
+  defineProps<{
+    userId: string;
+    movieId: string | null;
+    movie?: Movie;
+    mode?: LayoutPreferences["listAddMode"];
+  }>(),
+  { mode: "MULTIPLE" }
+);
+const multiple = computed(() => props.mode === "MULTIPLE");
+const inline = computed(() => props.mode === "INLINE");
+const {
+  membership,
+  selected,
+  query,
+  loading,
+  saving,
+  failed,
+  change,
+  lists,
+  uncertain,
+  load,
+  toggle,
+  undo,
+  create,
+  apply,
+} = useMovieLists(open, props);
+const name = ref("");
+const labels = ref("");
+const color = ref<string>(DEFAULT_LIST_COLOR);
+const expanded = ref(false);
+
+watch([() => props.userId, () => props.movieId], () => {
+  name.value = "";
+  labels.value = "";
+  color.value = DEFAULT_LIST_COLOR;
+  expanded.value = false;
 });
 
-const isMovieAlreadyInList = (listId: string): boolean => {
-  return listIdsWithCurrentMovie.value.has(listId);
-};
-
-const formatTitlesCount = (count: number): string =>
-  pluralize(count, PLURAL.title);
-
-const loadLists = async (): Promise<void> => {
-  if (!props.userId) {
-    return;
-  }
-
-  const revision = contextRevision;
-
-  try {
-    await userListsStore.fetchLists(props.userId);
-    if (revision !== contextRevision) return;
-    await refreshMoviePresenceInLists();
-  } catch {
-    if (revision === contextRevision)
-      message.error(userListsStore.isError || "Не удалось загрузить списки");
-  }
-};
-
-const refreshMoviePresenceInLists = async (): Promise<void> => {
-  const { userId, movieId } = props;
-  const isCurrent = presenceRequests.begin();
-
-  if (!userId || !movieId) {
-    listIdsWithCurrentMovie.value = new Set();
-
-    return;
-  }
-
-  const nextPresence = new Set<string>();
-
-  await Promise.all(
-    availableUserLists.value.map(async (list) => {
-      try {
-        const response = await useFetch<UserListDetail>(
-          `/users/${userId}/lists/${list.id}`,
-          {
-            method: FETCH_METHOD.get,
-          }
-        );
-
-        if (response.status !== 200) {
-          return;
-        }
-
-        const containsMovie = response.data.items.some(
-          (item) => item.movieId === movieId
-        );
-
-        if (containsMovie) {
-          nextPresence.add(list.id);
-        }
-      } catch {
-        /* ignore one broken list fetch and continue others */
-      }
-    })
-  );
-
-  if (isCurrent()) {
-    listIdsWithCurrentMovie.value = new Set([...nextPresence, ...addedListIds]);
-  }
-};
-
-const createListFromModal = async (): Promise<void> => {
-  if (!props.userId || !newListName.value.trim()) {
-    message.warning("Введите название списка");
-
-    return;
-  }
-
-  isListActionLoading.value = true;
-
-  const revision = contextRevision;
-
-  try {
-    const created = await userListsStore.createList(props.userId, {
-      name: newListName.value.trim(),
-      color: newListColor.value,
-      labels: parseListLabels(newListLabelsInput.value),
-    });
-
-    if (revision !== contextRevision) return;
-
-    newListName.value = "";
-    newListLabelsInput.value = "";
-    newListColor.value = DEFAULT_LIST_COLOR;
-    await refreshMoviePresenceInLists();
-    if (revision === contextRevision)
-      message.success(`Список «${created.name}» создан`);
-  } catch (error: unknown) {
-    if (revision !== contextRevision) return;
-
-    const text = getApiResponseMessage(error);
-
-    message.error(text || "Не удалось создать список");
-  } finally {
-    if (revision === contextRevision) isListActionLoading.value = false;
-  }
-};
-
-const addMovieToList = async (listId: string): Promise<void> => {
-  if (!props.userId || !props.movieId) {
-    return;
-  }
-
-  isListActionLoading.value = true;
-
-  const revision = contextRevision;
-  const { userId, movieId } = props;
-
-  try {
-    await userListsStore.addMovieToList(userId, listId, movieId);
-
-    if (revision !== contextRevision) return;
-    addedListIds.add(listId);
-
-    listIdsWithCurrentMovie.value = new Set([
-      ...listIdsWithCurrentMovie.value,
-      listId,
-    ]);
-
-    await userListsStore.fetchLists(userId);
-    if (revision === contextRevision)
-      message.success("Произведение добавлено в список");
-  } catch (error: unknown) {
-    if (revision !== contextRevision) return;
-    if (isApiConflictError(error)) {
-      addedListIds.add(listId);
-      listIdsWithCurrentMovie.value = new Set([
-        ...listIdsWithCurrentMovie.value,
-        listId,
-      ]);
-
-      message.warning("Произведение уже есть в этом списке");
-
-      return;
-    }
-
-    const text = getApiResponseMessage(error);
-
-    message.error(text || "Не удалось добавить фильм в список");
-  } finally {
-    if (revision === contextRevision) isListActionLoading.value = false;
-  }
-};
-
-watch(
-  [open, () => props.userId, () => props.movieId],
-  ([value, userId, movieId], previous) => {
-    contextRevision++;
-    presenceRequests.invalidate();
-    addedListIds.clear();
-    isListActionLoading.value = false;
-    if (userId !== previous?.[1] || movieId !== previous?.[2]) {
-      listIdsWithCurrentMovie.value = new Set();
-    }
-
-    if (value) void loadLists();
-  },
-  { immediate: true, flush: "sync" }
+const plural = computed(() =>
+  pluralize(selected.value.size, ["список", "списка", "списков"])
 );
 
-onBeforeUnmount(() => {
-  contextRevision++;
-  presenceRequests.invalidate();
-});
+function cover(list: UserListSummary): string {
+  const poster = list.covers?.[0]?.poster;
+
+  return poster?.thumbnailUrl || poster?.url || "";
+}
+
+function status(list: UserListSummary): string {
+  if (!membership.value.has(list.id)) return "Нет данных";
+  if (membership.value.get(list.id)) return "В списке";
+
+  return pluralize(list._count.items, PLURAL.title);
+}
+
+function marked(id: string): boolean {
+  return membership.value.get(id) === true || selected.value.has(id);
+}
 </script>
-
 <template>
-  <BaseModal v-model="open" layout="detail">
-    <template #title>Добавить в пользовательский список</template>
-
-    <template #body>
-      <div class="lists-modal">
-        <div class="lists-modal__create">
-          <div
-            class="lists-modal__preview"
-            :style="{ background: newListColor }"
-          >
-            {{ newListName.trim() || "Новый список" }}
-          </div>
-          <a-input
-            v-model:value="newListName"
-            placeholder="Название списка"
-            :maxlength="80"
-            size="large"
-          />
-          <a-input
-            v-model:value="newListLabelsInput"
-            placeholder="Метки списка через запятую"
-            :maxlength="140"
-            size="large"
-          />
-          <div
-            class="lists-modal__swatches"
-            role="radiogroup"
-            aria-label="Цвет обложки"
-          >
-            <button
-              v-for="swatch in LIST_COLOR_SWATCHES"
-              :key="swatch"
-              type="button"
-              class="lists-modal__swatch"
-              :class="{
-                'lists-modal__swatch--active': newListColor === swatch,
-              }"
-              :style="{ background: swatch }"
-              :aria-label="`Цвет ${swatch}`"
-              :aria-checked="newListColor === swatch"
-              role="radio"
-              @click="newListColor = swatch"
-            ></button>
-          </div>
-          <a-button
-            type="primary"
-            :loading="isListActionLoading"
-            :disabled="!newListName.trim()"
-            @click="createListFromModal"
-          >
-            Создать список
-          </a-button>
-        </div>
-
-        <RowsSkeleton
-          v-if="userListsStore.isLoading"
-          :count="3"
-          :badge="false"
+  <ListPickerFrame v-model="open" :mode="mode">
+    <div
+      class="lists-modal"
+      :class="{
+        'lists-modal--quick': mode === 'QUICK',
+        'lists-modal--inline': inline,
+      }"
+    >
+      <div v-if="movie && !inline" class="lists-modal__film">
+        <MoviePoster
+          thumbnail
+          class="lists-modal__poster"
+          :title="movie.title"
+          :src="movie.imageThumbnailUrl || movie.imageUrl"
+          :seed="movie.id"
+          loading="eager"
         />
-
-        <div v-else-if="availableUserLists.length" class="lists-modal__list">
-          <div
-            v-for="list in availableUserLists"
-            :key="list.id"
-            class="lists-modal__list-item"
-          >
-            <div class="lists-modal__list-main">
-              <div class="lists-modal__list-title">{{ list.name }}</div>
-              <div class="lists-modal__list-meta">
-                {{ formatTitlesCount(list._count.items) }}
-              </div>
-              <div v-if="list.labels.length" class="lists-modal__labels">
-                <span
-                  v-for="label in list.labels"
-                  :key="`${list.id}-${label}`"
-                  class="lists-modal__label"
-                >
-                  {{ label }}
-                </span>
-              </div>
-            </div>
-
-            <a-button
-              v-if="!isMovieAlreadyInList(list.id)"
-              size="small"
-              :loading="isListActionLoading"
-              @click="addMovieToList(list.id)"
-            >
-              Добавить
-            </a-button>
-          </div>
-        </div>
-
-        <div v-else class="lists-modal__empty">
-          Пока нет списков. Создайте первый выше.
+        <div>
+          <strong>{{ movie.title }}</strong
+          ><small>{{ movie.publishDate?.slice(0, 4) }}</small>
         </div>
       </div>
-    </template>
-
+      <div class="lists-modal__body">
+        <RowsSkeleton v-if="loading" :count="3" :badge="false" />
+        <template v-else>
+          <div v-if="failed || uncertain" class="notice" role="alert">
+            <span>{{
+              failed
+                ? "Не удалось загрузить списки"
+                : "Не удалось проверить некоторые списки"
+            }}</span>
+            <button type="button" :disabled="saving" @click="load">
+              Повторить
+            </button>
+          </div>
+          <template v-if="!failed">
+            <label class="lists-modal__search">
+              <BaseIcon name="ph:magnifying-glass" :width="18" :height="18" />
+              <input
+                v-model="query"
+                type="search"
+                maxlength="80"
+                placeholder="Поиск по спискам"
+                aria-label="Поиск по спискам"
+              />
+            </label>
+            <div class="lists-modal__list">
+              <div
+                v-for="list in lists"
+                :key="list.id"
+                class="lists-modal__list-item"
+              >
+                <button
+                  type="button"
+                  class="choice"
+                  :disabled="
+                    saving ||
+                    !membership.has(list.id) ||
+                    (multiple && membership.get(list.id))
+                  "
+                  :aria-pressed="marked(list.id)"
+                  @click="toggle(list.id, multiple)"
+                >
+                  <span
+                    class="choice__cover"
+                    :style="{
+                      backgroundColor: list.color || 'var(--fv-color-brand)',
+                    }"
+                  >
+                    <MoviePoster
+                      thumbnail
+                      v-if="!inline && cover(list)"
+                      :src="cover(list)"
+                      :title="list.name"
+                      :seed="list.id"
+                    />
+                    <BaseIcon
+                      v-else
+                      name="ph:bookmarks-simple-fill"
+                      :width="17"
+                      :height="17"
+                    />
+                  </span>
+                  <span class="choice__info"
+                    ><strong>{{ list.name }}</strong
+                    ><small v-if="!inline">{{ status(list) }}</small></span
+                  >
+                  <span class="choice__mark">
+                    <BaseIcon
+                      v-if="marked(list.id)"
+                      name="ph:check-bold"
+                      :width="16"
+                      :height="16"
+                    />
+                    <BaseIcon
+                      v-else-if="!multiple"
+                      name="ph:plus"
+                      :width="16"
+                      :height="16"
+                    />
+                    <span
+                      v-if="
+                        mode === 'QUICK' &&
+                        !marked(list.id) &&
+                        membership.has(list.id)
+                      "
+                      >Добавить</span
+                    >
+                  </span>
+                </button>
+              </div>
+            </div>
+            <p v-if="!lists.length">
+              {{
+                query.trim()
+                  ? "Совпадений нет"
+                  : "Создайте первый список для этого произведения."
+              }}
+            </p>
+            <div v-if="change" role="status" class="notice">
+              <span>{{ change.notice }}</span
+              ><button
+                type="button"
+                class="lists-modal__undo"
+                :disabled="saving"
+                @click="undo"
+              >
+                Отменить
+              </button>
+            </div>
+          </template>
+        </template>
+        <NewListFields
+          v-show="!loading && !failed"
+          v-model:name="name"
+          v-model:labels="labels"
+          v-model:expanded="expanded"
+          v-model:color="color"
+          :busy="saving"
+          :movie-id="movieId"
+          :create="create"
+        />
+      </div>
+    </div>
     <template #footer>
-      <a-button @click="open = false">Закрыть</a-button>
+      <div class="list-actions">
+        <button type="button" :disabled="saving" @click="open = false">
+          {{ multiple ? "Закрыть" : "Готово" }}
+        </button>
+        <button
+          v-if="multiple"
+          type="button"
+          class="lists-modal__apply"
+          :disabled="!selected.size || saving || loading || failed"
+          @click="apply"
+        >
+          {{ selected.size ? "Добавить в " + plural : "Выберите список" }}
+        </button>
+      </div>
     </template>
-  </BaseModal>
+  </ListPickerFrame>
 </template>
-
 <style scoped lang="scss">
+@use "@/styles/media" as *;
 .lists-modal {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  color: var(--fv-color-text-primary);
+}
+.lists-modal__body {
+  min-width: 0;
+}
+.lists-modal__film,
+.lists-modal__search,
+.choice,
+.choice__mark,
+.list-actions,
+.notice {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-
-  &__create {
-    display: grid;
-    gap: 0.75rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid
-      color-mix(in srgb, var(--fv-color-border) 65%, transparent);
+  align-items: center;
+  gap: 12px;
+}
+.lists-modal__film {
+  overflow-wrap: anywhere;
+}
+.lists-modal__poster {
+  width: 46px;
+  height: 69px;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.lists-modal small {
+  display: block;
+  color: var(--fv-color-text-secondary);
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.lists-modal__search {
+  background: var(--fv-color-bg-secondary);
+  border-radius: var(--fv-radius-control);
+  padding: 0 12px;
+  color: var(--fv-color-text-tertiary);
+  margin-bottom: 10px;
+}
+.lists-modal__search input {
+  min-height: 44px;
+  background: transparent;
+  color: var(--fv-color-text-primary);
+  border: 0;
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+}
+.lists-modal__list {
+  max-height: min(45vh, 430px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.choice,
+.list-actions button,
+.notice button {
+  min-height: 44px;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--fv-radius-sm);
+  font: 500 15px/1.35 var(--fv-font-ui);
+  padding: 8px 10px;
+}
+.choice {
+  width: 100%;
+  text-align: left;
+}
+.choice:hover:not(:disabled) {
+  background: var(--fv-color-bg-hover);
+}
+.choice:disabled,
+.list-actions button:disabled,
+.notice button:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+.choice__cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  color: white;
+}
+.choice__info {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.choice__info strong {
+  font-weight: 500;
+}
+.choice__mark {
+  justify-content: center;
+  flex: none;
+  min-width: 24px;
+  min-height: 24px;
+  border: 1px solid var(--fv-color-border);
+  border-radius: 7px;
+  gap: 5px;
+}
+.choice[aria-pressed="true"] .choice__mark {
+  color: white;
+  background: var(--fv-color-brand);
+  border-color: transparent;
+}
+.lists-modal--quick .choice__mark {
+  background: var(--fv-color-bg-secondary);
+  border-radius: 18px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.lists-modal--quick .choice[aria-pressed="true"] .choice__mark {
+  color: var(--fv-color-positive);
+  background: none;
+}
+.lists-modal--inline .lists-modal__list {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.lists-modal--inline .choice {
+  border: 1px solid var(--fv-color-border);
+  padding: 8px 12px;
+  gap: 8px;
+}
+.lists-modal--inline .choice[aria-pressed="true"] {
+  border-color: var(--fv-color-accent);
+  background: var(--fv-color-accent-soft);
+}
+.lists-modal--inline .choice__mark {
+  background: none;
+  color: var(--fv-color-text-primary);
+  border: none;
+  min-width: 18px;
+}
+.lists-modal--inline .choice__cover {
+  width: 22px;
+  height: 24px;
+  border-radius: 6px;
+}
+.list-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.list-actions button:last-child {
+  background: var(--fv-color-brand);
+  color: white;
+  padding-inline: 16px;
+}
+.list-actions button:last-child:disabled {
+  color: var(--fv-color-text-secondary);
+  background: var(--fv-color-bg-secondary);
+}
+.notice {
+  justify-content: space-between;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.notice button {
+  color: var(--fv-color-accent);
+}
+@include mediaMin(768px) {
+  .lists-modal--quick {
+    grid-template-columns: minmax(0, 0.74fr) minmax(0, 1.26fr);
+    gap: 22px;
   }
-
-  &__preview {
-    display: flex;
-    align-items: flex-end;
-    min-height: 64px;
-    padding: 0.75rem 1rem;
+  .lists-modal--quick .lists-modal__film {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    padding: 18px;
     border-radius: var(--fv-radius-md);
-    color: #fff;
-    font-family: var(--fv-font-display);
-    font-weight: 500;
-    font-size: 1.1rem;
-    text-align: left;
-    box-shadow: var(--fv-shadow-low);
-    transition: background var(--fv-motion-slow) var(--fv-ease);
-  }
-
-  &__swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-  }
-
-  &__swatch {
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border: 2px solid transparent;
-    border-radius: 999px;
-    cursor: pointer;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 1px
-      color-mix(in srgb, var(--fv-color-text-primary) 12%, transparent);
-    transition: transform var(--fv-motion-fast) var(--fv-ease);
-
-    &:hover {
-      transform: scale(1.08);
-    }
-
-    &--active {
-      border-color: var(--fv-color-bg-primary);
-      box-shadow: 0 0 0 2px var(--fv-color-text-primary);
-    }
-  }
-
-  &__list {
-    display: grid;
-    gap: 0.75rem;
-  }
-
-  &__list-item {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.75rem;
-    border-radius: 12px;
-    border: 1px solid var(--fv-color-border);
-    background: color-mix(
-      in srgb,
-      var(--fv-color-bg-secondary) 75%,
-      transparent
+    background: linear-gradient(
+      145deg,
+      var(--fv-color-accent-soft),
+      var(--fv-color-bg-secondary)
     );
   }
-
-  &__list-main {
-    display: grid;
-    gap: 0.25rem;
+  .lists-modal--quick .lists-modal__poster {
+    width: min(100%, 165px);
+    height: auto;
+    aspect-ratio: 2/3;
   }
-
-  &__list-title {
-    font-size: 0.95rem;
-    font-weight: 500;
-    color: var(--fv-color-text-primary);
+  .lists-modal--quick .lists-modal__film strong {
+    font: 500 18px/1.25 var(--fv-font-display);
   }
-
-  &__list-meta {
-    font-size: 0.82rem;
-    color: var(--fv-color-text-secondary);
+}
+@include mediaMax(500px) {
+  .choice {
+    gap: 9px;
+    padding-inline: 2px;
   }
-
-  &__labels {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.25rem;
+  .lists-modal--quick .choice__mark span {
+    display: none;
   }
-
-  &__label {
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid
-      color-mix(in srgb, var(--fv-color-accent) 35%, transparent);
-    background: color-mix(
-      in srgb,
-      var(--fv-color-accent) 10%,
-      var(--fv-color-bg-primary)
-    );
-    color: var(--fv-color-accent);
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    padding: 0.15rem 0.55rem;
-    line-height: 1.3;
+  .list-actions {
+    gap: 5px;
   }
-
-  &__empty {
-    padding: 0.75rem;
-    border-radius: 12px;
-    border: 1px dashed var(--fv-color-border);
-    color: var(--fv-color-text-secondary);
+  .list-actions button {
+    font-size: 14px;
   }
 }
 </style>

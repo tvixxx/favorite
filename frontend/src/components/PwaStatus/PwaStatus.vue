@@ -19,7 +19,7 @@ const updating = computed(() => update.value.phase === "applying");
 const loadFailed = ref(false);
 let registration: ServiceWorkerRegistration | undefined;
 const { needRefresh, updateServiceWorker } = useRegisterSW({
-  immediate: true,
+  immediate: false,
   onNeedReload: reloadAfterUpdate,
   onRegisteredSW(_url, current) {
     registration = current;
@@ -147,7 +147,11 @@ onScopeDispose(() => {
         Страница перезагрузится. Сохраните изменения в открытых формах перед
         обновлением.
       </p>
-      <p v-if="update.phase === 'failed'" class="pwa-status__message" role="alert">
+      <p
+        v-if="update.phase === 'failed'"
+        class="pwa-status__message"
+        role="alert"
+      >
         Не удалось обновить приложение. Попробуйте ещё раз.
       </p>
     </template>

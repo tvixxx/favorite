@@ -97,7 +97,7 @@ watch(
     () => store.isLoggedIn,
     () => store.userData?.id,
   ],
-  async ([authLoaded, loggedIn, userId]) => {
+  ([authLoaded, loggedIn, userId]) => {
     if (!authLoaded) {
       return;
     }
@@ -105,16 +105,11 @@ watch(
     if (loggedIn && userId) {
       chatStore.connect(userId);
 
-      // диалоги грузим при логине — чтобы счётчик непрочитанных был доступен
-      // в навигации / таб-баре / хаб-чипе на всех экранах
-      chatStore.fetchConversations(userId).catch(() => {
-        // не блокирует приложение
-      });
-
-      try {
-        await notificationsStore.hydrate(userId);
-      } catch {
-        // список уведомлений не блокирует приложение
+      if (!chatStore.socket) {
+        void Promise.allSettled([
+          chatStore.fetchConversations(userId),
+          notificationsStore.hydrate(userId),
+        ]);
       }
     } else {
       chatStore.disconnect();

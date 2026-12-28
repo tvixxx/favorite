@@ -47,6 +47,29 @@ afterEach(() => {
 });
 
 describe("PDF коллекции", () => {
+  it("между порциями длинной выгрузки даёт интерфейсу обработать отмену до сборки PDF", async () => {
+    const controller = new AbortController();
+    const pause = vi.fn(async () => controller.abort());
+
+    vi.stubGlobal("scheduler", { yield: pause });
+    await expect(
+      createCollectionPdf(
+        {
+          ...report,
+          movies: Array.from({ length: 110 }, () => report.movies[0]),
+        },
+        {
+          posters: false,
+          timezone: "UTC",
+          completedOnly: true,
+          signal: controller.signal,
+        }
+      )
+    ).rejects.toMatchObject({ name: "AbortError" });
+
+    expect(pause).toHaveBeenCalledOnce();
+  });
+
   it("открывает для печати действительный PDF после подготовки файла", async () => {
     let printed: Blob | undefined;
 

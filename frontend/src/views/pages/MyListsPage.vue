@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { parseListLabels } from "@/utils/list-labels";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 
-import AppSpinner from "@/components/AppSpinner/AppSpinner.vue";
+import { getLayouts } from "@/utils/userPreferences";
+import api from "@/services/api";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
-import ListCollectionPicker from "@/components/UserLists/ListCollectionPicker.vue";
+import ListPanel from "@/components/UserLists/ListPanel.vue";
 import ConfirmDialog from "@/components/ConfirmDialog/ConfirmDialog.vue";
-import MovieCard from "@/components/MovieCard/MovieCard.vue";
+import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
 import PosterGridSkeleton from "@/components/Skeleton/PosterGridSkeleton.vue";
 import SkeletonBar from "@/components/Skeleton/SkeletonBar.vue";
-import { useMinLoading } from "@/components/Skeleton/useMinLoading";
 import StateBlock from "@/components/StateBlock/StateBlock.vue";
 import { STATE_PRESETS } from "@/components/StateBlock/stateBlockPresets";
 import { useMainStore } from "@/state/state";
@@ -21,9 +21,8 @@ import {
   DEFAULT_LIST_COLOR,
   LIST_COLOR_SWATCHES,
 } from "@/constants/listColors";
-import { FALLBACK_IMAGE_URL } from "@/constants/movies";
-import { movieCardMeta, movieCardTitle, PLURAL, pluralize } from "@/utils";
-import type { UserListItem, UserListSummary } from "@/stores/userLists/types";
+import { PLURAL, pluralize } from "@/utils";
+import type { UserListSummary } from "@/stores/userLists/types";
 
 const router = useRouter();
 const route = useRoute();
@@ -36,11 +35,49 @@ const userId = computed(() => mainStore.userData?.id ?? "");
 const lists = computed<UserListSummary[]>(() => userListsStore.sortedLists);
 const hasLists = computed(() => lists.value.length > 0);
 const activeLabelFilter = ref<string | null>(null);
-
-// min-display скелетона карточек списков
-const showSkeleton = useMinLoading(
-  () => userListsStore.isLoading && !hasLists.value
+const columns = computed(
+  () => getLayouts(mainStore.userData).listsLayout === "COLUMNS"
 );
+const showSkeleton = computed(
+  () => userListsStore.isListLoading && !hasLists.value
+);
+const search = ref("");
+const matching = ref(new Set<string>());
+const searching = ref(false);
+const searchFailed = ref(false);
+
+watch([search, columns, userId], ([raw, byColumns, owner], _, cleanup) => {
+  matching.value = new Set();
+  searchFailed.value = false;
+  searching.value = false;
+
+  const title = raw.trim();
+
+  if (byColumns || !title || !owner) return;
+  searching.value = true;
+
+  const controller = new AbortController();
+  const timer = setTimeout(async () => {
+    try {
+      const response = await api.get<UserListSummary[]>(
+        `/users/${owner}/lists`,
+        { params: { title }, signal: controller.signal }
+      );
+
+      if (!controller.signal.aborted)
+        matching.value = new Set(response.data.map((l) => l.id));
+    } catch {
+      if (!controller.signal.aborted) searchFailed.value = true;
+    } finally {
+      if (!controller.signal.aborted) searching.value = false;
+    }
+  }, 250);
+
+  cleanup(() => {
+    clearTimeout(timer);
+    controller.abort();
+  });
+});
 
 const allLabels = computed(() => {
   const labels = new Set<string>();
@@ -55,14 +92,25 @@ const allLabels = computed(() => {
 });
 
 const filteredLists = computed(() => {
-  const activeLabel = activeLabelFilter.value;
+  const q = search.value.trim().toLowerCase();
 
-  if (!activeLabel) {
-    return lists.value;
-  }
-
-  return lists.value.filter((list) => list.labels.includes(activeLabel));
+  return lists.value.filter(
+    (list) =>
+      (!activeLabelFilter.value ||
+        list.labels.includes(activeLabelFilter.value)) &&
+      (!q ||
+        list.name.toLowerCase().includes(q) ||
+        list.labels.some((label) => label.toLowerCase().includes(q)) ||
+        (!columns.value &&
+          (matching.value.has(list.id) ||
+            list.covers?.some((c) => c.title.toLowerCase().includes(q)))))
+  );
 });
+
+function resetFilters(): void {
+  search.value = "";
+  activeLabelFilter.value = null;
+}
 
 const setLabelFilter = (label: string): void => {
   activeLabelFilter.value = activeLabelFilter.value === label ? null : label;
@@ -89,11 +137,7 @@ const repeatLoad = (): Promise<void> => loadLists();
 /* ------------------------------------------------- Детальная модалка */
 const detailListId = ref<string | null>(null);
 const isDetailOpen = ref(false);
-const choosingMovie = ref(false);
-const pickerMounted = ref(false);
-const imageErrors = ref<Set<string>>(new Set());
-const isItemRemoving = ref(false);
-
+const pickFirst = ref(false);
 const currentList = computed(() => userListsStore.currentList);
 const displayedList = computed(() => {
   if (!detailListId.value || currentList.value?.id !== detailListId.value) {
@@ -103,83 +147,48 @@ const displayedList = computed(() => {
   return currentList.value;
 });
 
-const currentListItems = computed<UserListItem[]>(
-  () => displayedList.value?.items ?? []
-);
-
-const getPosterSrc = (item: UserListItem): string => {
-  if (imageErrors.value.has(item.movieId)) {
-    return FALLBACK_IMAGE_URL;
-  }
-
-  return (
-    item.movie.poster?.thumbnailUrl ||
-    item.movie.poster?.url ||
-    FALLBACK_IMAGE_URL
-  );
-};
-
-const handleImageError = (movieId: string): void => {
-  imageErrors.value.add(movieId);
-};
-
-const openMovieDetail = (movieId: string): void => {
-  void router.push(`/detail/${movieId}`);
-};
-
-const openListDetail = async (listId: string): Promise<void> => {
+async function openListDetail(listId: string, choose = false): Promise<void> {
+  if (!userId.value) return;
+  pickFirst.value = choose;
   detailListId.value = listId;
-  isDetailOpen.value = true;
-
+  isDetailOpen.value = !columns.value;
   try {
     await userListsStore.fetchListById(userId.value, listId);
   } catch {
-    message.error(userListsStore.isError || "Не удалось загрузить список");
+    if (detailListId.value === listId)
+      message.error("Не удалось загрузить список");
   }
-};
+}
 
-const closeListDetail = (): void => {
-  isDetailOpen.value = false;
-};
+function repeatDetail(): void {
+  if (detailListId.value)
+    void openListDetail(detailListId.value, pickFirst.value);
+}
 
-watch(isDetailOpen, (open) => {
-  if (!open) {
-    detailListId.value = null;
-    choosingMovie.value = false;
-    pickerMounted.value = false;
-  }
+watch(isDetailOpen, (visible) => {
+  if (!visible && !columns.value) detailListId.value = null;
 });
 
-const addMovieToCurrentList = (): void => {
-  if (!displayedList.value) return;
-  pickerMounted.value = true;
-  choosingMovie.value = true;
-};
+watch(
+  [columns, filteredLists],
+  ([inline, rows]) => {
+    if (!inline) return;
+    if (!rows.length) {
+      detailListId.value = null;
 
-const removeMovieFromList = async (movieId: string): Promise<void> => {
-  if (!userId.value || !detailListId.value || isItemRemoving.value) {
-    return;
-  }
+      return;
+    }
 
-  isItemRemoving.value = true;
+    if (!rows.some((l) => l.id === detailListId.value))
+      void openListDetail(rows[0].id);
+  },
+  { immediate: true }
+);
 
-  try {
-    await userListsStore.removeMovieFromList(
-      userId.value,
-      detailListId.value,
-      movieId
-    );
-
-    pickerMounted.value = false;
-    message.success("Произведение удалено из списка");
-  } catch {
-    message.error(
-      userListsStore.isError || "Не удалось удалить произведение из списка"
-    );
-  } finally {
-    isItemRemoving.value = false;
-  }
-};
+watch(allLabels, (labels) => {
+  if (activeLabelFilter.value && !labels.includes(activeLabelFilter.value))
+    activeLabelFilter.value = null;
+});
 
 /* --------------------------------------------------------- Удаление */
 const isListDeleting = ref(false);
@@ -301,7 +310,8 @@ const submitForm = async (): Promise<void> => {
 
   const payload = {
     name,
-    description: formDescription.value.trim() || undefined,
+    description:
+      formDescription.value.trim() || (isEditing.value ? "" : undefined),
     color: formColor.value,
     labels: parseListLabels(formLabelsInput.value),
   };
@@ -318,6 +328,8 @@ const submitForm = async (): Promise<void> => {
     } else {
       const created = await userListsStore.createList(userId.value, payload);
 
+      resetFilters();
+      if (columns.value) void openListDetail(created.id);
       message.success(`Список «${created.name}» создан`);
     }
 
@@ -339,9 +351,21 @@ watch(
   { immediate: true }
 );
 
-onMounted(() => {
-  void loadLists();
-});
+watch(
+  userId,
+  (_owner, previous) => {
+    if (previous !== undefined) {
+      detailListId.value = null;
+      isDetailOpen.value = false;
+      isDeleteConfirmOpen.value = false;
+      isFormOpen.value = false;
+      resetFilters();
+    }
+
+    void loadLists();
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
@@ -388,7 +412,25 @@ onMounted(() => {
     />
 
     <template v-else>
-      <div v-if="allLabels.length" class="my-lists-page__labels-bar">
+      <div class="my-lists-page__labels-bar">
+        <label class="lists-search"
+          ><BaseIcon name="ph:magnifying-glass" :width="18" :height="18" />
+          <input
+            v-model="search"
+            type="search"
+            :aria-label="columns ? 'Найти список' : 'Список или фильм'"
+            :placeholder="columns ? 'Найти список' : 'Список или фильм'"
+            maxlength="200"
+        /></label>
+        <button
+          v-if="allLabels.length"
+          type="button"
+          class="my-lists-page__label-chip"
+          :class="{ 'my-lists-page__label-chip--active': !activeLabelFilter }"
+          @click="activeLabelFilter = null"
+        >
+          Все
+        </button>
         <button
           v-for="label in allLabels"
           :key="`filter-${label}`"
@@ -411,62 +453,136 @@ onMounted(() => {
           Сбросить
         </button>
       </div>
-
-      <div class="my-lists-page__grid">
+      <p v-if="searchFailed" role="alert">
+        Не удалось проверить названия произведений. Показаны совпадения по
+        спискам.
+      </p>
+      <p v-if="!filteredLists.length" class="my-lists-page__hint" role="status">
+        {{ searching ? "Ищем в списках…" : "Совпадений нет" }}
         <button
-          v-for="list in filteredLists"
-          :key="list.id"
           type="button"
-          class="list-card"
-          @click="openListDetail(list.id)"
+          class="my-lists-page__labels-reset"
+          @click="resetFilters"
         >
-          <span
-            class="list-card__band"
-            :style="{ backgroundColor: list.color || 'var(--fv-color-brand)' }"
-            aria-hidden="true"
+          Сбросить
+        </button>
+      </p>
+      <div v-else-if="columns" class="list-columns">
+        <aside aria-label="Подборки">
+          <button
+            v-for="list in filteredLists"
+            :key="list.id"
+            type="button"
+            class="list-link"
+            :aria-pressed="detailListId === list.id"
+            @click="openListDetail(list.id)"
           >
-            <BaseIcon
-              name="ph:bookmarks-simple-fill"
-              class="list-card__icon"
-              :width="40"
-              :height="40"
+            <MoviePoster
+              v-if="list.covers?.length"
+              class="list-link__image"
+              :title="list.covers[0].title"
+              :seed="list.covers[0].id"
+              :src="
+                list.covers[0].poster?.thumbnailUrl ||
+                list.covers[0].poster?.url
+              "
+              thumbnail
             />
-            <span class="list-card__count">
-              {{ formatTitlesCount(list._count.items) }}
-            </span>
-          </span>
-
-          <span class="list-card__body">
-            <span class="list-card__name">{{ list.name }}</span>
-            <span v-if="list.description" class="list-card__desc">
-              {{ list.description }}
-            </span>
-
-            <span class="list-card__open">Открыть список →</span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          class="list-card list-card--create"
-          @click="openCreateForm"
-        >
-          <span class="list-card--create__icon">
-            <BaseIcon name="ph:plus" :width="28" :height="28" />
-          </span>
-          <span class="list-card--create__title">Создать список</span>
-          <span class="list-card--create__hint">
-            Назовите подборку, затем добавьте в неё произведения
-          </span>
-        </button>
+            <BaseIcon
+              v-else
+              name="ph:bookmarks-simple-fill"
+              :width="24"
+              :height="24"
+              :style="{ color: list.color || 'var(--fv-color-brand)' }"
+            />
+            <span>{{ list.name }}</span
+            ><small>{{ list._count.items }}</small>
+          </button>
+        </aside>
+        <div class="list-columns__panel">
+          <ListPanel
+            v-if="displayedList"
+            :key="displayedList.id"
+            :list="displayedList"
+            :user-id="userId"
+            :pick-first="pickFirst"
+            :inline="columns"
+            @edit="openEditForm"
+            @remove="isDeleteConfirmOpen = true"
+          />
+          <PosterGridSkeleton
+            v-else-if="userListsStore.isDetailLoading"
+            :count="4"
+            :min-width="128"
+          />
+          <StateBlock
+            v-else-if="userListsStore.isError"
+            v-bind="STATE_PRESETS.listsError"
+            :actions="[
+              { label: 'Повторить', kind: 'primary', onClick: repeatDetail },
+            ]"
+          />
+        </div>
       </div>
-
-      <div
-        v-if="hasLists && activeLabelFilter && !filteredLists.length"
-        class="my-lists-page__hint"
-      >
-        По выбранной метке списков нет — сбросьте фильтр или выберите другую
-        метку.
+      <div v-else class="my-lists-page__grid">
+        <article
+          class="album"
+          v-for="(list, index) in filteredLists"
+          :key="list.id"
+        >
+          <button
+            type="button"
+            class="list-card"
+            @click="openListDetail(list.id)"
+          >
+            <span
+              class="list-card__band"
+              :style="{
+                backgroundColor: list.color || 'var(--fv-color-brand)',
+              }"
+              aria-hidden="true"
+            >
+              <MoviePoster
+                v-for="(cover, i) in list.covers"
+                :key="cover.id"
+                class="list-card__leaf"
+                :priority="index === 0 && i === 0"
+                :title="cover.title"
+                :seed="cover.id"
+                :src="cover.poster?.thumbnailUrl || cover.poster?.url"
+                thumbnail
+              />
+              <template v-if="!list.covers?.length"
+                ><span
+                  v-for="i in 3"
+                  :key="i"
+                  class="list-card__leaf list-card__empty"
+                  ><BaseIcon
+                    v-if="i === 1"
+                    name="ph:film-slate"
+                    :width="38"
+                    :height="38" /></span
+              ></template>
+            </span>
+            <span class="list-card__body"
+              ><strong>{{ list.name }}</strong
+              ><small>{{
+                list._count.items
+                  ? formatTitlesCount(list._count.items)
+                  : "Пока пусто"
+              }}</small
+              ><BaseIcon name="ph:caret-right" :width="17" :height="17"
+            /></span>
+          </button>
+          <button
+            class="album__plus"
+            type="button"
+            :aria-label="'Добавить в «' + list.name + '»'"
+            @click="openListDetail(list.id, true)"
+          >
+            <BaseIcon name="ph:plus" :width="20" :height="20" />
+          </button>
+        </article>
       </div>
     </template>
 
@@ -568,134 +684,37 @@ onMounted(() => {
         </a-button>
       </template>
     </BaseModal>
-
     <BaseModal
+      v-if="!columns"
       v-model="isDetailOpen"
-      headerless
-      :aria-label="displayedList?.name || 'Список'"
+      layout="detail"
+      overlay="blur"
+      hide-footer
     >
-      <template #cover>
-        <header
-          class="list-detail-modal__cover"
-          data-sheet-handle
-          :style="{
-            backgroundColor: displayedList?.color || 'var(--fv-color-brand)',
-          }"
-        >
-          <div class="list-detail-modal__cover-actions">
-            <button
-              v-if="displayedList"
-              type="button"
-              class="list-detail-modal__icon-btn"
-              aria-label="Изменить список"
-              @click="openEditForm(displayedList)"
-            >
-              <BaseIcon name="ph:pencil-simple" :width="18" :height="18" />
-            </button>
-            <button
-              type="button"
-              class="list-detail-modal__icon-btn"
-              aria-label="Закрыть"
-              @click="closeListDetail"
-            >
-              <BaseIcon name="ph:x" :width="18" :height="18" />
-            </button>
-          </div>
-
-          <h3 class="list-detail-modal__title">
-            {{ displayedList?.name || "Список" }}
-          </h3>
-          <p class="list-detail-modal__subtitle">
-            {{ formatTitlesCount(currentListItems.length) }}
-          </p>
-        </header>
-      </template>
+      <template #title>{{ displayedList?.name || "Мой список" }}</template>
       <template #body>
-        <div class="list-detail-modal">
-          <div
-            v-if="displayedList && pickerMounted"
-            v-show="choosingMovie"
-            class="list-detail-modal__content"
-          >
-            <ListCollectionPicker
-              :key="displayedList.id"
-              :list-id="displayedList.id"
-              :user-id="userId"
-              :included-ids="currentListItems.map((i) => i.movieId)"
-            />
-          </div>
-          <div v-show="!choosingMovie" class="list-detail-modal__content">
-            <p
-              v-if="displayedList?.description"
-              class="list-detail-modal__description"
-            >
-              {{ displayedList.description }}
-            </p>
-            <PosterGridSkeleton
-              v-if="userListsStore.isLoading && !displayedList"
-              :count="4"
-              :min-width="128"
-            />
-
-            <StateBlock
-              v-else-if="displayedList && !currentListItems.length"
-              compact
-              v-bind="STATE_PRESETS.listInsideEmpty"
-            />
-
-            <div v-else-if="displayedList" class="list-detail-modal__row">
-              <MovieCard
-                v-for="item in currentListItems"
-                :key="item.id"
-                :movie-id="item.movieId"
-                :poster-src="getPosterSrc(item)"
-                :title="movieCardTitle(item.movie)"
-                :meta="movieCardMeta(item.movie)"
-                horizontal
-                deletable
-                :busy="isItemRemoving"
-                @open="openMovieDetail(item.movieId)"
-                @delete="removeMovieFromList(item.movieId)"
-                @poster-error="handleImageError(item.movieId)"
-              />
-            </div>
-          </div>
-        </div>
-      </template>
-
-      <template #footer>
-        <div v-if="choosingMovie" class="list-detail-modal__footer">
-          <button
-            type="button"
-            class="list-detail-modal__btn list-detail-modal__btn--primary"
-            @click="choosingMovie = false"
-          >
-            К списку
-          </button>
-        </div>
-        <div v-else class="list-detail-modal__footer">
-          <button
-            v-if="displayedList"
-            type="button"
-            class="list-detail-modal__btn list-detail-modal__btn--danger"
-            :disabled="isListDeleting"
-            @click="isDeleteConfirmOpen = true"
-          >
-            <AppSpinner v-if="isListDeleting" :size="18" />
-            <BaseIcon v-else name="ph:trash" :width="18" :height="18" />
-            Удалить список
-          </button>
-
-          <button
-            type="button"
-            :disabled="!displayedList || isItemRemoving"
-            class="list-detail-modal__btn list-detail-modal__btn--primary"
-            @click="addMovieToCurrentList"
-          >
-            <BaseIcon name="ph:plus" :width="18" :height="18" />
-            Из моей коллекции
-          </button>
-        </div>
+        <ListPanel
+          v-if="displayedList"
+          :key="displayedList.id"
+          :list="displayedList"
+          :user-id="userId"
+          :pick-first="pickFirst"
+          :inline="columns"
+          @edit="openEditForm"
+          @remove="isDeleteConfirmOpen = true"
+        />
+        <PosterGridSkeleton
+          v-else-if="userListsStore.isDetailLoading"
+          :count="4"
+          :min-width="128"
+        />
+        <StateBlock
+          v-else-if="userListsStore.isError"
+          v-bind="STATE_PRESETS.listsError"
+          :actions="[
+            { label: 'Повторить', kind: 'primary', onClick: repeatDetail },
+          ]"
+        />
       </template>
     </BaseModal>
 
@@ -772,199 +791,287 @@ onMounted(() => {
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
     width: 100%;
   }
 }
-
-.list-card {
+.lists-search {
+  order: 1;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  text-align: left;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--fv-color-border) 55%, transparent);
-  border-radius: var(--fv-radius-lg);
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
   background: var(--fv-color-bg-primary);
-  box-shadow: var(--fv-shadow-card);
-  overflow: hidden;
+  border-radius: var(--fv-radius-sm);
+  padding: 0 12px;
+  color: var(--fv-color-text-tertiary);
+  margin-left: auto;
+}
+.lists-search input {
+  font: 400 16px var(--fv-font-ui);
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--fv-color-text-primary);
+  min-height: 44px;
+}
+.list-columns {
+  display: grid;
+  grid-template-columns: minmax(225px, 28%) minmax(0, 1fr);
+  gap: 30px;
+  align-items: start;
+}
+.list-columns__panel,
+.list-columns aside {
+  min-width: 0;
+}
+.list-columns aside {
+  background: var(--fv-color-bg-primary);
+  padding: 10px;
+  border-radius: var(--fv-radius-md);
+  max-height: 70vh;
+  overflow: auto;
+}
+.list-link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: var(--fv-color-text-primary);
+  font: 500 16px var(--fv-font-ui);
+  overflow-wrap: anywhere;
   cursor: pointer;
-  transition: transform var(--fv-motion-base) var(--fv-ease),
-    box-shadow var(--fv-motion-base) var(--fv-ease);
-
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--fv-shadow-elevated);
+  text-align: left;
+}
+.list-link small {
+  margin-left: auto;
+  color: var(--fv-color-text-secondary);
+}
+.list-link[aria-pressed="true"] {
+  background: var(--fv-color-bg-hover);
+}
+.list-link__image {
+  width: 36px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+.album {
+  position: relative;
+  min-width: 0;
+}
+.album__plus {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: #141414bb;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(12px);
+}
+.list-card {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  cursor: pointer;
+  color: var(--fv-color-text-primary);
+  background: var(--fv-color-bg-primary);
+  border: 1px solid var(--fv-color-border);
+  border-radius: 20px;
+  overflow: hidden;
+  text-align: left;
+  box-shadow: var(--fv-shadow-low);
+}
+.list-card:hover {
+  border-color: var(--fv-color-accent);
+}
+.list-card__band {
+  position: relative;
+  display: block;
+  aspect-ratio: 1.75;
+  overflow: hidden;
+  isolation: isolate;
+}
+.list-card__band::before,
+.list-card__band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(130deg, #232329a8, #16161ae6);
+}
+.list-card__band::after {
+  background: linear-gradient(transparent 75%, #0004);
+  z-index: 1;
+}
+.list-card__leaf {
+  position: absolute;
+  top: 20%;
+  width: 32%;
+  left: 34%;
+  aspect-ratio: 2/3;
+  height: auto;
+  border-radius: 9px;
+  box-shadow: 0 6px 26px #0007, 0 0 0 1px #ffffff20;
+}
+.list-card__leaf :deep(.movie-poster__caption),
+.list-link__image :deep(.movie-poster__caption) {
+  display: none;
+}
+.list-card__leaf:first-child {
+  width: 35%;
+  left: 32.5%;
+  top: 12%;
+  z-index: 1;
+}
+.list-card__leaf:nth-child(2) {
+  transform: translate(-66%, 13%) rotate(-12deg);
+}
+.list-card__leaf:nth-child(3) {
+  transform: translate(66%, 13%) rotate(12deg);
+}
+.list-card__leaf:first-child:nth-last-child(2) {
+  left: 40%;
+  transform: rotate(7deg);
+}
+.list-card__leaf:first-child:nth-last-child(2) + .list-card__leaf {
+  transform: translate(-45%, 11%) rotate(-10deg);
+}
+.list-card__empty {
+  display: grid;
+  place-items: center;
+  color: #ffffffbc;
+  background: linear-gradient(140deg, #64646a, #282830);
+  border: 1px solid #fff4;
+}
+.list-card__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 5px 12px;
+  padding: 18px 22px;
+  min-height: 82px;
+}
+.list-card__body strong {
+  font: 500 18px/1.2 var(--fv-font-display);
+  overflow-wrap: anywhere;
+}
+.list-card__body small {
+  grid-column: 1;
+  font-size: 14px;
+  color: var(--fv-color-text-tertiary);
+}
+.list-card__body :deep(svg) {
+  grid-column: 2;
+  grid-row: 1/3;
+  align-self: center;
+}
+@include mediaMax(850px) {
+  .list-columns {
+    gap: 20px;
   }
-
-  // Скелетон карточки списка — без интерактива
-  &--skel {
-    cursor: default;
-
-    &:hover {
-      transform: none;
-      box-shadow: var(--fv-shadow-card);
-    }
+  .lists-search {
+    width: 100%;
+    order: -1;
   }
-
-  &__band {
-    position: relative;
-    height: 128px;
-    padding: 16px;
-    color: #fff;
-  }
-
-  &__icon {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    color: rgba(255, 255, 255, 0.85);
-  }
-
-  &__count {
-    position: absolute;
-    left: 16px;
-    bottom: 16px;
-    padding: 5px 12px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.92);
-    color: rgba(0, 0, 0, 0.72);
-    font-size: 0.8rem;
-    font-weight: 500;
-  }
-
-  &__body {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex: 1;
-    padding: 16px 18px 18px;
-  }
-
-  &__name {
-    font-size: 1.2rem;
-    font-weight: 500;
-    line-height: 1.3;
-    color: var(--fv-color-text-primary);
-  }
-
-  &__desc {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    color: var(--fv-color-text-secondary);
-    font-size: 0.9rem;
-    line-height: 1.4;
-  }
-
-  &__open {
-    margin-top: auto;
-    padding-top: 6px;
-    color: var(--fv-color-accent);
-    font-size: 0.9rem;
-    font-weight: 500;
-  }
-
-  /* Карточка «Создать список» — пунктирная */
-  &--create {
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    min-height: 220px;
-    padding: 24px;
-    text-align: center;
-    background: color-mix(
-      in srgb,
-      var(--fv-color-bg-secondary) 55%,
-      transparent
-    );
-    border: 1.5px dashed
-      color-mix(in srgb, var(--fv-color-border) 85%, transparent);
-    box-shadow: none;
-
-    &:hover {
-      border-color: var(--fv-color-accent);
-      transform: translateY(-4px);
-    }
-
-    &__icon {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      background: var(--fv-color-bg-primary);
-      color: var(--fv-color-accent);
-    }
-
-    &__title {
-      font-family: var(--fv-font-display);
-      font-size: 1.05rem;
-      font-weight: 500;
-      color: var(--fv-color-text-primary);
-    }
-
-    &__hint {
-      max-width: 15rem;
-      color: var(--fv-color-text-secondary);
-      font-size: 0.85rem;
-      line-height: 1.4;
-    }
-  }
-
-  @include mediaMax(500px) {
-    &__band {
-      height: 100px;
-      padding: 14px;
-    }
-
-    &__icon {
-      width: 28px;
-      height: 28px;
-      top: 14px;
-      right: 14px;
-    }
-
-    &__count {
-      left: 14px;
-      bottom: 14px;
-      padding: 4px 10px;
-      font-size: 12px;
-    }
-
-    &__body {
-      padding: 14px 16px;
-      gap: 6px;
-    }
-
-    &__name {
-      font-size: 1rem;
-    }
-
-    &__open {
-      font-size: 13px;
-    }
-
-    &--create {
-      min-height: 180px;
-      padding: 20px;
-
-      &__icon {
-        width: 44px;
-        height: 44px;
-      }
-
-      &__title {
-        font-size: 1rem;
-      }
-    }
+  .my-lists-page__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
   }
 }
-
+@include mediaMax(760px) {
+  .list-columns {
+    display: block;
+  }
+  .list-columns aside {
+    display: flex;
+    overflow: auto;
+    gap: 8px;
+    margin-bottom: 16px;
+    background: none;
+    padding: 4px 0;
+  }
+  .list-link {
+    width: max-content;
+    max-width: 48%;
+    min-width: 120px;
+    flex: none;
+    border: 1px solid var(--fv-color-border);
+    font-size: 14px;
+    min-height: 50px;
+    padding: 6px;
+    gap: 7px;
+  }
+  .list-link span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .list-link__image {
+    width: 26px;
+    height: 36px;
+  }
+  .list-card__body {
+    padding: 14px;
+  }
+  .list-card__body strong {
+    font-size: 16px;
+  }
+  .list-card__body :deep(svg) {
+    display: none;
+  }
+}
+@include mediaMax(500px) {
+  .my-lists-page__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .list-card {
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    align-items: center;
+    border-radius: 15px;
+  }
+  .list-card__band {
+    height: 100%;
+    width: 100%;
+    min-height: 100px;
+    aspect-ratio: 1.35;
+  }
+  .list-card__body {
+    padding-right: 46px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .list-card__leaf {
+    width: 41%;
+    left: 29.5%;
+  }
+  .list-card__leaf:first-child {
+    width: 45%;
+    left: 27.5%;
+  }
+  .album__plus {
+    top: calc(50% - 18px);
+    right: 7px;
+    width: 36px;
+    height: 36px;
+    background: var(--fv-color-bg-hover);
+    color: var(--fv-color-text-primary);
+  }
+}
 /* Модалка создания / редактирования */
 .list-form {
   display: flex;
@@ -1044,170 +1151,6 @@ onMounted(() => {
 
     &--active {
       border-color: var(--fv-color-text-primary);
-    }
-  }
-}
-
-/* Модалка деталей списка */
-.list-detail-modal {
-  display: flex;
-  flex-direction: column;
-
-  &__cover {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    flex: none;
-    min-height: 116px;
-    padding: 22px 24px 20px;
-    color: #fff;
-    // верхние углы скругляются overflow:hidden на .modal
-  }
-
-  &__cover-actions {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    display: flex;
-    gap: 8px;
-  }
-
-  &__icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    border: 0;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.24);
-    backdrop-filter: blur(4px);
-    color: #fff;
-    cursor: pointer;
-    transition: background var(--fv-motion-fast) var(--fv-ease);
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.38);
-    }
-  }
-
-  &__title {
-    margin: 0;
-    padding-right: 88px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-family: var(--fv-font-display);
-    font-size: 1.5rem;
-    font-weight: 500;
-    line-height: 1.15;
-    word-break: break-word;
-  }
-
-  &__subtitle {
-    margin: 6px 0 0;
-    font-size: 0.9rem;
-    color: rgba(255, 255, 255, 0.85);
-  }
-
-  &__content {
-    padding: 20px 24px 8px;
-  }
-
-  &__description {
-    margin: 0 0 12px;
-    color: var(--fv-color-text-secondary);
-    overflow-wrap: anywhere;
-    white-space: pre-line;
-  }
-
-  &__row {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: minmax(0, 1fr);
-
-    :deep(.movie-card--horizontal) {
-      grid-template-columns: 64px minmax(0, 1fr);
-      gap: 16px;
-      padding: 0 0 12px;
-      box-shadow: none;
-      border-radius: 0;
-      border-bottom: 1px solid var(--fv-color-border);
-
-      &:last-child {
-        padding-bottom: 0;
-        border: 0;
-      }
-    }
-
-    :deep(.movie-card__title) {
-      font: 500 1rem/1.35 var(--fv-font-ui);
-    }
-
-    :deep(.movie-card__meta) {
-      white-space: normal;
-    }
-  }
-
-  @include mediaMaxHeight(480px) {
-    &__cover {
-      min-height: 82px;
-      padding-block: 16px 10px;
-    }
-    &__title {
-      font-size: 1.1rem;
-      -webkit-line-clamp: 1;
-    }
-  }
-
-  &__footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-  }
-
-  &__btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 46px;
-    padding: 8px clamp(8px, 2vw, 18px);
-    min-width: 0;
-    border: 0;
-    border-radius: var(--fv-radius-sm);
-    font: inherit;
-    font-size: 0.95rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background var(--fv-motion-fast) var(--fv-ease),
-      opacity var(--fv-motion-fast) var(--fv-ease);
-
-    &:disabled {
-      opacity: 0.6;
-      cursor: default;
-    }
-
-    &--danger {
-      background: color-mix(in srgb, var(--fv-color-brand) 12%, transparent);
-      color: var(--fv-color-brand);
-
-      &:hover:not(:disabled) {
-        background: color-mix(in srgb, var(--fv-color-brand) 20%, transparent);
-      }
-    }
-
-    &--primary {
-      background: var(--fv-color-brand);
-      color: #fff;
-
-      &:hover:not(:disabled) {
-        background: color-mix(in srgb, var(--fv-color-brand), #000 10%);
-      }
     }
   }
 }

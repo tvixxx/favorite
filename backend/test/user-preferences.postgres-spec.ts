@@ -89,6 +89,9 @@ describe('Персональные настройки на PostgreSQL и HTTP', 
         showDetailedAnalytics: true,
         showCommunityTops: true,
         showActorsSection: true,
+        listsLayout: 'COVERS',
+        listAddMode: 'MULTIPLE',
+        actorsLayout: 'DIRECTORY',
       });
     }
   });
@@ -100,6 +103,9 @@ describe('Персональные настройки на PostgreSQL и HTTP', 
       body: JSON.stringify({
         watchTonightEnabled: true,
         notifyNewMessages: false,
+        listsLayout: 'COLUMNS',
+        listAddMode: 'INLINE',
+        actorsLayout: 'FILMS',
       }),
     });
     expect(response.status).toBe(200);
@@ -119,10 +125,17 @@ describe('Персональные настройки на PostgreSQL и HTTP', 
       new JwtService({ secret: 'qa-only-signing-key' }),
     );
     expect(await auth.validate(owner)).toMatchObject({
+      listsLayout: 'COLUMNS',
+      listAddMode: 'INLINE',
+      actorsLayout: 'FILMS',
+      showActorsSection: true,
       watchTonightEnabled: true,
       notifyNewMessages: false,
     });
     expect(await auth.validate(other)).toMatchObject({
+      listsLayout: 'COVERS',
+      listAddMode: 'MULTIPLE',
+      actorsLayout: 'DIRECTORY',
       watchTonightEnabled: false,
       notifyNewMessages: true,
     });
@@ -133,6 +146,9 @@ describe('Персональные настройки на PostgreSQL и HTTP', 
     });
     expect(oldClient.status).toBe(200);
     expect(await oldClient.json()).toMatchObject({
+      listsLayout: 'COLUMNS',
+      listAddMode: 'INLINE',
+      actorsLayout: 'FILMS',
       watchTonightEnabled: true,
       notifyNewMessages: false,
     });
@@ -143,7 +159,7 @@ describe('Персональные настройки на PostgreSQL и HTTP', 
     const foreign = await fetch(`${base}/users/${other}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', 'x-test-user': owner },
-      body: JSON.stringify({ quickAddEnabled: false }),
+      body: JSON.stringify({ quickAddEnabled: false, actorsLayout: 'FILMS' }),
     });
     expect(foreign.status).toBe(403);
     const invalid = await fetch(`${base}/users/${other}`, {

@@ -6,8 +6,10 @@ import {
   getUserPreference,
   VISIBILITY_PREFERENCES_DEFAULTS,
   type UserPreferenceKey,
+  type UserPreferences,
 } from "@/utils/userPreferences";
 import VisibilitySettings from "./VisibilitySettings.vue";
+import LibraryViews from "./LibraryViews.vue";
 
 const props = withDefaults(
   defineProps<{ section?: "appearance" | "personal" | "notifications" }>(),
@@ -17,8 +19,8 @@ const props = withDefaults(
 const store = useMainStore();
 
 type PreferenceAttempt = {
-  key: UserPreferenceKey;
-  checked: boolean;
+  key: UserPreferenceKey | "layouts";
+  patch: Partial<UserPreferences>;
   userId: string;
   revision: number;
 };
@@ -91,9 +93,13 @@ const activeGroup = computed(() =>
   groups.find((group) => group.id === props.section)
 );
 
-async function savePreference(
-  key: UserPreferenceKey,
-  checked: boolean
+function savePreference(key: UserPreferenceKey, checked: boolean): void {
+  void save(key, { [key]: checked });
+}
+
+async function save(
+  key: PreferenceAttempt["key"],
+  patch: Partial<UserPreferences>
 ): Promise<void> {
   if (pending.value || store.isUpdatingProfile || !store.userData?.id) return;
 
@@ -102,12 +108,12 @@ async function savePreference(
 
   const operation: PreferenceSave = {
     status: "saving",
-    attempt: { key, checked, userId: id, revision },
+    attempt: { key, patch, userId: id, revision },
   };
 
   saveState.value = operation;
   try {
-    await store.updateProfile({ [key]: checked });
+    await store.updateProfile(patch);
   } catch {
     if (store.userData?.id === id && store.sessionRevision === revision) {
       saveState.value = {
@@ -129,20 +135,30 @@ function retryPreference(): void {
     attempt.userId === store.userData?.id &&
     attempt.revision === store.sessionRevision
   ) {
-    void savePreference(attempt.key, attempt.checked);
+    void save(attempt.key, attempt.patch);
   }
 }
 </script>
 
 <template>
   <div class="personal-settings">
+    <LibraryViews
+      v-if="section === 'appearance'"
+      :user="store.userData"
+      :disabled="pending !== null || store.isUpdatingProfile"
+      :error="failedAttempt?.key === 'layouts' ? error : ''"
+      @change="save('layouts', $event)"
+      @retry="retryPreference"
+    />
     <VisibilitySettings
       v-if="section === 'appearance'"
       :user="store.userData"
       :disabled="pending !== null || store.isUpdatingProfile"
-      :pending="pending"
+      :pending="pending === 'layouts' ? null : pending"
       :error="error"
-      :error-key="failedAttempt?.key"
+      :error-key="
+        failedAttempt?.key === 'layouts' ? undefined : failedAttempt?.key
+      "
       @change="savePreference"
       @retry="retryPreference"
     />

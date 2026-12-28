@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
 
 vi.mock("@/composable", () => ({
   useFetch: mocks.fetch,
-  FETCH_METHOD: { get: "GET", post: "POST" },
+  FETCH_METHOD: { get: "GET", post: "POST", patch: "PATCH" },
 }));
 
 describe("Поиск и выбор актёров", () => {
@@ -143,6 +143,112 @@ describe("Поиск и выбор актёров", () => {
 
     await old;
     expect(store.pickerActors.map((a) => a.id)).toEqual(["keep", "current"]);
+  });
+
+  it("запрашивает фильмы с учётом поиска, страницы и избранного", async () => {
+    const store = useActorsStore();
+
+    mocks.fetch.mockResolvedValueOnce({
+      status: 200,
+      data: { items: [{ id: "f", title: "Кино", actors: [] }], total: 42 },
+    });
+
+    await store.fetchActorsPage({
+      view: "films",
+      favoritesOnly: true,
+      q: "Кино",
+      page: 2,
+      pageSize: 10,
+    });
+
+    const url = new URL(mocks.fetch.mock.calls[0][0], "http://localhost");
+
+    expect(url.pathname.endsWith("/actors/library")).toBe(true);
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      view: "films",
+      favoritesOnly: "true",
+      q: "Кино",
+      limit: "10",
+      offset: "10",
+    });
+
+    expect(store.filmPageItems[0].title).toBe("Кино");
+    expect(store.actorsPageTotal).toBe(42);
+    store.resetSession();
+    expect(store.filmPageItems).toEqual([]);
+    expect(store.actorsPageTotal).toBe(0);
+  });
+
+  it("очищает указатель при смене пользователя", async () => {
+    const store = useActorsStore();
+    const letters = [{ letter: "Я", offset: 0 }];
+
+    mocks.fetch.mockResolvedValueOnce({
+      status: 200,
+      data: { items: [{ id: "p", name: "Яна" }], total: 1, letters },
+    });
+
+    await store.fetchActorsPage();
+    expect(store.actorsLetters).toEqual(letters);
+    store.resetSession();
+    expect(store.actorsLetters).toEqual([]);
+  });
+
+  it("при выходе отбрасывает запоздавшие личные отметки", async () => {
+    const store = useActorsStore();
+    let finish!: (response: unknown) => void;
+
+    mocks.fetch.mockReturnValueOnce(
+      new Promise((r) => {
+        finish = r;
+      })
+    );
+
+    const pending = store.fetchActorsPage();
+
+    store.resetSession();
+    finish({
+      status: 200,
+      data: { items: [{ id: "a", isFavorite: true }], total: 1 },
+    });
+
+    await pending;
+    expect(store.actorsPageItems).toEqual([]);
+  });
+
+  it("отмечает актёра во всех фильмах на странице, а при ошибке не подменяет состояние", async () => {
+    const actor = { id: "a", name: "Имя", isFavorite: false };
+    const store = useActorsStore();
+
+    mocks.fetch.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        items: [
+          { id: "one", actors: [{ ...actor }] },
+          { id: "two", actors: [{ ...actor }] },
+        ],
+        total: 2,
+      },
+    });
+
+    await store.fetchActorsPage({ view: "films" });
+    mocks.fetch.mockRejectedValueOnce(new Error("network"));
+    await expect(store.setFavorite(actor, true)).rejects.toThrow();
+    expect(store.filmPageItems.map((f) => f.actors[0].isFavorite)).toEqual([
+      false,
+      false,
+    ]);
+
+    mocks.fetch.mockResolvedValueOnce({
+      status: 200,
+      data: { isFavorite: true },
+    });
+
+    await store.setFavorite(actor, true);
+    expect(store.filmPageItems.map((f) => f.actors[0].isFavorite)).toEqual([
+      true,
+      true,
+    ]);
   });
 
   it("не заменяет новый поиск старым ответом страницы", async () => {

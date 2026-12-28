@@ -4,12 +4,27 @@ import { API_BASE_URL } from "@/constants/api/endpoints";
 import { FETCH_METHOD, useFetch } from "@/composable";
 import { isSuccessStatus } from "@/utils";
 import { ACTORS_ENDPOINT } from "@/constants";
-import { createRequestGuard } from "@/utils/requestGuard";
+import {
+  createAbortableRequestGuard,
+  createRequestGuard,
+} from "@/utils/requestGuard";
 import api from "@/services/api";
 import type { ImageSelection } from "@/services/media";
 import { compareActorNames } from "@/utils/actor-order";
 
+export interface CastFilm {
+  id: string;
+  title: string;
+  isSerial: boolean;
+  publishDate: string | null;
+  poster: { url: string; thumbnailUrl?: string | null } | null;
+  inCollection: boolean;
+  actors: Actor[];
+}
+
 export interface Actor {
+  moviesCount?: number;
+  isFavorite?: boolean;
   id: string;
   name: string;
   tvdbId?: number | null;
@@ -22,7 +37,13 @@ export interface Actor {
   imageAssetId?: string | null;
 }
 
+export interface ActorLetter {
+  letter: string;
+  offset: number;
+}
+
 export interface ActorsListResponse {
+  letters?: ActorLetter[];
   items: Actor[];
   total: number;
   limit: number;
@@ -36,6 +57,11 @@ export const ACTORS_STORE_NAME = "actorsStore";
 export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
   /** Список на странице «Актёры» (серверная пагинация / поиск). */
   const actorsPageItems = ref<Actor[]>([]);
+  const actorsLetters = ref<ActorLetter[]>([]);
+  const filmPageItems = ref<CastFilm[]>([]);
+  const favoritePending = ref(new Set<string>());
+  let pageKey = "";
+  let revision = 0;
   const actorsPageTotal = ref(0);
   const actorsPageSize = ref(20);
   const actorsPageCurrent = ref(1);
@@ -54,7 +80,7 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
   const isActorsError = ref<string | null>(null);
   const isActorsLoaded = ref(false);
 
-  const pageRequests = createRequestGuard();
+  const pageRequests = createAbortableRequestGuard();
   const detailRequests = createRequestGuard();
   const pickerRequests = createRequestGuard();
   const pickerQuery = ref("");
@@ -88,6 +114,8 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
     q?: string;
     page?: number;
     pageSize?: number;
+    view?: "directory" | "films";
+    favoritesOnly?: boolean;
   }) => {
     if (opts?.q !== undefined) {
       actorsSearchQ.value = opts.q;
@@ -112,25 +140,47 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
     setErrorActors(null);
 
     try {
-      const qs = buildListParams({
-        q: actorsSearchQ.value,
-        limit,
-        offset,
-      });
-      const { data, status } = await useFetch<ActorsListResponse>(
-        `${API_BASE_URL}/actors?${qs}`
+      const view = opts?.view ?? "directory";
+      const qs = new URLSearchParams(
+        buildListParams({ q: actorsSearchQ.value, limit, offset })
       );
 
-      if (!isCurrent()) {
-        return;
+      qs.set("view", view);
+      if (opts?.favoritesOnly) qs.set("favoritesOnly", "true");
+
+      const key = qs.toString();
+
+      if (key !== pageKey) {
+        actorsPageItems.value = [];
+        actorsLetters.value = [];
+        filmPageItems.value = [];
       }
 
-      if (status !== 200) {
-        throw new Error("Ошибка загрузки актёров");
+      const endpoint = `${API_BASE_URL}/actors/library?${key}`;
+
+      if (view === "films") {
+        const { data, status } = await useFetch<{
+          items: CastFilm[];
+          total: number;
+        }>(endpoint, { signal: pageRequests.signal });
+
+        if (!isCurrent()) return;
+        if (status !== 200) throw new Error("Ошибка загрузки фильмов");
+        filmPageItems.value = data.items;
+        actorsPageTotal.value = data.total;
+      } else {
+        const { data, status } = await useFetch<ActorsListResponse>(endpoint, {
+          signal: pageRequests.signal,
+        });
+
+        if (!isCurrent()) return;
+        if (status !== 200) throw new Error("Ошибка загрузки актёров");
+        actorsPageItems.value = data.items;
+        actorsLetters.value = data.letters ?? [];
+        actorsPageTotal.value = data.total;
       }
 
-      actorsPageItems.value = data.items;
-      actorsPageTotal.value = data.total;
+      pageKey = key;
     } catch {
       if (!isCurrent()) {
         return;
@@ -144,6 +194,59 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
       }
     }
   };
+
+  function resetSession(): void {
+    revision++;
+    pageRequests.invalidate();
+    pickerRequests.invalidate();
+    clearDetailActor();
+    actorsLetters.value = [];
+    actorsPageItems.value = [];
+    filmPageItems.value = [];
+    actorsPageTotal.value = 0;
+    actorsPageCurrent.value = 1;
+    actorsSearchQ.value = "";
+    pickerActors.value = [];
+    pickerOffset = 0;
+    pickerTotal = 0;
+    pickerQuery.value = "";
+    isPageLoading.value = false;
+    isPickerLoading.value = false;
+    isActorsLoaded.value = false;
+    setErrorActors(null);
+    pageKey = "";
+    favoritePending.value.clear();
+    pendingActorsByName.clear();
+  }
+
+  async function setFavorite(actor: Actor, favorite: boolean): Promise<void> {
+    if (favoritePending.value.has(actor.id)) return;
+
+    const owner = revision;
+
+    favoritePending.value.add(actor.id);
+    try {
+      const result = await useFetch<{ isFavorite: boolean }>(
+        `/actors/${actor.id}/favorite`,
+        { method: FETCH_METHOD.patch, data: { favorite } }
+      );
+
+      if (owner !== revision) return;
+      if (
+        !isSuccessStatus(result.status) ||
+        result.data.isFavorite !== favorite
+      )
+        throw new Error("Не удалось изменить избранное");
+      for (const row of [
+        ...actorsPageItems.value,
+        ...filmPageItems.value.flatMap((f) => f.actors),
+      ]) {
+        if (row.id === actor.id) row.isFavorite = favorite;
+      }
+    } finally {
+      if (owner === revision) favoritePending.value.delete(actor.id);
+    }
+  }
 
   async function loadPickerPage(
     query: string,
@@ -304,6 +407,7 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
     selection: ImageSelection | null,
     name = actor.name
   ): Promise<void> {
+    const owner = revision;
     const renamed = name.trim() !== actor.name;
     const imageChanged =
       (selection?.assetId ?? null) !== (actor.imageAssetId ?? null) ||
@@ -319,6 +423,8 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
           }
         : {}),
     });
+
+    if (owner !== revision) return;
 
     const updated = {
       ...actor,
@@ -342,6 +448,13 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
       item.id === actor.id ? updated : item
     );
 
+    for (const film of filmPageItems.value) {
+      const inCast = film.actors.find((person) => person.id === actor.id);
+
+      if (inCast)
+        Object.assign(inCast, { ...updated, isFavorite: inCast.isFavorite });
+    }
+
     if (detailActor.value?.id === actor.id) {
       detailActor.value = updated;
     }
@@ -349,6 +462,11 @@ export const useActorsStore = defineStore(ACTORS_STORE_NAME, () => {
 
   return {
     actorsPageItems,
+    actorsLetters,
+    filmPageItems,
+    favoritePending,
+    setFavorite,
+    resetSession,
     actorsPageTotal,
     actorsPageSize,
     actorsPageCurrent,

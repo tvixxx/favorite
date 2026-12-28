@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { defineAsyncComponent, computed, onMounted, ref, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
-import { storeToRefs } from "pinia";
 
-import CollectionImportModal from "@/components/CollectionImport/CollectionImportModal.vue";
-import CollectionExportModal from "@/components/CollectionExport/CollectionExportModal.vue";
 import {
   Dropdown as ADropdown,
   Menu as AMenu,
@@ -19,19 +16,31 @@ import { PLURAL, pluralize } from "@/utils";
 import { getUserPreference } from "@/utils/userPreferences";
 import type { DiaryStats } from "@/services/watch-diary";
 
+const CollectionImportModal = defineAsyncComponent({
+  loader: () =>
+    import("@/components/CollectionImport/CollectionImportModal.vue"),
+  suspensible: false,
+});
+const CollectionExportModal = defineAsyncComponent({
+  loader: () =>
+    import("@/components/CollectionExport/CollectionExportModal.vue"),
+  suspensible: false,
+});
+
 const route = useRoute();
 const router = useRouter();
 const mainStore = useMainStore();
 const userMoviesStore = useUserMoviesStore();
 const actorsStore = useActorsStore();
 
-const { totalCount } = storeToRefs(userMoviesStore);
-
 const userId = computed(() => mainStore.userData?.id || "");
 const isCollection = computed(() => route.name === "library-collection");
 const importOpen = ref(false);
 const exportOpen = ref(false);
+const importRequested = computed<boolean>((seen) => seen || importOpen.value);
+const exportRequested = computed<boolean>((seen) => seen || exportOpen.value);
 const filesButton = ref<HTMLButtonElement | null>(null);
+const navigation = ref<HTMLElement | null>(null);
 const showCollectionFiles = computed(() =>
   getUserPreference(mainStore.userData, "collectionFilesEnabled")
 );
@@ -72,16 +81,38 @@ const openNewList = (): void => {
 };
 
 const loadCollectionStats = (): void => {
-  if (userId.value) {
+  if (isCollection.value && userId.value && !userMoviesStore.isStatsLoading) {
     void userMoviesStore.fetchUserMoviesStats(userId.value).catch(() => {});
   }
 };
 
+function revealCurrentSection(): void {
+  const nav = navigation.value;
+
+  if (!nav || nav.scrollWidth <= nav.clientWidth) return;
+
+  const active = nav.querySelector(".library-subnav__chip--active");
+
+  if (!active) return;
+
+  const chip = active.getBoundingClientRect();
+  const bar = nav.getBoundingClientRect();
+
+  if (chip.left < bar.left || chip.right > bar.right) {
+    nav.scrollLeft += chip.left - bar.left + (chip.width - bar.width) / 2;
+  }
+}
+
 onMounted(() => {
   loadCollectionStats();
+  revealCurrentSection();
 });
 
-watch(userId, () => loadCollectionStats());
+watch([() => route.path, visibleLibraryNavItems], revealCurrentSection, {
+  flush: "post",
+});
+
+watch([userId, isCollection], () => loadCollectionStats());
 
 watch(
   () => {
@@ -127,7 +158,7 @@ const heroMeta = computed((): LibraryHeroMeta | undefined => {
 });
 
 const collectionCount = computed(
-  () => userMoviesStore.stats?.totalMovies ?? totalCount.value
+  () => userMoviesStore.stats?.totalMovies ?? userMoviesStore.totalCount
 );
 
 const heroSubtitle = computed(() => {
@@ -140,14 +171,21 @@ const heroSubtitle = computed(() => {
   if (isCollection.value) {
     const n = collectionCount.value;
 
-    return `${pluralize(n, PLURAL.title)} · ${meta.subtitle}`;
+    return `${pluralize(n, PLURAL.title)} — ${meta.subtitle}`;
   }
 
   return meta.subtitle;
 });
 
+const statsPending = computed(
+  () =>
+    isCollection.value &&
+    !userMoviesStore.stats &&
+    !userMoviesStore.isStatsError
+);
+
 interface HeroStat {
-  value: number;
+  value: number | string;
   label: string;
   accent?: boolean;
 }
@@ -171,14 +209,10 @@ const heroStats = computed<HeroStat[]>(() => {
 
   const s = userMoviesStore.stats;
 
-  if (!s) {
-    return [];
-  }
-
   return [
-    { value: s.totalCompleted, label: "Просмотрено" },
-    { value: s.totalWatching, label: "Смотрю", accent: true },
-    { value: s.totalSeeLater, label: "Позже" },
+    { value: s?.totalCompleted ?? "—", label: "Просмотрено" },
+    { value: s?.totalWatching ?? "—", label: "Смотрю", accent: true },
+    { value: s?.totalSeeLater ?? "—", label: "Позже" },
   ];
 });
 
@@ -202,7 +236,12 @@ function isLibraryNavActive(to: string): boolean {
             <p class="library-hero__subtitle">{{ heroSubtitle }}</p>
           </div>
 
-          <div v-if="heroStats.length" class="library-hero__stats">
+          <div
+            v-if="heroStats.length"
+            class="library-hero__stats"
+            :aria-hidden="statsPending || undefined"
+            :title="(isCollection && userMoviesStore.isStatsError) || undefined"
+          >
             <div
               v-for="stat in heroStats"
               :key="stat.label"
@@ -223,7 +262,9 @@ function isLibraryNavActive(to: string): boolean {
             <input
               v-model="actorsStore.actorsSearchQ"
               type="text"
-              placeholder="Поиск актёров"
+              placeholder="Имя актёра или фильм"
+              aria-label="Поиск актёров"
+              maxlength="200"
             />
           </label>
 
@@ -240,7 +281,11 @@ function isLibraryNavActive(to: string): boolean {
       </div>
 
       <div class="library-subnav-wrap">
-        <nav class="library-subnav" aria-label="Разделы медиатеки">
+        <nav
+          ref="navigation"
+          class="library-subnav"
+          aria-label="Разделы медиатеки"
+        >
           <RouterLink
             v-for="item in visibleLibraryNavItems"
             :key="item.to"
@@ -318,12 +363,12 @@ function isLibraryNavActive(to: string): boolean {
       </div>
 
       <CollectionImportModal
-        v-if="isCollection && showCollectionFiles"
+        v-if="isCollection && showCollectionFiles && importRequested"
         v-model="importOpen"
         @imported="userMoviesStore.refreshAfterImport(userId)"
       />
       <CollectionExportModal
-        v-if="isCollection && showCollectionFiles"
+        v-if="isCollection && showCollectionFiles && exportRequested"
         v-model="exportOpen"
       />
 
@@ -442,6 +487,9 @@ function isLibraryNavActive(to: string): boolean {
   }
 
   &__stats {
+    &[aria-hidden="true"] {
+      visibility: hidden;
+    }
     display: flex;
     gap: 12px;
     flex-shrink: 0;

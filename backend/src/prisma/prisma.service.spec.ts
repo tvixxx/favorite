@@ -6,6 +6,7 @@ let mockConnected = false;
 const mockOrder: string[] = [];
 jest.mock('../generated/prisma/client', () => ({
   PrismaClient: class {
+    $on = jest.fn();
     $connect() {
       mockConnected = true;
       return Promise.resolve();

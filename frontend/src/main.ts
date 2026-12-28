@@ -5,15 +5,12 @@ import {
   AutoComplete,
   Avatar,
   Button,
-  DatePicker,
   Drawer,
   Dropdown,
   Form,
   Input,
-  InputNumber,
   Pagination,
   Rate,
-  Segmented,
   Select,
   Slider,
   Switch,
@@ -25,8 +22,6 @@ import "./styles/tokens.scss";
 import "./styles/fonts.scss";
 import "./styles/animations.scss";
 import "ant-design-vue/dist/reset.css";
-import "driver.js/dist/driver.css";
-import "./styles/driver-overrides.scss";
 import "./styles/forms.scss";
 import "./styles/scroll-lock.scss";
 import "./styles/feedback-overlays.scss";
@@ -39,15 +34,12 @@ for (const component of [
   AutoComplete,
   Avatar,
   Button,
-  DatePicker,
   Drawer,
   Dropdown,
   Form,
   Input,
-  InputNumber,
   Pagination,
   Rate,
-  Segmented,
   Select,
   Slider,
   Switch,
@@ -66,3 +58,13 @@ message.config({
 });
 
 app.mount("#app");
+
+if (
+  import.meta.env.DEV &&
+  new URLSearchParams(location.search).has("perf") &&
+  typeof PerformanceObserver !== "undefined"
+) {
+  void import("./dev/localPerformance").then((m) =>
+    m.installLocalPerformance()
+  );
+}

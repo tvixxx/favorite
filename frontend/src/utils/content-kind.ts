@@ -18,11 +18,11 @@ export function contentTypeLabel(movie: {
 }): string {
   switch (movie.contentKind) {
     case "ANIME":
-      return movie.isSerial ? "Аниме · сериал" : "Аниме · фильм";
+      return movie.isSerial ? "Аниме-сериал" : "Аниме-фильм";
     case "ANIMATION":
       return movie.isSerial ? "Мультсериал" : "Мультфильм";
     case "TV_SHOW":
-      return movie.isSerial ? "ТВ-шоу · выпуски" : "ТВ-шоу · разовая программа";
+      return movie.isSerial ? "ТВ-шоу с выпусками" : "Разовое ТВ-шоу";
     default:
       return movie.isSerial ? "Сериал" : "Фильм";
   }

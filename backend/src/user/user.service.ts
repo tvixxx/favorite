@@ -42,6 +42,9 @@ const profileUserSelect = {
   showDetailedAnalytics: true,
   showCommunityTops: true,
   showActorsSection: true,
+  listsLayout: true,
+  listAddMode: true,
+  actorsLayout: true,
 } as const;
 
 @Injectable()
@@ -192,6 +195,9 @@ export class UserService {
           showDetailedAnalytics: dto.showDetailedAnalytics,
           showCommunityTops: dto.showCommunityTops,
           showActorsSection: dto.showActorsSection,
+          listsLayout: dto.listsLayout,
+          listAddMode: dto.listAddMode,
+          actorsLayout: dto.actorsLayout,
         };
         if (dto.timezone !== undefined)
           data.timezone = new ZonedCalendar(dto.timezone).zone;

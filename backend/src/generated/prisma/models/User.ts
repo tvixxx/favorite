@@ -51,6 +51,9 @@ export type UserMinAggregateOutputType = {
   showDetailedAnalytics: boolean | null
   showCommunityTops: boolean | null
   showActorsSection: boolean | null
+  listsLayout: $Enums.ListsLayout | null
+  listAddMode: $Enums.ListAddMode | null
+  actorsLayout: $Enums.ActorsLayout | null
   role: $Enums.UserRole | null
   blockedAt: Date | null
   blockedReason: string | null
@@ -80,6 +83,9 @@ export type UserMaxAggregateOutputType = {
   showDetailedAnalytics: boolean | null
   showCommunityTops: boolean | null
   showActorsSection: boolean | null
+  listsLayout: $Enums.ListsLayout | null
+  listAddMode: $Enums.ListAddMode | null
+  actorsLayout: $Enums.ActorsLayout | null
   role: $Enums.UserRole | null
   blockedAt: Date | null
   blockedReason: string | null
@@ -109,6 +115,9 @@ export type UserCountAggregateOutputType = {
   showDetailedAnalytics: number
   showCommunityTops: number
   showActorsSection: number
+  listsLayout: number
+  listAddMode: number
+  actorsLayout: number
   role: number
   blockedAt: number
   blockedReason: number
@@ -148,6 +157,9 @@ export type UserMinAggregateInputType = {
   showDetailedAnalytics?: true
   showCommunityTops?: true
   showActorsSection?: true
+  listsLayout?: true
+  listAddMode?: true
+  actorsLayout?: true
   role?: true
   blockedAt?: true
   blockedReason?: true
@@ -177,6 +189,9 @@ export type UserMaxAggregateInputType = {
   showDetailedAnalytics?: true
   showCommunityTops?: true
   showActorsSection?: true
+  listsLayout?: true
+  listAddMode?: true
+  actorsLayout?: true
   role?: true
   blockedAt?: true
   blockedReason?: true
@@ -206,6 +221,9 @@ export type UserCountAggregateInputType = {
   showDetailedAnalytics?: true
   showCommunityTops?: true
   showActorsSection?: true
+  listsLayout?: true
+  listAddMode?: true
+  actorsLayout?: true
   role?: true
   blockedAt?: true
   blockedReason?: true
@@ -322,6 +340,9 @@ export type UserGroupByOutputType = {
   showDetailedAnalytics: boolean
   showCommunityTops: boolean
   showActorsSection: boolean
+  listsLayout: $Enums.ListsLayout
+  listAddMode: $Enums.ListAddMode
+  actorsLayout: $Enums.ActorsLayout
   role: $Enums.UserRole
   blockedAt: Date | null
   blockedReason: string | null
@@ -374,6 +395,9 @@ export type UserWhereInput = {
   showDetailedAnalytics?: Prisma.BoolFilter<"User"> | boolean
   showCommunityTops?: Prisma.BoolFilter<"User"> | boolean
   showActorsSection?: Prisma.BoolFilter<"User"> | boolean
+  listsLayout?: Prisma.EnumListsLayoutFilter<"User"> | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFilter<"User"> | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFilter<"User"> | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFilter<"User"> | $Enums.UserRole
   blockedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   blockedReason?: Prisma.StringNullableFilter<"User"> | string | null
@@ -384,6 +408,7 @@ export type UserWhereInput = {
   avatarAssetId?: Prisma.StringNullableFilter<"User"> | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
+  favoriteActors?: Prisma.FavoriteActorListRelationFilter
   avatarAsset?: Prisma.XOR<Prisma.MediaAssetNullableScalarRelationFilter, Prisma.MediaAssetWhereInput> | null
   uploadedMedia?: Prisma.MediaAssetListRelationFilter
   userMovies?: Prisma.UserMovieListRelationFilter
@@ -423,6 +448,9 @@ export type UserOrderByWithRelationInput = {
   showDetailedAnalytics?: Prisma.SortOrder
   showCommunityTops?: Prisma.SortOrder
   showActorsSection?: Prisma.SortOrder
+  listsLayout?: Prisma.SortOrder
+  listAddMode?: Prisma.SortOrder
+  actorsLayout?: Prisma.SortOrder
   role?: Prisma.SortOrder
   blockedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   blockedReason?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -433,6 +461,7 @@ export type UserOrderByWithRelationInput = {
   avatarAssetId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  favoriteActors?: Prisma.FavoriteActorOrderByRelationAggregateInput
   avatarAsset?: Prisma.MediaAssetOrderByWithRelationInput
   uploadedMedia?: Prisma.MediaAssetOrderByRelationAggregateInput
   userMovies?: Prisma.UserMovieOrderByRelationAggregateInput
@@ -476,6 +505,9 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   showDetailedAnalytics?: Prisma.BoolFilter<"User"> | boolean
   showCommunityTops?: Prisma.BoolFilter<"User"> | boolean
   showActorsSection?: Prisma.BoolFilter<"User"> | boolean
+  listsLayout?: Prisma.EnumListsLayoutFilter<"User"> | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFilter<"User"> | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFilter<"User"> | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFilter<"User"> | $Enums.UserRole
   blockedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   blockedReason?: Prisma.StringNullableFilter<"User"> | string | null
@@ -485,6 +517,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   avatarThumbnailUrl?: Prisma.StringNullableFilter<"User"> | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
+  favoriteActors?: Prisma.FavoriteActorListRelationFilter
   avatarAsset?: Prisma.XOR<Prisma.MediaAssetNullableScalarRelationFilter, Prisma.MediaAssetWhereInput> | null
   uploadedMedia?: Prisma.MediaAssetListRelationFilter
   userMovies?: Prisma.UserMovieListRelationFilter
@@ -524,6 +557,9 @@ export type UserOrderByWithAggregationInput = {
   showDetailedAnalytics?: Prisma.SortOrder
   showCommunityTops?: Prisma.SortOrder
   showActorsSection?: Prisma.SortOrder
+  listsLayout?: Prisma.SortOrder
+  listAddMode?: Prisma.SortOrder
+  actorsLayout?: Prisma.SortOrder
   role?: Prisma.SortOrder
   blockedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   blockedReason?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -561,6 +597,9 @@ export type UserScalarWhereWithAggregatesInput = {
   showDetailedAnalytics?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
   showCommunityTops?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
   showActorsSection?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
+  listsLayout?: Prisma.EnumListsLayoutWithAggregatesFilter<"User"> | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeWithAggregatesFilter<"User"> | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutWithAggregatesFilter<"User"> | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleWithAggregatesFilter<"User"> | $Enums.UserRole
   blockedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   blockedReason?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
@@ -590,6 +629,9 @@ export type UserCreateInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -599,6 +641,7 @@ export type UserCreateInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -638,6 +681,9 @@ export type UserUncheckedCreateInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -648,6 +694,7 @@ export type UserUncheckedCreateInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -686,6 +733,9 @@ export type UserUpdateInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -695,6 +745,7 @@ export type UserUpdateInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -734,6 +785,9 @@ export type UserUncheckedUpdateInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -744,6 +798,7 @@ export type UserUncheckedUpdateInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -782,6 +837,9 @@ export type UserCreateManyInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -811,6 +869,9 @@ export type UserUpdateManyMutationInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -839,6 +900,9 @@ export type UserUncheckedUpdateManyInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -854,6 +918,11 @@ export type UserUncheckedUpdateManyInput = {
 export type UserNullableScalarRelationFilter = {
   is?: Prisma.UserWhereInput | null
   isNot?: Prisma.UserWhereInput | null
+}
+
+export type UserScalarRelationFilter = {
+  is?: Prisma.UserWhereInput
+  isNot?: Prisma.UserWhereInput
 }
 
 export type UserCountOrderByAggregateInput = {
@@ -873,6 +942,9 @@ export type UserCountOrderByAggregateInput = {
   showDetailedAnalytics?: Prisma.SortOrder
   showCommunityTops?: Prisma.SortOrder
   showActorsSection?: Prisma.SortOrder
+  listsLayout?: Prisma.SortOrder
+  listAddMode?: Prisma.SortOrder
+  actorsLayout?: Prisma.SortOrder
   role?: Prisma.SortOrder
   blockedAt?: Prisma.SortOrder
   blockedReason?: Prisma.SortOrder
@@ -906,6 +978,9 @@ export type UserMaxOrderByAggregateInput = {
   showDetailedAnalytics?: Prisma.SortOrder
   showCommunityTops?: Prisma.SortOrder
   showActorsSection?: Prisma.SortOrder
+  listsLayout?: Prisma.SortOrder
+  listAddMode?: Prisma.SortOrder
+  actorsLayout?: Prisma.SortOrder
   role?: Prisma.SortOrder
   blockedAt?: Prisma.SortOrder
   blockedReason?: Prisma.SortOrder
@@ -935,6 +1010,9 @@ export type UserMinOrderByAggregateInput = {
   showDetailedAnalytics?: Prisma.SortOrder
   showCommunityTops?: Prisma.SortOrder
   showActorsSection?: Prisma.SortOrder
+  listsLayout?: Prisma.SortOrder
+  listAddMode?: Prisma.SortOrder
+  actorsLayout?: Prisma.SortOrder
   role?: Prisma.SortOrder
   blockedAt?: Prisma.SortOrder
   blockedReason?: Prisma.SortOrder
@@ -949,11 +1027,6 @@ export type UserMinOrderByAggregateInput = {
 
 export type UserSumOrderByAggregateInput = {
   authVersion?: Prisma.SortOrder
-}
-
-export type UserScalarRelationFilter = {
-  is?: Prisma.UserWhereInput
-  isNot?: Prisma.UserWhereInput
 }
 
 export type UserCreateNestedOneWithoutUploadedMediaInput = {
@@ -1004,8 +1077,34 @@ export type UserUncheckedUpdateOneWithoutAvatarAssetNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutAvatarAssetInput, Prisma.UserUpdateWithoutAvatarAssetInput>, Prisma.UserUncheckedUpdateWithoutAvatarAssetInput>
 }
 
+export type UserCreateNestedOneWithoutFavoriteActorsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutFavoriteActorsInput, Prisma.UserUncheckedCreateWithoutFavoriteActorsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutFavoriteActorsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutFavoriteActorsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutFavoriteActorsInput, Prisma.UserUncheckedCreateWithoutFavoriteActorsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutFavoriteActorsInput
+  upsert?: Prisma.UserUpsertWithoutFavoriteActorsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutFavoriteActorsInput, Prisma.UserUpdateWithoutFavoriteActorsInput>, Prisma.UserUncheckedUpdateWithoutFavoriteActorsInput>
+}
+
 export type BoolFieldUpdateOperationsInput = {
   set?: boolean
+}
+
+export type EnumListsLayoutFieldUpdateOperationsInput = {
+  set?: $Enums.ListsLayout
+}
+
+export type EnumListAddModeFieldUpdateOperationsInput = {
+  set?: $Enums.ListAddMode
+}
+
+export type EnumActorsLayoutFieldUpdateOperationsInput = {
+  set?: $Enums.ActorsLayout
 }
 
 export type EnumUserRoleFieldUpdateOperationsInput = {
@@ -1293,6 +1392,9 @@ export type UserCreateWithoutUploadedMediaInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -1302,6 +1404,7 @@ export type UserCreateWithoutUploadedMediaInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListCreateNestedManyWithoutUserInput
@@ -1340,6 +1443,9 @@ export type UserUncheckedCreateWithoutUploadedMediaInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -1350,6 +1456,7 @@ export type UserUncheckedCreateWithoutUploadedMediaInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
@@ -1392,6 +1499,9 @@ export type UserCreateWithoutAvatarAssetInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -1401,6 +1511,7 @@ export type UserCreateWithoutAvatarAssetInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListCreateNestedManyWithoutUserInput
@@ -1439,6 +1550,9 @@ export type UserUncheckedCreateWithoutAvatarAssetInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -1448,6 +1562,7 @@ export type UserUncheckedCreateWithoutAvatarAssetInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -1502,6 +1617,9 @@ export type UserUpdateWithoutUploadedMediaInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1511,6 +1629,7 @@ export type UserUpdateWithoutUploadedMediaInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUpdateManyWithoutUserNestedInput
@@ -1549,6 +1668,9 @@ export type UserUncheckedUpdateWithoutUploadedMediaInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1559,6 +1681,7 @@ export type UserUncheckedUpdateWithoutUploadedMediaInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
@@ -1607,6 +1730,9 @@ export type UserUpdateWithoutAvatarAssetInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1616,6 +1742,7 @@ export type UserUpdateWithoutAvatarAssetInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUpdateManyWithoutUserNestedInput
@@ -1654,6 +1781,9 @@ export type UserUncheckedUpdateWithoutAvatarAssetInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1661,6 +1791,227 @@ export type UserUncheckedUpdateWithoutAvatarAssetInput = {
   tags?: Prisma.NullableEnumGenreFieldUpdateOperationsInput | $Enums.Genre | null
   avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
+  uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
+  userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
+  lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
+  reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
+  friendshipsRequested?: Prisma.FriendshipUncheckedUpdateManyWithoutRequesterNestedInput
+  friendshipsReceived?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
+  sentMessages?: Prisma.MessageUncheckedUpdateManyWithoutSenderNestedInput
+  receivedMessages?: Prisma.MessageUncheckedUpdateManyWithoutReceiverNestedInput
+  status?: Prisma.UserStatusUncheckedUpdateOneWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  announcementReads?: Prisma.AnnouncementReadUncheckedUpdateManyWithoutUserNestedInput
+  feedbacks?: Prisma.FeedbackUncheckedUpdateManyWithoutUserNestedInput
+  createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdActors?: Prisma.ActorUncheckedUpdateManyWithoutCreatedByNestedInput
+  reviewReports?: Prisma.ReviewReportUncheckedUpdateManyWithoutReporterNestedInput
+  usageEvents?: Prisma.UsageEventUncheckedUpdateManyWithoutUserNestedInput
+  adminActions?: Prisma.AdminAuditLogUncheckedUpdateManyWithoutActorNestedInput
+  passwordReset?: Prisma.PasswordResetUncheckedUpdateOneWithoutUserNestedInput
+  watchEntries?: Prisma.WatchEntryUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutFavoriteActorsInput = {
+  id?: string
+  email: string
+  password: string
+  fullName: string
+  username?: string | null
+  timezone?: string
+  quickAddEnabled?: boolean
+  watchTonightEnabled?: boolean
+  collectionFilesEnabled?: boolean
+  notifyNewMessages?: boolean
+  notifyFriendRequests?: boolean
+  notifyRecommendations?: boolean
+  showAchievements?: boolean
+  showDetailedAnalytics?: boolean
+  showCommunityTops?: boolean
+  showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
+  role?: $Enums.UserRole
+  blockedAt?: Date | string | null
+  blockedReason?: string | null
+  authVersion?: number
+  tags?: $Enums.Genre | null
+  avatarUrl?: string | null
+  avatarThumbnailUrl?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
+  uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
+  userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
+  lists?: Prisma.UserListCreateNestedManyWithoutUserInput
+  reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
+  friendshipsRequested?: Prisma.FriendshipCreateNestedManyWithoutRequesterInput
+  friendshipsReceived?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
+  sentMessages?: Prisma.MessageCreateNestedManyWithoutSenderInput
+  receivedMessages?: Prisma.MessageCreateNestedManyWithoutReceiverInput
+  status?: Prisma.UserStatusCreateNestedOneWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  announcementReads?: Prisma.AnnouncementReadCreateNestedManyWithoutUserInput
+  feedbacks?: Prisma.FeedbackCreateNestedManyWithoutUserInput
+  createdMovies?: Prisma.MovieCreateNestedManyWithoutCreatedByInput
+  createdActors?: Prisma.ActorCreateNestedManyWithoutCreatedByInput
+  reviewReports?: Prisma.ReviewReportCreateNestedManyWithoutReporterInput
+  usageEvents?: Prisma.UsageEventCreateNestedManyWithoutUserInput
+  adminActions?: Prisma.AdminAuditLogCreateNestedManyWithoutActorInput
+  passwordReset?: Prisma.PasswordResetCreateNestedOneWithoutUserInput
+  watchEntries?: Prisma.WatchEntryCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutFavoriteActorsInput = {
+  id?: string
+  email: string
+  password: string
+  fullName: string
+  username?: string | null
+  timezone?: string
+  quickAddEnabled?: boolean
+  watchTonightEnabled?: boolean
+  collectionFilesEnabled?: boolean
+  notifyNewMessages?: boolean
+  notifyFriendRequests?: boolean
+  notifyRecommendations?: boolean
+  showAchievements?: boolean
+  showDetailedAnalytics?: boolean
+  showCommunityTops?: boolean
+  showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
+  role?: $Enums.UserRole
+  blockedAt?: Date | string | null
+  blockedReason?: string | null
+  authVersion?: number
+  tags?: $Enums.Genre | null
+  avatarUrl?: string | null
+  avatarThumbnailUrl?: string | null
+  avatarAssetId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
+  userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
+  lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
+  reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
+  friendshipsRequested?: Prisma.FriendshipUncheckedCreateNestedManyWithoutRequesterInput
+  friendshipsReceived?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
+  sentMessages?: Prisma.MessageUncheckedCreateNestedManyWithoutSenderInput
+  receivedMessages?: Prisma.MessageUncheckedCreateNestedManyWithoutReceiverInput
+  status?: Prisma.UserStatusUncheckedCreateNestedOneWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  announcementReads?: Prisma.AnnouncementReadUncheckedCreateNestedManyWithoutUserInput
+  feedbacks?: Prisma.FeedbackUncheckedCreateNestedManyWithoutUserInput
+  createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
+  createdActors?: Prisma.ActorUncheckedCreateNestedManyWithoutCreatedByInput
+  reviewReports?: Prisma.ReviewReportUncheckedCreateNestedManyWithoutReporterInput
+  usageEvents?: Prisma.UsageEventUncheckedCreateNestedManyWithoutUserInput
+  adminActions?: Prisma.AdminAuditLogUncheckedCreateNestedManyWithoutActorInput
+  passwordReset?: Prisma.PasswordResetUncheckedCreateNestedOneWithoutUserInput
+  watchEntries?: Prisma.WatchEntryUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutFavoriteActorsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutFavoriteActorsInput, Prisma.UserUncheckedCreateWithoutFavoriteActorsInput>
+}
+
+export type UserUpsertWithoutFavoriteActorsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutFavoriteActorsInput, Prisma.UserUncheckedUpdateWithoutFavoriteActorsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutFavoriteActorsInput, Prisma.UserUncheckedCreateWithoutFavoriteActorsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutFavoriteActorsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutFavoriteActorsInput, Prisma.UserUncheckedUpdateWithoutFavoriteActorsInput>
+}
+
+export type UserUpdateWithoutFavoriteActorsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password?: Prisma.StringFieldUpdateOperationsInput | string
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  quickAddEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  watchTonightEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  collectionFilesEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  notifyNewMessages?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  notifyFriendRequests?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  notifyRecommendations?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  showAchievements?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  authVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  tags?: Prisma.NullableEnumGenreFieldUpdateOperationsInput | $Enums.Genre | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
+  uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
+  userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
+  lists?: Prisma.UserListUpdateManyWithoutUserNestedInput
+  reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
+  friendshipsRequested?: Prisma.FriendshipUpdateManyWithoutRequesterNestedInput
+  friendshipsReceived?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
+  sentMessages?: Prisma.MessageUpdateManyWithoutSenderNestedInput
+  receivedMessages?: Prisma.MessageUpdateManyWithoutReceiverNestedInput
+  status?: Prisma.UserStatusUpdateOneWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  announcementReads?: Prisma.AnnouncementReadUpdateManyWithoutUserNestedInput
+  feedbacks?: Prisma.FeedbackUpdateManyWithoutUserNestedInput
+  createdMovies?: Prisma.MovieUpdateManyWithoutCreatedByNestedInput
+  createdActors?: Prisma.ActorUpdateManyWithoutCreatedByNestedInput
+  reviewReports?: Prisma.ReviewReportUpdateManyWithoutReporterNestedInput
+  usageEvents?: Prisma.UsageEventUpdateManyWithoutUserNestedInput
+  adminActions?: Prisma.AdminAuditLogUpdateManyWithoutActorNestedInput
+  passwordReset?: Prisma.PasswordResetUpdateOneWithoutUserNestedInput
+  watchEntries?: Prisma.WatchEntryUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutFavoriteActorsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password?: Prisma.StringFieldUpdateOperationsInput | string
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  quickAddEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  watchTonightEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  collectionFilesEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  notifyNewMessages?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  notifyFriendRequests?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  notifyRecommendations?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  showAchievements?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  authVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  tags?: Prisma.NullableEnumGenreFieldUpdateOperationsInput | $Enums.Genre | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
@@ -1701,6 +2052,9 @@ export type UserCreateWithoutPasswordResetInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -1710,6 +2064,7 @@ export type UserCreateWithoutPasswordResetInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -1748,6 +2103,9 @@ export type UserUncheckedCreateWithoutPasswordResetInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -1758,6 +2116,7 @@ export type UserUncheckedCreateWithoutPasswordResetInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -1811,6 +2170,9 @@ export type UserUpdateWithoutPasswordResetInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1820,6 +2182,7 @@ export type UserUpdateWithoutPasswordResetInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -1858,6 +2221,9 @@ export type UserUncheckedUpdateWithoutPasswordResetInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1868,6 +2234,7 @@ export type UserUncheckedUpdateWithoutPasswordResetInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -1905,6 +2272,9 @@ export type UserCreateWithoutCreatedMoviesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -1914,6 +2284,7 @@ export type UserCreateWithoutCreatedMoviesInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -1952,6 +2323,9 @@ export type UserUncheckedCreateWithoutCreatedMoviesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -1962,6 +2336,7 @@ export type UserUncheckedCreateWithoutCreatedMoviesInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -2015,6 +2390,9 @@ export type UserUpdateWithoutCreatedMoviesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2024,6 +2402,7 @@ export type UserUpdateWithoutCreatedMoviesInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -2062,6 +2441,9 @@ export type UserUncheckedUpdateWithoutCreatedMoviesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2072,6 +2454,7 @@ export type UserUncheckedUpdateWithoutCreatedMoviesInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -2109,6 +2492,9 @@ export type UserCreateWithoutReviewsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2118,6 +2504,7 @@ export type UserCreateWithoutReviewsInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -2156,6 +2543,9 @@ export type UserUncheckedCreateWithoutReviewsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2166,6 +2556,7 @@ export type UserUncheckedCreateWithoutReviewsInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -2219,6 +2610,9 @@ export type UserUpdateWithoutReviewsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2228,6 +2622,7 @@ export type UserUpdateWithoutReviewsInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -2266,6 +2661,9 @@ export type UserUncheckedUpdateWithoutReviewsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2276,6 +2674,7 @@ export type UserUncheckedUpdateWithoutReviewsInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -2313,6 +2712,9 @@ export type UserCreateWithoutCreatedActorsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2322,6 +2724,7 @@ export type UserCreateWithoutCreatedActorsInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -2360,6 +2763,9 @@ export type UserUncheckedCreateWithoutCreatedActorsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2370,6 +2776,7 @@ export type UserUncheckedCreateWithoutCreatedActorsInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -2423,6 +2830,9 @@ export type UserUpdateWithoutCreatedActorsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2432,6 +2842,7 @@ export type UserUpdateWithoutCreatedActorsInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -2470,6 +2881,9 @@ export type UserUncheckedUpdateWithoutCreatedActorsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2480,6 +2894,7 @@ export type UserUncheckedUpdateWithoutCreatedActorsInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -2517,6 +2932,9 @@ export type UserCreateWithoutUserMoviesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2526,6 +2944,7 @@ export type UserCreateWithoutUserMoviesInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   lists?: Prisma.UserListCreateNestedManyWithoutUserInput
@@ -2564,6 +2983,9 @@ export type UserUncheckedCreateWithoutUserMoviesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2574,6 +2996,7 @@ export type UserUncheckedCreateWithoutUserMoviesInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
@@ -2627,6 +3050,9 @@ export type UserUpdateWithoutUserMoviesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2636,6 +3062,7 @@ export type UserUpdateWithoutUserMoviesInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   lists?: Prisma.UserListUpdateManyWithoutUserNestedInput
@@ -2674,6 +3101,9 @@ export type UserUncheckedUpdateWithoutUserMoviesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2684,6 +3114,7 @@ export type UserUncheckedUpdateWithoutUserMoviesInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
@@ -2721,6 +3152,9 @@ export type UserCreateWithoutWatchEntriesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2730,6 +3164,7 @@ export type UserCreateWithoutWatchEntriesInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -2768,6 +3203,9 @@ export type UserUncheckedCreateWithoutWatchEntriesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2778,6 +3216,7 @@ export type UserUncheckedCreateWithoutWatchEntriesInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -2831,6 +3270,9 @@ export type UserUpdateWithoutWatchEntriesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2840,6 +3282,7 @@ export type UserUpdateWithoutWatchEntriesInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -2878,6 +3321,9 @@ export type UserUncheckedUpdateWithoutWatchEntriesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2888,6 +3334,7 @@ export type UserUncheckedUpdateWithoutWatchEntriesInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -2925,6 +3372,9 @@ export type UserCreateWithoutListsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2934,6 +3384,7 @@ export type UserCreateWithoutListsInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -2972,6 +3423,9 @@ export type UserUncheckedCreateWithoutListsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -2982,6 +3436,7 @@ export type UserUncheckedCreateWithoutListsInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
@@ -3035,6 +3490,9 @@ export type UserUpdateWithoutListsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3044,6 +3502,7 @@ export type UserUpdateWithoutListsInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -3082,6 +3541,9 @@ export type UserUncheckedUpdateWithoutListsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3092,6 +3554,7 @@ export type UserUncheckedUpdateWithoutListsInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
@@ -3129,6 +3592,9 @@ export type UserCreateWithoutFriendshipsRequestedInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -3138,6 +3604,7 @@ export type UserCreateWithoutFriendshipsRequestedInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -3176,6 +3643,9 @@ export type UserUncheckedCreateWithoutFriendshipsRequestedInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -3186,6 +3656,7 @@ export type UserUncheckedCreateWithoutFriendshipsRequestedInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -3228,6 +3699,9 @@ export type UserCreateWithoutFriendshipsReceivedInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -3237,6 +3711,7 @@ export type UserCreateWithoutFriendshipsReceivedInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -3275,6 +3750,9 @@ export type UserUncheckedCreateWithoutFriendshipsReceivedInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -3285,6 +3763,7 @@ export type UserUncheckedCreateWithoutFriendshipsReceivedInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -3338,6 +3817,9 @@ export type UserUpdateWithoutFriendshipsRequestedInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3347,6 +3829,7 @@ export type UserUpdateWithoutFriendshipsRequestedInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -3385,6 +3868,9 @@ export type UserUncheckedUpdateWithoutFriendshipsRequestedInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3395,6 +3881,7 @@ export type UserUncheckedUpdateWithoutFriendshipsRequestedInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -3443,6 +3930,9 @@ export type UserUpdateWithoutFriendshipsReceivedInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3452,6 +3942,7 @@ export type UserUpdateWithoutFriendshipsReceivedInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -3490,6 +3981,9 @@ export type UserUncheckedUpdateWithoutFriendshipsReceivedInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3500,6 +3994,7 @@ export type UserUncheckedUpdateWithoutFriendshipsReceivedInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -3537,6 +4032,9 @@ export type UserCreateWithoutSentMessagesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -3546,6 +4044,7 @@ export type UserCreateWithoutSentMessagesInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -3584,6 +4083,9 @@ export type UserUncheckedCreateWithoutSentMessagesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -3594,6 +4096,7 @@ export type UserUncheckedCreateWithoutSentMessagesInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -3636,6 +4139,9 @@ export type UserCreateWithoutReceivedMessagesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -3645,6 +4151,7 @@ export type UserCreateWithoutReceivedMessagesInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -3683,6 +4190,9 @@ export type UserUncheckedCreateWithoutReceivedMessagesInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -3693,6 +4203,7 @@ export type UserUncheckedCreateWithoutReceivedMessagesInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -3746,6 +4257,9 @@ export type UserUpdateWithoutSentMessagesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3755,6 +4269,7 @@ export type UserUpdateWithoutSentMessagesInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -3793,6 +4308,9 @@ export type UserUncheckedUpdateWithoutSentMessagesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3803,6 +4321,7 @@ export type UserUncheckedUpdateWithoutSentMessagesInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -3851,6 +4370,9 @@ export type UserUpdateWithoutReceivedMessagesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3860,6 +4382,7 @@ export type UserUpdateWithoutReceivedMessagesInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -3898,6 +4421,9 @@ export type UserUncheckedUpdateWithoutReceivedMessagesInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3908,6 +4434,7 @@ export type UserUncheckedUpdateWithoutReceivedMessagesInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -3945,6 +4472,9 @@ export type UserCreateWithoutStatusInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -3954,6 +4484,7 @@ export type UserCreateWithoutStatusInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -3992,6 +4523,9 @@ export type UserUncheckedCreateWithoutStatusInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4002,6 +4536,7 @@ export type UserUncheckedCreateWithoutStatusInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -4055,6 +4590,9 @@ export type UserUpdateWithoutStatusInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4064,6 +4602,7 @@ export type UserUpdateWithoutStatusInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -4102,6 +4641,9 @@ export type UserUncheckedUpdateWithoutStatusInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4112,6 +4654,7 @@ export type UserUncheckedUpdateWithoutStatusInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -4149,6 +4692,9 @@ export type UserCreateWithoutNotificationsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4158,6 +4704,7 @@ export type UserCreateWithoutNotificationsInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -4196,6 +4743,9 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4206,6 +4756,7 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -4259,6 +4810,9 @@ export type UserUpdateWithoutNotificationsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4268,6 +4822,7 @@ export type UserUpdateWithoutNotificationsInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -4306,6 +4861,9 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4316,6 +4874,7 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -4353,6 +4912,9 @@ export type UserCreateWithoutAnnouncementReadsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4362,6 +4924,7 @@ export type UserCreateWithoutAnnouncementReadsInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -4400,6 +4963,9 @@ export type UserUncheckedCreateWithoutAnnouncementReadsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4410,6 +4976,7 @@ export type UserUncheckedCreateWithoutAnnouncementReadsInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -4463,6 +5030,9 @@ export type UserUpdateWithoutAnnouncementReadsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4472,6 +5042,7 @@ export type UserUpdateWithoutAnnouncementReadsInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -4510,6 +5081,9 @@ export type UserUncheckedUpdateWithoutAnnouncementReadsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4520,6 +5094,7 @@ export type UserUncheckedUpdateWithoutAnnouncementReadsInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -4557,6 +5132,9 @@ export type UserCreateWithoutFeedbacksInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4566,6 +5144,7 @@ export type UserCreateWithoutFeedbacksInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -4604,6 +5183,9 @@ export type UserUncheckedCreateWithoutFeedbacksInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4614,6 +5196,7 @@ export type UserUncheckedCreateWithoutFeedbacksInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -4667,6 +5250,9 @@ export type UserUpdateWithoutFeedbacksInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4676,6 +5262,7 @@ export type UserUpdateWithoutFeedbacksInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -4714,6 +5301,9 @@ export type UserUncheckedUpdateWithoutFeedbacksInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4724,6 +5314,7 @@ export type UserUncheckedUpdateWithoutFeedbacksInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -4761,6 +5352,9 @@ export type UserCreateWithoutReviewReportsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4770,6 +5364,7 @@ export type UserCreateWithoutReviewReportsInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -4808,6 +5403,9 @@ export type UserUncheckedCreateWithoutReviewReportsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4818,6 +5416,7 @@ export type UserUncheckedCreateWithoutReviewReportsInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -4871,6 +5470,9 @@ export type UserUpdateWithoutReviewReportsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4880,6 +5482,7 @@ export type UserUpdateWithoutReviewReportsInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -4918,6 +5521,9 @@ export type UserUncheckedUpdateWithoutReviewReportsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4928,6 +5534,7 @@ export type UserUncheckedUpdateWithoutReviewReportsInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -4965,6 +5572,9 @@ export type UserCreateWithoutAdminActionsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -4974,6 +5584,7 @@ export type UserCreateWithoutAdminActionsInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -5012,6 +5623,9 @@ export type UserUncheckedCreateWithoutAdminActionsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -5022,6 +5636,7 @@ export type UserUncheckedCreateWithoutAdminActionsInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -5075,6 +5690,9 @@ export type UserUpdateWithoutAdminActionsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5084,6 +5702,7 @@ export type UserUpdateWithoutAdminActionsInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -5122,6 +5741,9 @@ export type UserUncheckedUpdateWithoutAdminActionsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5132,6 +5754,7 @@ export type UserUncheckedUpdateWithoutAdminActionsInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -5169,6 +5792,9 @@ export type UserCreateWithoutUsageEventsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -5178,6 +5804,7 @@ export type UserCreateWithoutUsageEventsInput = {
   avatarThumbnailUrl?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorCreateNestedManyWithoutUserInput
   avatarAsset?: Prisma.MediaAssetCreateNestedOneWithoutAvatarInput
   uploadedMedia?: Prisma.MediaAssetCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieCreateNestedManyWithoutUserInput
@@ -5216,6 +5843,9 @@ export type UserUncheckedCreateWithoutUsageEventsInput = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: $Enums.ListsLayout
+  listAddMode?: $Enums.ListAddMode
+  actorsLayout?: $Enums.ActorsLayout
   role?: $Enums.UserRole
   blockedAt?: Date | string | null
   blockedReason?: string | null
@@ -5226,6 +5856,7 @@ export type UserUncheckedCreateWithoutUsageEventsInput = {
   avatarAssetId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutUserInput
   uploadedMedia?: Prisma.MediaAssetUncheckedCreateNestedManyWithoutOwnerInput
   userMovies?: Prisma.UserMovieUncheckedCreateNestedManyWithoutUserInput
   lists?: Prisma.UserListUncheckedCreateNestedManyWithoutUserInput
@@ -5279,6 +5910,9 @@ export type UserUpdateWithoutUsageEventsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5288,6 +5922,7 @@ export type UserUpdateWithoutUsageEventsInput = {
   avatarThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUpdateManyWithoutUserNestedInput
   avatarAsset?: Prisma.MediaAssetUpdateOneWithoutAvatarNestedInput
   uploadedMedia?: Prisma.MediaAssetUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUpdateManyWithoutUserNestedInput
@@ -5326,6 +5961,9 @@ export type UserUncheckedUpdateWithoutUsageEventsInput = {
   showDetailedAnalytics?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showCommunityTops?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showActorsSection?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  listsLayout?: Prisma.EnumListsLayoutFieldUpdateOperationsInput | $Enums.ListsLayout
+  listAddMode?: Prisma.EnumListAddModeFieldUpdateOperationsInput | $Enums.ListAddMode
+  actorsLayout?: Prisma.EnumActorsLayoutFieldUpdateOperationsInput | $Enums.ActorsLayout
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   blockedReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5336,6 +5974,7 @@ export type UserUncheckedUpdateWithoutUsageEventsInput = {
   avatarAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteActors?: Prisma.FavoriteActorUncheckedUpdateManyWithoutUserNestedInput
   uploadedMedia?: Prisma.MediaAssetUncheckedUpdateManyWithoutOwnerNestedInput
   userMovies?: Prisma.UserMovieUncheckedUpdateManyWithoutUserNestedInput
   lists?: Prisma.UserListUncheckedUpdateManyWithoutUserNestedInput
@@ -5362,6 +6001,7 @@ export type UserUncheckedUpdateWithoutUsageEventsInput = {
  */
 
 export type UserCountOutputType = {
+  favoriteActors: number
   uploadedMedia: number
   userMovies: number
   lists: number
@@ -5382,6 +6022,7 @@ export type UserCountOutputType = {
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  favoriteActors?: boolean | UserCountOutputTypeCountFavoriteActorsArgs
   uploadedMedia?: boolean | UserCountOutputTypeCountUploadedMediaArgs
   userMovies?: boolean | UserCountOutputTypeCountUserMoviesArgs
   lists?: boolean | UserCountOutputTypeCountListsArgs
@@ -5409,6 +6050,13 @@ export type UserCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensi
    * Select specific fields to fetch from the UserCountOutputType
    */
   select?: Prisma.UserCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountFavoriteActorsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.FavoriteActorWhereInput
 }
 
 /**
@@ -5548,6 +6196,9 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: boolean
+  listAddMode?: boolean
+  actorsLayout?: boolean
   role?: boolean
   blockedAt?: boolean
   blockedReason?: boolean
@@ -5558,6 +6209,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   avatarAssetId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  favoriteActors?: boolean | Prisma.User$favoriteActorsArgs<ExtArgs>
   avatarAsset?: boolean | Prisma.User$avatarAssetArgs<ExtArgs>
   uploadedMedia?: boolean | Prisma.User$uploadedMediaArgs<ExtArgs>
   userMovies?: boolean | Prisma.User$userMoviesArgs<ExtArgs>
@@ -5598,6 +6250,9 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: boolean
+  listAddMode?: boolean
+  actorsLayout?: boolean
   role?: boolean
   blockedAt?: boolean
   blockedReason?: boolean
@@ -5628,6 +6283,9 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: boolean
+  listAddMode?: boolean
+  actorsLayout?: boolean
   role?: boolean
   blockedAt?: boolean
   blockedReason?: boolean
@@ -5658,6 +6316,9 @@ export type UserSelectScalar = {
   showDetailedAnalytics?: boolean
   showCommunityTops?: boolean
   showActorsSection?: boolean
+  listsLayout?: boolean
+  listAddMode?: boolean
+  actorsLayout?: boolean
   role?: boolean
   blockedAt?: boolean
   blockedReason?: boolean
@@ -5670,8 +6331,9 @@ export type UserSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "password" | "fullName" | "username" | "timezone" | "quickAddEnabled" | "watchTonightEnabled" | "collectionFilesEnabled" | "notifyNewMessages" | "notifyFriendRequests" | "notifyRecommendations" | "showAchievements" | "showDetailedAnalytics" | "showCommunityTops" | "showActorsSection" | "role" | "blockedAt" | "blockedReason" | "authVersion" | "tags" | "avatarUrl" | "avatarThumbnailUrl" | "avatarAssetId" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "password" | "fullName" | "username" | "timezone" | "quickAddEnabled" | "watchTonightEnabled" | "collectionFilesEnabled" | "notifyNewMessages" | "notifyFriendRequests" | "notifyRecommendations" | "showAchievements" | "showDetailedAnalytics" | "showCommunityTops" | "showActorsSection" | "listsLayout" | "listAddMode" | "actorsLayout" | "role" | "blockedAt" | "blockedReason" | "authVersion" | "tags" | "avatarUrl" | "avatarThumbnailUrl" | "avatarAssetId" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  favoriteActors?: boolean | Prisma.User$favoriteActorsArgs<ExtArgs>
   avatarAsset?: boolean | Prisma.User$avatarAssetArgs<ExtArgs>
   uploadedMedia?: boolean | Prisma.User$uploadedMediaArgs<ExtArgs>
   userMovies?: boolean | Prisma.User$userMoviesArgs<ExtArgs>
@@ -5704,6 +6366,7 @@ export type UserIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
 export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "User"
   objects: {
+    favoriteActors: Prisma.$FavoriteActorPayload<ExtArgs>[]
     avatarAsset: Prisma.$MediaAssetPayload<ExtArgs> | null
     uploadedMedia: Prisma.$MediaAssetPayload<ExtArgs>[]
     userMovies: Prisma.$UserMoviePayload<ExtArgs>[]
@@ -5742,6 +6405,9 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     showDetailedAnalytics: boolean
     showCommunityTops: boolean
     showActorsSection: boolean
+    listsLayout: $Enums.ListsLayout
+    listAddMode: $Enums.ListAddMode
+    actorsLayout: $Enums.ActorsLayout
     role: $Enums.UserRole
     blockedAt: Date | null
     blockedReason: string | null
@@ -6146,6 +6812,7 @@ readonly fields: UserFieldRefs;
  */
 export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  favoriteActors<T extends Prisma.User$favoriteActorsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$favoriteActorsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FavoriteActorPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   avatarAsset<T extends Prisma.User$avatarAssetArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$avatarAssetArgs<ExtArgs>>): Prisma.Prisma__MediaAssetClient<runtime.Types.Result.GetResult<Prisma.$MediaAssetPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   uploadedMedia<T extends Prisma.User$uploadedMediaArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$uploadedMediaArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$MediaAssetPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   userMovies<T extends Prisma.User$userMoviesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$userMoviesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserMoviePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -6211,6 +6878,9 @@ export interface UserFieldRefs {
   readonly showDetailedAnalytics: Prisma.FieldRef<"User", 'Boolean'>
   readonly showCommunityTops: Prisma.FieldRef<"User", 'Boolean'>
   readonly showActorsSection: Prisma.FieldRef<"User", 'Boolean'>
+  readonly listsLayout: Prisma.FieldRef<"User", 'ListsLayout'>
+  readonly listAddMode: Prisma.FieldRef<"User", 'ListAddMode'>
+  readonly actorsLayout: Prisma.FieldRef<"User", 'ActorsLayout'>
   readonly role: Prisma.FieldRef<"User", 'UserRole'>
   readonly blockedAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly blockedReason: Prisma.FieldRef<"User", 'String'>
@@ -6619,6 +7289,30 @@ export type UserDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
    * Limit how many Users to delete.
    */
   limit?: number
+}
+
+/**
+ * User.favoriteActors
+ */
+export type User$favoriteActorsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the FavoriteActor
+   */
+  select?: Prisma.FavoriteActorSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the FavoriteActor
+   */
+  omit?: Prisma.FavoriteActorOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FavoriteActorInclude<ExtArgs> | null
+  where?: Prisma.FavoriteActorWhereInput
+  orderBy?: Prisma.FavoriteActorOrderByWithRelationInput | Prisma.FavoriteActorOrderByWithRelationInput[]
+  cursor?: Prisma.FavoriteActorWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.FavoriteActorScalarFieldEnum | Prisma.FavoriteActorScalarFieldEnum[]
 }
 
 /**

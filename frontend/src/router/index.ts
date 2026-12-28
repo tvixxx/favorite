@@ -3,6 +3,7 @@ import {
   createWebHistory,
   type RouteRecordRaw,
 } from "vue-router";
+import { loadMovieDetail } from "./movieNavigation";
 import { useMainStore } from "@/state/state";
 import { fetchFeedbackAvailability } from "@/composable/useFeedbackAvailability";
 import {
@@ -123,7 +124,7 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: "/detail/:id",
     name: "detail",
-    component: () => import("@/views/pages/MovieDetail.vue"),
+    component: loadMovieDetail,
     meta: {
       requiresAuth: true,
       // На детальной низ занимает своя панель действий (эталон) — таб-бар прячем

@@ -4,7 +4,16 @@ import { useMovieProgress } from "@/composable/useMovieProgress";
 import ExpandableActors from "@/components/ExpandableActors/ExpandableActors.vue";
 import AddMovieToListModal from "@/components/UserLists/AddMovieToListModal.vue";
 import SectionHeading from "@/components/SectionHeading/SectionHeading.vue";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  defineAsyncComponent,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  useTemplateRef,
+} from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
 import type { RouteLocationRaw } from "vue-router";
@@ -20,6 +29,7 @@ import { GenreLabels } from "@/components/Genres/constants/genres.constants";
 import { countriesLabelsRu } from "@/constants/countries/production-countries";
 import { MOVIES_ENDPOINTS } from "@/constants";
 import { isSuccessStatus } from "@/utils";
+import { originFor } from "@/router/gridHistory";
 import { useNavigateBack } from "@/composable/useNavigateBack";
 import { createRequestGuard } from "@/utils/requestGuard";
 import { FETCH_METHOD, useFetch } from "@/composable";
@@ -29,19 +39,33 @@ import MovieShareButton from "@/components/MovieShareButton/MovieShareButton.vue
 import StateBlock from "@/components/StateBlock/StateBlock.vue";
 import { STATE_PRESETS } from "@/components/StateBlock/stateBlockPresets";
 import DetailSkeleton from "@/components/Skeleton/DetailSkeleton.vue";
-import { useMinLoading } from "@/components/Skeleton/useMinLoading";
+import { getLayouts } from "@/utils/userPreferences";
 import type { UserMovie } from "@/stores";
-import ReviewsWidget from "@/components/Reviews/ReviewsWidget.vue";
+import RowsSkeleton from "@/components/Skeleton/RowsSkeleton.vue";
 import { useReviews } from "@/composable/useReviews";
 import WatchStatusSelect from "@/components/WatchStatusSelect/WatchStatusSelect.vue";
 import RateMovieModal from "@/components/RateMovieModal/RateMovieModal.vue";
-import MoviePosterEditor from "@/components/ImagePicker/MoviePosterEditor.vue";
-import ContentTypeEditor from "@/components/ContentType/ContentTypeEditor.vue";
 import WatchDiary from "@/components/WatchDiary/WatchDiary.vue";
 import { toDiaryMovie } from "@/services/watch-diary-api";
 import { contentTypeLabel, type ContentKind } from "@/utils/content-kind";
 import type { ImageSelection } from "@/services/media";
 import CatalogMoviePreviewModal from "@/components/Catalog/CatalogMoviePreviewModal.vue";
+
+const MoviePosterEditor = defineAsyncComponent({
+  loader: () => import("@/components/ImagePicker/MoviePosterEditor.vue"),
+  suspensible: false,
+});
+const ContentTypeEditor = defineAsyncComponent({
+  loader: () => import("@/components/ContentType/ContentTypeEditor.vue"),
+  suspensible: false,
+});
+
+const ReviewsWidget = defineAsyncComponent({
+  loader: () => import("@/components/Reviews/ReviewsWidget.vue"),
+  loadingComponent: RowsSkeleton,
+  delay: 80,
+  suspensible: false,
+});
 
 const mainStore = useMainStore();
 const { formatDate } = useDateTime();
@@ -50,7 +74,10 @@ const router = useRouter();
 const route = useRoute();
 const { navigateBack } = useNavigateBack();
 
+const origin = computed(() => originFor(router, mainStore));
 const detailBackFallback = computed((): RouteLocationRaw => {
+  if (origin.value) return origin.value.path;
+
   const raw = route.query.libActor;
   const actorId =
     typeof raw === "string"
@@ -66,12 +93,15 @@ const detailBackFallback = computed((): RouteLocationRaw => {
   return { path: "/library/collection" };
 });
 
-const crumbParentLabel = computed(() =>
-  route.query.libActor ? "Актёры" : "Моя коллекция"
+const crumbParentLabel = computed(
+  () =>
+    origin.value?.label ?? (route.query.libActor ? "Актёры" : "Моя коллекция")
 );
 
 const goToCrumbParent = (): void => {
-  router.push(detailBackFallback.value);
+  if (origin.value && window.history.state?.back === origin.value.path)
+    router.back();
+  else void router.push(detailBackFallback.value);
 };
 
 const goToActor = (actorId: string): void => {
@@ -84,7 +114,7 @@ type DetailTab = "overview" | "progress" | "reviews";
 
 const activeTab = ref<DetailTab>("overview");
 
-const { totalReviews: reviewsTotal } = useReviews();
+const { totalReviews, loadedMovieId } = useReviews();
 
 const detailTabs = computed<
   Array<{ key: DetailTab; label: string; count: number }>
@@ -97,7 +127,11 @@ const detailTabs = computed<
     tabs.push({ key: "progress", label: "Прогресс", count: 0 });
   }
 
-  tabs.push({ key: "reviews", label: "Отзывы", count: reviewsTotal.value });
+  const count =
+    movie.value?._count?.reviews ??
+    (loadedMovieId?.value === currentMovieId.value ? totalReviews.value : 0);
+
+  tabs.push({ key: "reviews", label: "Отзывы", count });
 
   return tabs;
 });
@@ -160,7 +194,8 @@ const currentMovieId = computed<string | null>(() => {
 const userId = computed(() => mainStore.userData?.id || "");
 
 const isLoading = ref(false);
-const showSkeleton = useMinLoading(() => isLoading.value);
+const listMode = computed(() => getLayouts(mainStore.userData).listAddMode);
+const inlineLists = useTemplateRef<HTMLDivElement>("inlineLists");
 const isError = ref<string | null>(null);
 const currentUserMovie = ref<UserMovie | null>(null);
 const progress = useMovieProgress(currentUserMovie, userId);
@@ -280,6 +315,7 @@ watch(currentMovieId, (next, prev) => {
   catalogPreviewId.value = null;
   catalogPreviewOpen.value = false;
   similarMovies.value = [];
+  isListsModalVisible.value = false;
   similarRequests.invalidate();
   activeTab.value = "overview";
   isEditingProgress.value = false;
@@ -287,6 +323,12 @@ watch(currentMovieId, (next, prev) => {
 });
 
 const movie = computed(() => currentUserMovie.value?.movie);
+// Однажды открытую форму не демонтируем при смене вкладки — в ней может оставаться черновик.
+const reviewsFor = computed<string | null>((previous) => {
+  const id = currentMovieId.value;
+
+  return id && (id === previous || showTab("reviews")) ? id : null;
+});
 const diaryMovie = computed(() =>
   movie.value ? toDiaryMovie(movie.value) : undefined
 );
@@ -438,7 +480,33 @@ const openListsModal = (): void => {
   }
 
   isListsModalVisible.value = true;
+  if (listMode.value === "INLINE") {
+    activeTab.value = "overview";
+    void nextTick(() => {
+      inlineLists.value?.focus({ preventScroll: true });
+      inlineLists.value?.scrollIntoView?.({ block: "center" });
+    });
+  }
 };
+
+watch(
+  [
+    () => route.query.openLists,
+    () => currentUserMovie.value?.movieId,
+    isLoading,
+  ],
+  async ([requested, id, loading]) => {
+    if (requested !== "1" || !id || id !== currentMovieId.value || loading)
+      return;
+
+    const query = { ...route.query };
+
+    delete query.openLists;
+    await router.replace({ query });
+    if (id === currentUserMovie.value?.movieId) openListsModal();
+  },
+  { flush: "post" }
+);
 </script>
 
 <template>
@@ -482,7 +550,7 @@ const openListsModal = (): void => {
         ]"
       />
 
-      <DetailSkeleton v-else-if="showSkeleton" layout="page" />
+      <DetailSkeleton v-else-if="isLoading" layout="page" />
 
       <template v-else-if="currentUserMovie && movie">
         <!-- Мобильный hero (эталон): постер на весь экран, поверх — навигация,
@@ -491,6 +559,7 @@ const openListsModal = (): void => {
           <div class="detail-hero">
             <MoviePoster
               class="detail-hero__bg"
+              priority
               :src="posterSrc"
               :seed="movie.id"
               :title="movie.title"
@@ -649,7 +718,10 @@ const openListsModal = (): void => {
                       movie.originalTitle !== movie.titleEn
                     "
                   >
-                    · Оригинал: {{ movie.originalTitle }}</template
+                    <span class="original-name"
+                      >Оригинал на языке фильма —
+                      {{ movie.originalTitle }}</span
+                    ></template
                   >
                 </p>
                 <p v-if="movie.description" class="detail-section__text">
@@ -670,7 +742,6 @@ const openListsModal = (): void => {
                       aria-hidden="true"
                   /></a>
                 </p>
-                <!-- Жанры: в панели их нет (эталон — метастрока год·тип·страны) -->
                 <div v-if="movie.genres?.length" class="detail-genres">
                   <span
                     v-for="g in movie.genres"
@@ -680,6 +751,22 @@ const openListsModal = (): void => {
                     {{ GenreLabels[g] ?? g }}
                   </span>
                 </div>
+              </div>
+
+              <div
+                v-if="listMode === 'INLINE'"
+                v-show="isListsModalVisible"
+                ref="inlineLists"
+                tabindex="-1"
+                class="detail-section"
+              >
+                <AddMovieToListModal
+                  v-model="isListsModalVisible"
+                  :mode="listMode"
+                  :user-id="userId"
+                  :movie-id="currentUserMovie.movieId"
+                  :movie="movie"
+                />
               </div>
 
               <WatchDiary
@@ -759,7 +846,7 @@ const openListsModal = (): void => {
 
             <div v-show="showTab('reviews')" class="detail-tabpanel">
               <div
-                v-if="currentMovieId"
+                v-if="reviewsFor && currentMovieId"
                 class="movie-detail__review-widget review-widget"
               >
                 <ReviewsWidget
@@ -790,6 +877,7 @@ const openListsModal = (): void => {
                   <span class="similar-card__poster">
                     <MoviePoster
                       :src="item.posterUrl"
+                      thumbnail
                       :seed="item.movieId"
                       :title="item.title"
                       :alt="item.title"
@@ -798,10 +886,10 @@ const openListsModal = (): void => {
                   </span>
                   <span class="similar-card__title">{{ item.title }}</span>
                   <span class="similar-card__meta">
-                    <template v-if="item.publishDate">
-                      {{ formatYear(item.publishDate) }} ·
-                    </template>
-                    {{ contentTypeLabel(item) }}
+                    <span v-if="item.publishDate">{{
+                      formatYear(item.publishDate)
+                    }}</span>
+                    <span>{{ contentTypeLabel(item) }}</span>
                   </span>
                 </button>
               </div>
@@ -818,6 +906,7 @@ const openListsModal = (): void => {
                     :title="movie.title"
                     :alt="`${movie.title} постер`"
                     class="detail-panel__poster-img"
+                    priority
                   />
                   <button
                     v-if="canEditPoster"
@@ -1028,7 +1117,7 @@ const openListsModal = (): void => {
                   Добавлено {{ formatDate(currentUserMovie.addedAt) }}
                 </template>
                 <template v-if="movie.isSerial && seasonsEpisodesLabel">
-                  · {{ seasonsEpisodesLabel }}
+                  <span class="episode-count">{{ seasonsEpisodesLabel }}</span>
                 </template>
               </p>
             </div>
@@ -1091,6 +1180,9 @@ const openListsModal = (): void => {
   />
 
   <AddMovieToListModal
+    v-if="listMode !== 'INLINE'"
+    :mode="listMode"
+    :movie="movie"
     v-model="isListsModalVisible"
     :user-id="userId"
     :movie-id="currentUserMovie?.movieId ?? null"
@@ -1513,6 +1605,11 @@ const openListsModal = (): void => {
   }
 }
 
+.original-name,
+.episode-count {
+  display: block;
+}
+
 .similar-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -1567,7 +1664,9 @@ const openListsModal = (): void => {
   }
 
   &__meta {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
     margin-top: 2px;
     font-size: 12px;
     color: var(--fv-color-text-tertiary);

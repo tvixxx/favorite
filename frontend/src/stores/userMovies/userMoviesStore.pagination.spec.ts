@@ -53,6 +53,80 @@ describe("Догрузка серверных страниц коллекции"
     vi.useRealTimers();
   });
 
+  it("не отправляет повторный запрос статистики при быстром возврате и учитывает смену пользователя", async () => {
+    const store = useUserMoviesStore();
+
+    mocks.fetch.mockResolvedValue({ status: 200, data: { totalMovies: 17 } });
+    await store.fetchUserMoviesStats("owner");
+    await store.fetchUserMoviesStats("owner");
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(store.isStatsLoading).toBe(false);
+    await vi.advanceTimersByTimeAsync(120001);
+    await store.fetchUserMoviesStats("owner");
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    await store.fetchUserMoviesStats("other");
+    expect(mocks.fetch).toHaveBeenCalledTimes(3);
+    store.resetSession();
+    await store.fetchUserMoviesStats("other");
+    expect(mocks.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("отменяет предыдущую страницу поиска при вводе нового запроса и при сбросе", async () => {
+    const store = useUserMoviesStore();
+    const pending: AbortSignal[] = [];
+
+    mocks.fetch.mockImplementation(
+      (_url: string, options: { signal: AbortSignal }) =>
+        new Promise((resolve) => {
+          pending.push(options.signal);
+          options.signal?.addEventListener("abort", () =>
+            resolve(response([], 0))
+          );
+        })
+    );
+
+    const first = store.searchUserMovies("owner", "first");
+    const second = store.searchUserMovies("owner", "second");
+
+    expect(pending[0]?.aborted).toBe(true);
+    expect(pending[1].aborted).toBe(false);
+    store.resetSession();
+    expect(pending[1].aborted).toBe(true);
+    await Promise.all([first, second]);
+    expect(store.isError).toBeNull();
+  });
+
+  it("после двух минут оставляет карточки только при том же владельце, запросе и фильтрах", async () => {
+    const store = useUserMoviesStore();
+
+    mocks.fetch.mockResolvedValue(response(["a"], 1));
+    await store.ensureUserMovies("owner");
+    expect(store.isLoading).toBe(false);
+    await vi.advanceTimersByTimeAsync(120001);
+
+    const pending = store.ensureUserMovies("owner");
+
+    expect(store.isRefreshing).toBe(true);
+    expect(store.visibleUserMovies[0].movieId).toBe("a");
+    await pending;
+
+    const another = store.ensureUserMovies("other");
+
+    expect(store.isRefreshing).toBe(false);
+    await another;
+
+    const searching = store.searchUserMovies("other", "Новое");
+
+    expect(store.isRefreshing).toBe(false);
+    await searching;
+    store.setFilters({ isFavorite: true });
+
+    const filtered = store.ensureUserMovies("other");
+
+    expect(store.isRefreshing).toBe(false);
+    await filtered;
+  });
+
   it("показывает общее количество и наличие следующей страницы", async () => {
     mocks.fetch.mockResolvedValueOnce(response(["one", "two"], 3));
 
@@ -89,6 +163,7 @@ describe("Догрузка серверных страниц коллекции"
 
     const url = new URL(mocks.fetch.mock.calls[1][0], "http://example.test");
 
+    expect(url.searchParams.get("view")).toBe("cards");
     expect(url.searchParams.get("offset")).toBe("1");
     expect(url.searchParams.get("isFavorite")).toBe("true");
     expect(url.searchParams.get("q")).toBe("Фильм");
