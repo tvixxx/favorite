@@ -30,6 +30,43 @@ describe("Состояние пользовательских списков", (
 
   afterEach(() => disposePinia(getActivePinia()!));
 
+  it("запрашивает вхождения и обложки всех подборок одним запросом", async () => {
+    mocks.fetch.mockResolvedValue({
+      status: 200,
+      data: [
+        { ...list("a"), containsMovie: false },
+        { ...list("b"), containsMovie: true },
+      ],
+    });
+
+    const result = await useUserListsStore().fetchLists("me", "movie-id");
+
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch.mock.calls[0][0]).toBe(
+      "/users/me/lists?movieId=movie-id"
+    );
+
+    expect(result.map((item) => item.containsMovie)).toEqual([false, true]);
+  });
+
+  it("при групповом добавлении обновляет только фактически изменённые счётчики", async () => {
+    const store = useUserListsStore();
+
+    mocks.fetch
+      .mockResolvedValueOnce({ status: 200, data: [list("a"), list("b")] })
+      .mockResolvedValueOnce({ status: 201, data: ["b"] })
+      .mockResolvedValueOnce({ status: 201, data: ["b"] });
+
+    await store.fetchLists("me");
+
+    const changed = await store.setMembership("me", "movie", ["a", "b"], true);
+
+    expect(changed).toEqual(["b"]);
+    expect(store.lists.map((l) => l._count.items)).toEqual([2, 3]);
+    await store.setMembership("me", "movie", changed, false);
+    expect(store.lists.map((l) => l._count.items)).toEqual([2, 2]);
+  });
+
   it("не заменяет текущий список поздним ответом предыдущего", async () => {
     let finish!: (data: unknown) => void;
 

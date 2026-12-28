@@ -46,6 +46,34 @@ describe("Загрузка каталога и предпросмотра", () =
     vi.useRealTimers();
   });
 
+  it("сразу открывает карточки после ответа и обновляет только прежнюю выдачу без скелетона", async () => {
+    mocks.fetch.mockResolvedValue({ status: 200, data: page(["a"]) });
+
+    const store = useMoviesStore();
+
+    await store.fetchMovies();
+    expect(store.isMoviesLoading).toBe(false);
+    await vi.advanceTimersByTimeAsync(120001);
+
+    const refresh = store.ensureMovies();
+
+    expect(store.isRefreshing).toBe(true);
+    expect(store.totalMovies).toBe(1);
+    expect(store.visibleMovies[0].id).toBe("a");
+    await refresh;
+
+    const search = store.fetchMovies("другое");
+
+    expect(store.isRefreshing).toBe(false);
+    await search;
+    store.setFilters({ missingOnly: true });
+
+    const filtered = store.fetchMovies("другое");
+
+    expect(store.isRefreshing).toBe(false);
+    await filtered;
+  });
+
   it("передаёт фильтр серверу и показывает принадлежность и количество новых фильмов", async () => {
     mocks.fetch.mockResolvedValue({
       status: 200,

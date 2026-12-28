@@ -52,6 +52,7 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   MediaAsset: 'MediaAsset',
+  FavoriteActor: 'FavoriteActor',
   User: 'User',
   PasswordReset: 'PasswordReset',
   Movie: 'Movie',
@@ -110,6 +111,14 @@ export const MediaAssetScalarFieldEnum = {
 export type MediaAssetScalarFieldEnum = (typeof MediaAssetScalarFieldEnum)[keyof typeof MediaAssetScalarFieldEnum]
 
 
+export const FavoriteActorScalarFieldEnum = {
+  userId: 'userId',
+  actorId: 'actorId'
+} as const
+
+export type FavoriteActorScalarFieldEnum = (typeof FavoriteActorScalarFieldEnum)[keyof typeof FavoriteActorScalarFieldEnum]
+
+
 export const UserScalarFieldEnum = {
   id: 'id',
   email: 'email',
@@ -127,6 +136,9 @@ export const UserScalarFieldEnum = {
   showDetailedAnalytics: 'showDetailedAnalytics',
   showCommunityTops: 'showCommunityTops',
   showActorsSection: 'showActorsSection',
+  listsLayout: 'listsLayout',
+  listAddMode: 'listAddMode',
+  actorsLayout: 'actorsLayout',
   role: 'role',
   blockedAt: 'blockedAt',
   blockedReason: 'blockedReason',

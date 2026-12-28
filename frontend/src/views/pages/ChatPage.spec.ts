@@ -20,6 +20,7 @@ vi.mock("@/stores", () => ({
   useChatStore: () => reactive(mocks.chat),
   useUserStatusStore: () => ({ isUserOnline: () => false }),
   useFriendsStore: () => ({
+    fetchFriends: vi.fn().mockResolvedValue([]),
     friends: [{ friend: { id: "peer", fullName: "Михаил" } }],
   }),
 }));

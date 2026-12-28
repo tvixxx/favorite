@@ -23,6 +23,40 @@ const preferences = {
 };
 
 describe('Персональные настройки профиля', () => {
+  it('принимает только поддерживаемые варианты экранов и не меняет видимость вкладки', async () => {
+    const pipe = new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    const metadata = { type: 'body' as const, metatype: PatchUserDto };
+    for (const [key, allowed] of Object.entries({
+      listsLayout: ['COVERS', 'COLUMNS'],
+      listAddMode: ['MULTIPLE', 'QUICK', 'INLINE'],
+      actorsLayout: ['DIRECTORY', 'FILMS'],
+    })) {
+      for (const value of allowed) {
+        const input = { [key]: value };
+        await expect(pipe.transform(input, metadata)).resolves.toMatchObject(
+          input,
+        );
+      }
+      for (const value of [
+        null,
+        false,
+        1,
+        '',
+        'GALLERY',
+        'MATRIX',
+        ['QUICK'],
+      ]) {
+        await expect(
+          pipe.transform({ [key]: value }, metadata),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      }
+    }
+  });
+
   it('принимает только boolean и не пропускает null, строки или произвольные поля', async () => {
     const pipe = new ValidationPipe({
       transform: true,

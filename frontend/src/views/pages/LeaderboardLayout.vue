@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Segmented as ASegmented } from "ant-design-vue";
 import { computed } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import HeroHeader from "@/components/HeroHeader/HeroHeader.vue";

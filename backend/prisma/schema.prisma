@@ -60,6 +60,33 @@ model MediaAsset {
   @@map("media_assets")
 }
 
+enum ListsLayout {
+  COVERS
+  COLUMNS
+}
+
+enum ListAddMode {
+  MULTIPLE
+  QUICK
+  INLINE
+}
+
+enum ActorsLayout {
+  DIRECTORY
+  FILMS
+}
+
+model FavoriteActor {
+  userId  String @map("user_id")
+  actorId String @map("actor_id")
+  user    User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  actor   Actor @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@id([userId, actorId])
+  @@index([actorId])
+  @@map("favorite_actors")
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -77,6 +104,10 @@ model User {
   showDetailedAnalytics Boolean @default(true) @map("show_detailed_analytics")
   showCommunityTops Boolean @default(true) @map("show_community_tops")
   showActorsSection Boolean @default(true) @map("show_actors_section")
+  listsLayout ListsLayout @default(COVERS) @map("lists_layout")
+  listAddMode ListAddMode @default(MULTIPLE) @map("list_add_mode")
+  actorsLayout ActorsLayout @default(DIRECTORY) @map("actors_layout")
+  favoriteActors FavoriteActor[]
   role      UserRole @default(USER) @map("role")
   blockedAt DateTime? @map("blocked_at")
   blockedReason String? @map("blocked_reason")
@@ -219,6 +250,7 @@ model Actor {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
   movies    Movie[]  @relation("movie_actors")
+  favoritedBy FavoriteActor[]
 
   @@map("actors")
 }

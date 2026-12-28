@@ -1,5 +1,12 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  defineAsyncComponent,
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { message } from "ant-design-vue";
@@ -9,7 +16,6 @@ import { type UserMovie, useUserMoviesStore, WatchStatus } from "@/stores";
 import { useMainStore } from "@/state/state";
 import { FALLBACK_IMAGE_URL } from "@/constants/movies";
 import PosterGridSkeleton from "@/components/Skeleton/PosterGridSkeleton.vue";
-import { useMinLoading } from "@/components/Skeleton/useMinLoading";
 import StateBlock, {
   type StateAction,
 } from "@/components/StateBlock/StateBlock.vue";
@@ -19,17 +25,36 @@ import { ERROR_FETCH_MOVIES_TEXT } from "@/state/constants";
 import type { UserMoviesFilters } from "@/stores";
 import LoadMoreButton from "@/components/LoadMoreButton/LoadMoreButton.vue";
 import MovieCard from "@/components/MovieCard/MovieCard.vue";
+import { trackGrid } from "@/router/gridHistory";
+import { openMovieDetail } from "@/router/movieNavigation";
 import CollectionFiltersBar from "@/components/MoviesFiltersPanel/CollectionFiltersBar.vue";
 import ConfirmDialog from "@/components/ConfirmDialog/ConfirmDialog.vue";
 import CollectionQuickAdd from "@/components/Collection/CollectionQuickAdd.vue";
-import WatchTonightModal from "@/components/WatchTonight/WatchTonightModal.vue";
 import { getUserPreference } from "@/utils/userPreferences";
+
+const WatchTonightModal = defineAsyncComponent({
+  loader: () => import("@/components/WatchTonight/WatchTonightModal.vue"),
+  suspensible: false,
+});
 
 const router = useRouter();
 const route = useRoute();
 const userMoviesStore = useUserMoviesStore();
 const mainStore = useMainStore();
+const grid = trackGrid(
+  router,
+  mainStore,
+  () => {
+    userMoviesStore.clearSearch();
+    userMoviesStore.setFilters({});
+    userMoviesStore.setCurrentPage(1);
+  },
+  () => userMoviesStore.visibleUserMovies.length
+);
 const watchTonightOpen = ref(false);
+const watchTonightRequested = computed<boolean>(
+  (seen) => seen || watchTonightOpen.value
+);
 const showQuickAdd = computed(() =>
   getUserPreference(mainStore.userData, "quickAddEnabled")
 );
@@ -55,7 +80,9 @@ const showMore = async (): Promise<void> => {
   }
 };
 
-const showSkeleton = useMinLoading(() => userMoviesStore.isLoading);
+const showSkeleton = computed(
+  () => userMoviesStore.isLoading && !userMoviesStore.isRefreshing
+);
 
 const shouldFetchMovies = computed(() => mainStore.isLoggedIn && userId.value);
 const showPaginator = computed(
@@ -174,7 +201,7 @@ function episodeLabel(item: UserMovie): string {
       ? " из " + item.movie.episodeCount
       : "";
 
-  return `Сезон ${season} · серия ${item.currentEpisode ?? 0}${total}`;
+  return `Сезон ${season}, серия ${item.currentEpisode ?? 0}${total}`;
 }
 
 function nextLabel(item: UserMovie): string {
@@ -367,7 +394,11 @@ const applyRoutePresetFilters = async () => {
 };
 
 const goToMovie = (item: UserMovie) => {
-  router.push(`/detail/${item.movieId}`);
+  void openMovieDetail(
+    router,
+    item.movieId,
+    userMoviesStore.userMovies.some((movie) => movie.movieId === item.movieId)
+  );
 };
 
 watch(showWatchTonight, (visible) => {
@@ -413,22 +444,19 @@ onMounted(async () => {
   if (shouldFetchMovies.value) {
     try {
       await userMoviesStore.ensureUserMovies(userId.value);
+      if (grid.returning) await grid.restore(showMore);
     } catch {
       message.error(ERROR_FETCH_MOVIES_TEXT);
     }
   }
 
-  await applyRoutePresetFilters();
+  if (!grid.returning) await applyRoutePresetFilters();
 });
 
 onBeforeUnmount(() => {
   disposed = true;
   clearTimeout(undoTimer);
-  // Сбрасываем общий стор-стейт поиска/фильтров, иначе он «протекает» на другие
-  // страницы (напр. в Избранное) и показывает 0 результатов при возврате.
-  userMoviesStore.clearSearch();
-  userMoviesStore.setFilters({});
-  userMoviesStore.setCurrentPage(1);
+  grid.leave();
 });
 
 const repeatFetchMovies = () => {
@@ -467,7 +495,7 @@ watch(
       />
       <div v-if="lastEpisode" class="movie-list__undo" role="status">
         <span
-          >{{ lastEpisode.after.movie.title }} ·
+          >{{ lastEpisode.after.movie.title }} —
           {{
             lastEpisode.after.watchStatus === WatchStatus.COMPLETED
               ? "Сериал просмотрен"
@@ -509,7 +537,8 @@ watch(
         }"
       >
         <MovieCard
-          v-for="item in userMoviesStore.visibleUserMovies"
+          v-for="(item, index) in userMoviesStore.visibleUserMovies"
+          :priority="index === 0"
           :key="item.id"
           :movie-id="item.movieId"
           :poster-src="getPosterSrc(item)"
@@ -540,7 +569,7 @@ watch(
               v-if="canAdvance(item)"
               type="button"
               class="episode-action"
-              :aria-label="nextLabel(item) + ' · ' + item.movie.title"
+              :aria-label="nextLabel(item) + ' для «' + item.movie.title + '»'"
               :disabled="!!episodeSaving"
               :aria-busy="episodeSaving === item.movieId"
               @click.stop="changeEpisode(item)"
@@ -573,7 +602,10 @@ watch(
       :loading="isRemoving"
       @confirm="confirmRemoval"
     />
-    <WatchTonightModal v-if="showWatchTonight" v-model="watchTonightOpen" />
+    <WatchTonightModal
+      v-if="showWatchTonight && watchTonightRequested"
+      v-model="watchTonightOpen"
+    />
 
     <CollectionQuickAdd
       :user-id="userId"

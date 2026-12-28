@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
+import { libraryAssets } from "./build/assetGraph";
 import vueDevTools from "vite-plugin-vue-devtools";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath, URL } from "node:url";
@@ -65,17 +66,22 @@ function antCspStyles(): Plugin {
     },
     buildEnd(error) {
       if (!error && patched.size !== patches.size) {
-        this.error("An Ant CSP style module was not found in the production build");
+        this.error(
+          "An Ant CSP style module was not found in the production build"
+        );
       }
     },
   };
 }
+
+const assets = libraryAssets();
 
 export default defineConfig(({ command }) => ({
   cacheDir: process.env.FAVOURITE_VITE_CACHE_DIR ?? "node_modules/.vite",
   plugins: [
     vue(),
     antCspStyles(),
+    assets.plugin,
     ...(command === "serve"
       ? [vueDevTools({ launchEditor: process.env.LAUNCH_EDITOR })]
       : []),
@@ -121,12 +127,28 @@ export default defineConfig(({ command }) => ({
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         // Админка загружается при открытии, без предварительной загрузки для всех пользователей.
         globIgnores: [
+          "**/.encoded/**",
           "**/AdminPage-*.{js,css}",
           "**/pdfmake.min-*.js",
           "**/collectionPdf-*.js",
         ],
+        manifestTransforms: [
+          (entries) => ({
+            manifest: entries.filter((entry) => assets.precache(entry.url)),
+          }),
+        ],
         clientsClaim: true,
         runtimeCaching: [
+          {
+            // Версионные постеры используем из HTTP-кеша браузера, без записи непрозрачных ответов в Cache Storage.
+            urlPattern: ({ request, url }) =>
+              request.destination === "image" &&
+              /^https:\/\/artworks\.thetvdb\.com\/banners\/v4\/(?:movie|series)\/[0-9]+\/posters\/[a-f0-9]{10,32}(?:_t)?\.jpg$/i.test(
+                url.href
+              ),
+            handler: "NetworkOnly",
+            options: { fetchOptions: { cache: "force-cache" } },
+          },
           {
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin &&
@@ -149,6 +171,22 @@ export default defineConfig(({ command }) => ({
               cacheName: "admin-assets",
               cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 8, maxAgeSeconds: 30 * 24 * 60 * 60 },
+            },
+          },
+          {
+            urlPattern: ({ request, url, sameOrigin }) =>
+              sameOrigin &&
+              !url.search &&
+              (request.destination === "script" ||
+                request.destination === "style") &&
+              /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css)$/.test(
+                url.pathname
+              ),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "library-chunks-v1",
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 160, maxAgeSeconds: 60 * 24 * 60 * 60 },
             },
           },
         ],

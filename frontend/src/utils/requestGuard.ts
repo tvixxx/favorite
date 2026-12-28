@@ -13,3 +13,26 @@ export function createRequestGuard() {
     },
   };
 }
+
+/** Для чтения страниц останавливаем и HTTP-запрос, и применение запоздалого результата. */
+export function createAbortableRequestGuard() {
+  let controller: AbortController | undefined;
+
+  return {
+    begin() {
+      controller?.abort();
+      controller = new AbortController();
+
+      const { signal } = controller;
+
+      return () => !signal.aborted;
+    },
+    get signal() {
+      return controller?.signal;
+    },
+    invalidate() {
+      controller?.abort();
+      controller = undefined;
+    },
+  };
+}

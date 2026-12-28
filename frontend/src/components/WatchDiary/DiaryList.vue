@@ -82,9 +82,9 @@ const groups = computed(() => {
             {{
               compact
                 ? fullDate(entry.viewedOn)
-                : `${formatYear(entry.movie.publishDate)} · ${contentTypeLabel(
-                    entry.movie
-                  )}`
+                : `${formatYear(
+                    entry.movie.publishDate
+                  )}\u2002${contentTypeLabel(entry.movie)}`
             }}
           </p>
           <div class="diary-entry__tags">
@@ -158,6 +158,11 @@ const groups = computed(() => {
       background: var(--fv-color-border);
     }
   }
+}
+
+.diary-list:not(.diary-list_compact) .diary-entry:nth-of-type(n + 5) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 155px;
 }
 
 .diary-entry {

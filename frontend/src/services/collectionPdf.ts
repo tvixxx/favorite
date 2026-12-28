@@ -194,14 +194,17 @@ export async function createCollectionPdf(
     COMPLETED: "Просмотрено",
     DROPPED: "Брошено",
   };
-  const body = report.movies.map((movie, index) => {
+  const makeRow = (
+    movie: CollectionReport["movies"][number],
+    index: number
+  ) => {
     const title = {
       stack: [
         { text: movie.title, bold: true, fontSize: 11, margin: [0, 0, 0, 5] },
         {
           text: [movie.year, contentTypeLabel(movie)]
             .filter((value) => value !== null)
-            .join(" · "),
+            .join("\u2002"),
           color: "#626b78",
           fontSize: 9,
         },
@@ -237,6 +240,9 @@ export async function createCollectionPdf(
         },
       ],
     };
+
+    if (!options.posters) return [title, rating];
+
     const image = images[index]
       ? { image: images[index], fit: [44, 66] }
       : {
@@ -245,8 +251,27 @@ export async function createCollectionPdf(
           height: 66,
         };
 
-    return options.posters ? [image, title, rating] : [title, rating];
-  });
+    return [image, title, rating];
+  };
+  const body: ReturnType<typeof makeRow>[] = [];
+  const scheduler = (
+    globalThis as typeof globalThis & {
+      scheduler?: { yield?: () => Promise<void> };
+    }
+  ).scheduler;
+  let slice = performance.now();
+
+  for (const [index, movie] of report.movies.entries()) {
+    if (index && (index % 100 === 0 || performance.now() - slice > 8)) {
+      if (scheduler?.yield) await scheduler.yield();
+      else await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      checkCancelled(options.signal);
+      slice = performance.now();
+    }
+
+    body.push(makeRow(movie, index));
+  }
+
   const createDocument = () =>
     pdfmake.createPdf({
       pageSize: "A4",
@@ -265,7 +290,7 @@ export async function createCollectionPdf(
           margin: [0, 0, 0, 6],
         },
         {
-          text: `${pluralize(report.movies.length, PLURAL.title)} · ${date(
+          text: `${pluralize(report.movies.length, PLURAL.title)}\u2002${date(
             report.exportedAt
           )}`,
           color: "#626b78",
@@ -289,7 +314,7 @@ export async function createCollectionPdf(
         },
       ],
       footer: (page: number, total: number) => ({
-        text: `Favorite · ${page} / ${total}`,
+        text: `Favorite\u2002${page} / ${total}`,
         alignment: "center",
         fontSize: 8,
         color: "#626b78",

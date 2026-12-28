@@ -124,8 +124,20 @@ async function setup(
     history: createMemoryHistory(),
     routes: [
       { path: "/profile", component: { template: "<div/>" } },
+      {
+        path: "/library/lists",
+        name: "library-lists",
+        component: { template: "<div/>" },
+      },
       { path: "/detail/:id", component: { template: "<div/>" } },
-      { path: "/library/collection", component: { template: "<div/>" } },
+      {
+        path: "/library/collection",
+        name: "library-collection",
+        meta: {
+          libraryHero: { title: "Моя коллекция", subtitle: "Медиатека" },
+        },
+        component: { template: "<div/>" },
+      },
       {
         path: "/profile/settings",
         name: "profile-settings",
@@ -381,6 +393,54 @@ describe("Видимость разделов по настройкам акка
     mocks.main.userData.showCommunityTops = true;
     await nextTick();
     expect(topButtons()).toHaveLength(2);
+  });
+
+  it("сохраняет три места под статистику до ответа и при ошибке, не показывая фиктивных чисел", async () => {
+    const wrapper = await setup(LibraryLayout);
+    const stats = mocks.movies.stats;
+
+    Object.assign(mocks.movies, { stats: null, isStatsError: null });
+    await wrapper.vm.$router.push("/library/collection");
+    await nextTick();
+
+    const row = () => wrapper.get(".library-hero__stats");
+
+    expect(row().findAll(".library-hero__stat")).toHaveLength(3);
+    expect(row().attributes("aria-hidden")).toBe("true");
+    Object.assign(mocks.movies, { isStatsError: "Ошибка" });
+    await nextTick();
+    expect(row().findAll(".library-hero__stat")).toHaveLength(3);
+    expect(row().text()).not.toContain("0");
+    Object.assign(mocks.movies, { stats, isStatsError: null });
+    await nextTick();
+    expect(row().attributes("aria-hidden")).not.toBe("true");
+    expect(row().text()).toContain("32");
+  });
+
+  it("при переходе открывает активную вкладку в узкой ленте разделов", async () => {
+    const wrapper = await setup(LibraryLayout);
+    const nav = wrapper.get(".library-subnav").element;
+    const target = wrapper
+      .findAll(".library-subnav__chip")
+      .find((link) => link.text() === "Мои списки")!.element;
+
+    Object.defineProperties(nav, {
+      clientWidth: { value: 320 },
+      scrollWidth: { value: 570 },
+    });
+
+    vi.spyOn(nav, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 320, 44)
+    );
+
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(350, 0, 100, 36)
+    );
+
+    await wrapper.vm.$router.push("/library/lists");
+    await nextTick();
+    expect(nav.scrollLeft).toBeGreaterThanOrEqual(130);
+    expect(nav.scrollLeft).toBeLessThanOrEqual(350);
   });
 
   it("скрывает только отдельную вкладку актёров, сохраняя остальные разделы медиатеки", async () => {

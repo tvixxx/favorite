@@ -4,7 +4,16 @@ export interface UserListCount {
   items: number;
 }
 
+export type ListCover = Pick<MovieApiResponse, "id" | "title"> & {
+  poster: Pick<
+    NonNullable<MovieApiResponse["poster"]>,
+    "url" | "thumbnailUrl"
+  > | null;
+};
+
 export interface UserListSummary {
+  covers?: ListCover[];
+  containsMovie?: boolean;
   id: string;
   userId: string;
   name: string;
@@ -39,6 +48,7 @@ export interface UserListDetail {
 }
 
 export interface CreateUserListPayload {
+  movieId?: string;
   name: string;
   description?: string;
   color?: string;

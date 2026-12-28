@@ -1,5 +1,7 @@
 import { onBeforeUnmount, ref, watch, type Ref } from "vue";
 
+export const SEARCH_DELAY_MS = 220;
+
 export function useDebouncedSearch(
   source: () => string,
   search: (query: string) => void | Promise<void>
@@ -17,7 +19,7 @@ export function useDebouncedSearch(
   };
   const onSearchInput = (): void => {
     cancel();
-    timer = setTimeout(onSearchEnter, 350);
+    timer = setTimeout(onSearchEnter, SEARCH_DELAY_MS);
   };
 
   watch(source, (query) => {

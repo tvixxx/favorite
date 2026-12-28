@@ -15,7 +15,10 @@ import type {
   CreateMoviePayload,
 } from "@/stores/movies/types";
 import { MOVIE_STORE_NAME } from "@/stores/movies/constants";
-import { createRequestGuard } from "@/utils/requestGuard";
+import {
+  createAbortableRequestGuard,
+  createRequestGuard,
+} from "@/utils/requestGuard";
 import {
   buildSearchParams,
   mapMovieFromApi,
@@ -62,7 +65,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
   const moviesStats = ref<MoviesStats | null>(null);
   const isMoviesStatsLoading = ref<boolean>(false);
   const isMoviesStatsError = ref<string | null>(null);
-  const queryRequests = createRequestGuard();
+  const queryRequests = createAbortableRequestGuard();
   const detailRequests = createRequestGuard();
   const statsRequests = createRequestGuard();
   let loadedQueryKey = "";
@@ -72,13 +75,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
     currentPage.value = page;
   };
 
-  const setLoadingMovies = (value: boolean) => {
-    loadPhase.value = value
-      ? isMoviesLoaded.value
-        ? "refreshing"
-        : "loading"
-      : "idle";
-  };
+  const isRefreshing = computed(() => loadPhase.value === "refreshing");
 
   const setErrorMovies = (errorText: string | null) => {
     isMoviesError.value = errorText;
@@ -180,7 +177,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
 
   const clearSearch = () => {
     queryRequests.invalidate();
-    setLoadingMovies(false);
+    loadPhase.value = "idle";
     setErrorMovies(null);
     searchQuery.value = "";
     searchResults.value = [];
@@ -201,32 +198,38 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
     query = query.trim();
     searchQuery.value = query;
     isSearching.value = !append && !!query;
-    if (append) loadPhase.value = "appending";
     loadMoreError.value = null;
 
-    if (!append) {
+    const params = buildSearchParams(filters.value, query);
+
+    params.set("limit", String(pageSize.value));
+
+    const queryKey = params.toString();
+    const samePage =
+      isMoviesLoaded.value &&
+      loadedQueryKey === queryKey &&
+      currentMoviesList.value.length > 0;
+
+    loadPhase.value = append
+      ? "appending"
+      : samePage
+      ? "refreshing"
+      : "loading";
+
+    if (!append && !samePage) {
       currentPage.value = 1;
       nextOffset.value = 0;
       totalMovies.value = 0;
       missingTotal.value = null;
-      setLoadingMovies(true);
     }
 
     setErrorMovies(null);
-
-    const start = Date.now();
-
     try {
-      const params = buildSearchParams(filters.value, query);
-
-      params.set("limit", String(pageSize.value));
-
-      const queryKey = params.toString();
-
       params.set("offset", String(append ? nextOffset.value : 0));
 
       const endpoint = `${MOVIES_ENDPOINTS}/page?${params.toString()}`;
       const { data, status } = await useFetch<MoviesPage>(endpoint, {
+        signal: queryRequests.signal,
         method: FETCH_METHOD.get,
       });
 
@@ -266,9 +269,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
         setMovies(items);
       }
 
-      if (append) {
-        currentPage.value += 1;
-      }
+      currentPage.value = append ? currentPage.value + 1 : 1;
     } catch (err) {
       if (!isCurrent()) {
         return;
@@ -282,17 +283,9 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
 
       throw err;
     } finally {
-      if (append) {
-        if (isCurrent()) {
-          loadPhase.value = "idle";
-        }
-      } else {
-        setTimeout(() => {
-          if (isCurrent()) {
-            setLoadingMovies(false);
-            isSearching.value = false;
-          }
-        }, getDefaultLoaderDelayTime(start));
+      if (isCurrent()) {
+        loadPhase.value = "idle";
+        isSearching.value = false;
       }
     }
   };
@@ -359,8 +352,6 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
     setLoadingMovie(true);
     setErrorMovie(null);
 
-    const start = Date.now();
-
     try {
       const { data, status } = await useFetch<MovieApiResponse>(
         `${MOVIES_ENDPOINTS}/${movieId}`,
@@ -381,9 +372,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
       setErrorMovie("Ошибка загрузки фильма");
       throw error;
     } finally {
-      setTimeout(() => {
-        if (isCurrent()) setLoadingMovie(false);
-      }, getDefaultLoaderDelayTime(start));
+      if (isCurrent()) setLoadingMovie(false);
     }
   };
 
@@ -411,6 +400,7 @@ export const useMoviesStore = defineStore(MOVIE_STORE_NAME, () => {
     missingTotal,
     moviesList,
     isMoviesLoaded,
+    isRefreshing,
     isMoviesLoading,
     isMoviesError,
     totalMovies,

@@ -9,7 +9,6 @@ import { useUserMoviesStore } from "@/stores";
 
 import HeroHeader from "@/components/HeroHeader/HeroHeader.vue";
 import PosterGridSkeleton from "@/components/Skeleton/PosterGridSkeleton.vue";
-import { useMinLoading } from "@/components/Skeleton/useMinLoading";
 import StateBlock, {
   type StateAction,
 } from "@/components/StateBlock/StateBlock.vue";
@@ -18,14 +17,34 @@ import type { UserMovie, UserMoviesFilters } from "@/stores";
 import CollectionFiltersBar from "@/components/MoviesFiltersPanel/CollectionFiltersBar.vue";
 import LoadMoreButton from "@/components/LoadMoreButton/LoadMoreButton.vue";
 import MovieCard from "@/components/MovieCard/MovieCard.vue";
+import { trackGrid } from "@/router/gridHistory";
+import { openMovieDetail } from "@/router/movieNavigation";
 
 const router = useRouter();
 const userMoviesStore = useUserMoviesStore();
 const mainStore = useMainStore();
+const grid = trackGrid(
+  router,
+  mainStore,
+  () => {
+    userMoviesStore.clearSearch();
+    userMoviesStore.setFilters({});
+    userMoviesStore.setCurrentPage(1);
+  },
+  () => userMoviesStore.currentList.length
+);
 
 const imageErrors = ref<Set<string>>(new Set());
-const searchQuery = ref("");
+const searchQuery = ref(grid.returning ? userMoviesStore.searchQuery : "");
 const localFilters = ref<UserMoviesFilters>({});
+
+if (grid.returning) {
+  const filters = { ...userMoviesStore.filters };
+
+  delete filters.isFavorite;
+  delete filters.isSerial;
+  localFilters.value = filters;
+}
 
 const userId = computed(() => mainStore.userData?.id || "");
 
@@ -51,7 +70,13 @@ const KIND_TABS: { key: FavoriteKind; label: string }[] = [
   { key: "serials", label: "Сериалы" },
 ];
 
-const activeKind = ref<FavoriteKind>("all");
+const activeKind = ref<FavoriteKind>(
+  grid.returning && userMoviesStore.filters.isSerial !== undefined
+    ? userMoviesStore.filters.isSerial
+      ? "serials"
+      : "movies"
+    : "all"
+);
 
 const setKind = (kind: FavoriteKind): void => {
   if (activeKind.value === kind) {
@@ -158,7 +183,9 @@ const favoritesSubtitle = computed(
 );
 const hasFilteredResults = computed(() => favoritesForView.value.length > 0);
 
-const showSkeleton = useMinLoading(() => userMoviesStore.isLoading);
+const showSkeleton = computed(
+  () => userMoviesStore.isLoading && !userMoviesStore.isRefreshing
+);
 
 const favoritesEmptyState = computed(() => {
   const searching =
@@ -232,10 +259,25 @@ const removeFromFavorite = async (item: UserMovie) => {
 };
 
 const goToMovie = (item: UserMovie) => {
-  router.push(`/detail/${item.movieId}`);
+  void openMovieDetail(
+    router,
+    item.movieId,
+    userMoviesStore.userMovies.some((movie) => movie.movieId === item.movieId)
+  );
 };
 
 onMounted(async () => {
+  if (grid.returning) {
+    try {
+      await userMoviesStore.ensureUserMovies(userId.value);
+      await grid.restore(showMore);
+    } catch {
+      message.error("Не удалось обновить избранное");
+    }
+
+    return;
+  }
+
   applyFavoriteScopeToStore();
 
   if (shouldFetchFavorites.value) {
@@ -249,13 +291,7 @@ onMounted(async () => {
   }
 });
 
-onBeforeUnmount(() => {
-  // Полный сброс общего стор-стейта, чтобы поиск/фильтры не «протекали»
-  // на другие страницы (Медиатека и т.д.).
-  userMoviesStore.clearSearch();
-  userMoviesStore.setFilters({});
-  userMoviesStore.setCurrentPage(1);
-});
+onBeforeUnmount(grid.leave);
 </script>
 
 <template>
@@ -314,7 +350,8 @@ onBeforeUnmount(() => {
       <div v-else class="favorites__section">
         <div class="favorites__grid">
           <MovieCard
-            v-for="item in visibleFavorites"
+            v-for="(item, index) in visibleFavorites"
+            :priority="index === 0"
             :key="item.id"
             :movie-id="item.movieId"
             :poster-src="getPosterSrc(item)"

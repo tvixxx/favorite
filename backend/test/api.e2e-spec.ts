@@ -77,6 +77,7 @@ describe('Сборка приложения и HTTP-контракты без н
   it('подключает health и публичный каталог через настоящий AppModule', async () => {
     await request(app.getHttpServer())
       .get('/health')
+      .expect('Server-Timing', /^app;dur=\d+(?:\.\d+)?/)
       .expect(200, { status: 'ok' });
     await request(app.getHttpServer()).get('/movies').expect(200, []);
   });
@@ -84,6 +85,18 @@ describe('Сборка приложения и HTTP-контракты без н
   it('подключает JWT guard к закрытым маршрутам', async () => {
     await request(app.getHttpServer()).get('/auth/@me').expect(401);
     await request(app.getHttpServer()).post('/movies').send({}).expect(401);
+    await request(app.getHttpServer()).get('/actors/library').expect(401);
+    await request(app.getHttpServer())
+      .patch('/actors/actor/favorite')
+      .send({ favorite: true })
+      .expect(401);
+    await request(app.getHttpServer())
+      .get('/users/user/lists?movieId=movie')
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/users/user/lists/membership')
+      .send({})
+      .expect(401);
   });
 
   it('сохраняет формат ошибок и отклоняет неверные query-параметры', async () => {

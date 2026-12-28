@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 
 import PosterGridSkeleton from "@/components/Skeleton/PosterGridSkeleton.vue";
-import { useMinLoading } from "@/components/Skeleton/useMinLoading";
 import StateBlock, {
   type StateAction,
 } from "@/components/StateBlock/StateBlock.vue";
@@ -14,10 +13,12 @@ import AppBackButton from "@/components/AppBackButton/AppBackButton.vue";
 import CatalogMoviePreviewModal from "@/components/Catalog/CatalogMoviePreviewModal.vue";
 import LoadMoreButton from "@/components/LoadMoreButton/LoadMoreButton.vue";
 import MovieCard from "@/components/MovieCard/MovieCard.vue";
+import { trackGrid } from "@/router/gridHistory";
 import { FALLBACK_IMAGE_URL } from "@/constants/movies";
 import { ERROR_FETCH_MOVIES_TEXT } from "@/state/constants";
 import { formatAverageRating, movieCardMeta, movieCardTitle } from "@/utils";
 import { useMoviesStore } from "@/stores";
+import { useMainStore } from "@/state/state";
 import type { Movie } from "@/stores/movies/types";
 
 const props = defineProps<{
@@ -26,6 +27,17 @@ const props = defineProps<{
 
 const router = useRouter();
 const moviesStore = useMoviesStore();
+const mainStore = useMainStore();
+const grid = trackGrid(
+  router,
+  mainStore,
+  () => {
+    moviesStore.clearSearch();
+    moviesStore.setFilters({});
+    moviesStore.setCurrentPage(1);
+  },
+  () => moviesStore.visibleMovies.length
+);
 
 function applyActorFilter(): void {
   if (props.actorId) {
@@ -69,7 +81,9 @@ const showPaginator = computed(
     !moviesStore.isMoviesError &&
     !moviesStore.isMoviesLoading
 );
-const showSkeleton = useMinLoading(() => moviesStore.isMoviesLoading);
+const showSkeleton = computed(
+  () => moviesStore.isMoviesLoading && !moviesStore.isRefreshing
+);
 
 const catalogEmptyState = computed(() => {
   const query = moviesStore.searchQuery?.trim();
@@ -170,6 +184,7 @@ watch(
 
     try {
       await moviesStore.ensureMovies();
+      await grid.restore(showMore);
     } catch {
       message.error(ERROR_FETCH_MOVIES_TEXT);
     }
@@ -177,14 +192,7 @@ watch(
   { immediate: true }
 );
 
-onBeforeUnmount(() => {
-  // Полный сброс: локальный UI фильтр-бара при возврате пуст, поэтому и стор
-  // должен быть чистым — иначе поиск/фильтры «протекают» на другие страницы
-  // и показывают 0 результатов. Актёрский фильтр восстанавливается на mount.
-  moviesStore.clearSearch();
-  moviesStore.setFilters({});
-  moviesStore.setCurrentPage(1);
-});
+onBeforeUnmount(grid.leave);
 
 const repeatFetch = async (): Promise<void> => {
   try {
@@ -273,7 +281,8 @@ async function resetCatalogFilters(): Promise<void> {
 
       <div v-else class="catalog-page__grid" data-tour="catalog-grid">
         <MovieCard
-          v-for="item in moviesStore.visibleMovies"
+          v-for="(item, index) in moviesStore.visibleMovies"
+          :priority="index === 0"
           :key="item.id"
           :movie-id="item.id"
           :poster-src="getPosterSrc(item)"

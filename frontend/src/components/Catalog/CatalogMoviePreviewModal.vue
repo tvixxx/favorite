@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import ExpandableActors from "@/components/ExpandableActors/ExpandableActors.vue";
 import SectionHeading from "@/components/SectionHeading/SectionHeading.vue";
-import { computed, ref, watch } from "vue";
+import { defineAsyncComponent, computed, ref, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import axios from "axios";
 import api from "@/services/api";
 import { Menu as AMenu, MenuItem as AMenuItem, message } from "ant-design-vue";
 
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
-import ReportReviewModal from "@/components/Reviews/ReportReviewModal.vue";
 import ReviewText from "@/components/Reviews/ReviewText.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import CatalogPreviewHero from "./CatalogPreviewHero.vue";
-import MoviePosterEditor from "@/components/ImagePicker/MoviePosterEditor.vue";
 import SkeletonBar from "@/components/Skeleton/SkeletonBar.vue";
 import StateBlock from "@/components/StateBlock/StateBlock.vue";
 import { STATE_PRESETS } from "@/components/StateBlock/stateBlockPresets";
@@ -21,6 +19,15 @@ import { useRouter } from "vue-router";
 import { useMainStore } from "@/state/state";
 import { useMoviesStore, useUserMoviesStore } from "@/stores";
 import type { Movie } from "@/stores/movies/types";
+
+const MoviePosterEditor = defineAsyncComponent({
+  loader: () => import("@/components/ImagePicker/MoviePosterEditor.vue"),
+  suspensible: false,
+});
+const ReportReviewModal = defineAsyncComponent({
+  loader: () => import("@/components/Reviews/ReportReviewModal.vue"),
+  suspensible: false,
+});
 
 const modelValue = defineModel<boolean>({ required: true });
 const emit = defineEmits<{ membership: [id: string, added: boolean] }>();
@@ -402,7 +409,11 @@ function openFullPage(): void {
     :movie="movie"
     @saved="reloadPoster"
   />
-  <ReportReviewModal v-model="reportOpen" :review-id="reportedId" />
+  <ReportReviewModal
+    v-if="reportOpen"
+    v-model="reportOpen"
+    :review-id="reportedId"
+  />
 </template>
 
 <style scoped lang="scss">

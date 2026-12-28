@@ -10,7 +10,11 @@ import { useChatStore } from "./chatStore";
 import { useUserStatusStore } from "../userStatus/userStatusStore";
 import { useFriendsStore } from "../friends/friendsStore";
 
-const mocks = vi.hoisted(() => ({ io: vi.fn(), useFetch: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  io: vi.fn(),
+  useFetch: vi.fn(),
+  hydrate: vi.fn(),
+}));
 const token = ref<string | null>("first-access");
 
 vi.mock("socket.io-client", () => ({ io: mocks.io }));
@@ -23,7 +27,7 @@ vi.mock("@/composable", () => ({
 vi.mock("../notifications/notificationsStore", () => ({
   useNotificationsStore: () => ({
     applyIncoming: vi.fn(),
-    hydrate: vi.fn().mockResolvedValue(undefined),
+    hydrate: mocks.hydrate,
   }),
 }));
 
@@ -32,6 +36,7 @@ describe("Авторизация соединения чата", () => {
     setActivePinia(createPinia());
     token.value = "first-access";
     mocks.io.mockReset();
+    mocks.hydrate.mockReset().mockResolvedValue(undefined);
     mocks.useFetch.mockReset();
     mocks.io.mockReturnValue({
       on: vi.fn(),
@@ -45,6 +50,63 @@ describe("Авторизация соединения чата", () => {
   afterEach(() => {
     disposePinia(getActivePinia()!);
     vi.restoreAllMocks();
+  });
+
+  it("объединяет совпавшие запросы диалогов на первом подключении, а при повторном синхронизируется заново", async () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    mocks.useFetch.mockResolvedValue({ status: 200, data: [] });
+
+    const store = useChatStore();
+
+    store.connect("user-id");
+
+    const connected = mocks.io.mock.results[0].value.on.mock.calls.find(
+      ([ev]: [string]) => ev === "connect"
+    )[1];
+
+    store.socket!.connected = true;
+
+    const pending = store.fetchConversations("user-id");
+
+    connected();
+    await pending;
+    await vi.waitFor(() => expect(mocks.hydrate).toHaveBeenCalledTimes(1));
+    expect(mocks.useFetch).toHaveBeenCalledTimes(1);
+    connected();
+    await vi.waitFor(() => expect(mocks.hydrate).toHaveBeenCalledTimes(2));
+    expect(
+      mocks.useFetch.mock.calls.filter(([url]) =>
+        url.endsWith("/conversations")
+      )
+    ).toHaveLength(2);
+  });
+
+  it("при недоступном сокете загружает счётчики один раз, после выхода не запускает отложенный запрос", async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.useFetch.mockResolvedValue({ status: 200, data: [] });
+
+      const store = useChatStore();
+
+      store.connect("user-id");
+
+      const failed = mocks.io.mock.results[0].value.on.mock.calls.find(
+        ([ev]: [string]) => ev === "connect_error"
+      )[1];
+
+      failed();
+      failed();
+      await vi.advanceTimersByTimeAsync(1200);
+      expect(mocks.hydrate).toHaveBeenCalledTimes(1);
+      expect(mocks.useFetch).toHaveBeenCalledTimes(1);
+      store.disconnect();
+      store.connect("other");
+      store.disconnect();
+      await vi.advanceTimersByTimeAsync(1200);
+      expect(mocks.hydrate).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("при возвращении во вкладку подтягивает пропущенные сообщения и обновляет присутствие", async () => {

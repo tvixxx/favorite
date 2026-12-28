@@ -12,9 +12,9 @@ const sections = [
   {
     id: "appearance",
     title: "Вид приложения",
-    description: "Что показывать в вашем интерфейсе",
+    description: "Что показывать в медиатеке и профиле",
     icon: "ph:eye",
-    count: "4 настройки",
+    count: "7 настроек",
   },
   {
     id: "personal",
@@ -242,6 +242,20 @@ onScopeDispose(() => animation?.cancel());
   }
   &__detail {
     min-width: 0;
+
+    @include mediaMin(768px) {
+      position: relative;
+
+      &:has(.layout-reset) .additional-settings__selected {
+        padding-right: 180px;
+      }
+
+      :deep(.layout-reset) {
+        position: absolute;
+        right: 22px;
+        top: 22px;
+      }
+    }
   }
   &__selected {
     display: flex;

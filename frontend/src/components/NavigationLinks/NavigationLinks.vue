@@ -12,7 +12,7 @@ import { INFO_LOGOUT_TEXT } from "@/state/constants";
 import { useNotificationsStore } from "@/stores/notifications/notificationsStore";
 import { useChatStore } from "@/stores/chat/chatStore";
 import type { NotificationDto } from "@/stores/notifications/types";
-import { createOnboardingDriver } from "@/onboarding/createOnboardingDriver";
+import type { createOnboardingDriver } from "@/onboarding/createOnboardingDriver";
 import { setOnboardingDone } from "@/composable/useOnboarding";
 import NotificationList from "@/components/Notifications/NotificationList.vue";
 import { notificationTarget } from "@/utils/notificationText";
@@ -131,7 +131,11 @@ const signOut = (): void => {
 
 let activeTour: ReturnType<typeof createOnboardingDriver> | undefined;
 
+let launchRevision = 0;
+
 function cancelTour(): void {
+  launchRevision++;
+
   const tour = activeTour;
 
   activeTour = undefined;
@@ -141,13 +145,25 @@ function cancelTour(): void {
 watch([userId, () => store.sessionRevision], cancelTour, { flush: "sync" });
 onScopeDispose(cancelTour);
 
-const startOnboarding = (): void => {
+const startOnboarding = async (): Promise<void> => {
   accountMenuOpen.value = false;
   cancelTour();
 
   const owner = userId.value;
 
-  const tourDriver = createOnboardingDriver(router, {
+  const launch = launchRevision;
+  const driver = await import("@/onboarding/createOnboardingDriver").catch(
+    () => null
+  );
+
+  if (launch !== launchRevision || owner !== userId.value) return;
+  if (!driver) {
+    message.error("Не удалось загрузить обучение. Попробуйте ещё раз.");
+
+    return;
+  }
+
+  const tourDriver = driver.createOnboardingDriver(router, {
     onCompleted: () => {
       if (activeTour === tourDriver) {
         activeTour = undefined;

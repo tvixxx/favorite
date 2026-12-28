@@ -34,7 +34,10 @@ export const useUserListsStore = defineStore("userLists", () => {
     isError.value = next;
   };
 
-  const fetchLists = async (userId: string) => {
+  const fetchLists = async (
+    userId: string,
+    movieId?: string
+  ): Promise<UserListSummary[]> => {
     if (!userId?.trim()) {
       return [];
     }
@@ -46,7 +49,9 @@ export const useUserListsStore = defineStore("userLists", () => {
 
     try {
       const response = await useFetch<UserListSummary[]>(
-        `/users/${userId}/lists`,
+        `/users/${userId}/lists${
+          movieId ? "?movieId=" + encodeURIComponent(movieId) : ""
+        }`,
         {
           method: FETCH_METHOD.get,
         }
@@ -100,6 +105,14 @@ export const useUserListsStore = defineStore("userLists", () => {
       }
 
       currentList.value = response.data;
+
+      const summary = lists.value.find((item) => item.id === listId);
+
+      if (summary) {
+        summary.covers = response.data.items
+          .slice(0, 3)
+          .map((item) => item.movie);
+      }
 
       return response.data;
     } catch (error: unknown) {
@@ -165,7 +178,7 @@ export const useUserListsStore = defineStore("userLists", () => {
     const updated = response.data;
 
     lists.value = lists.value.map((item) =>
-      item.id === updated.id ? updated : item
+      item.id === updated.id ? { ...item, ...updated } : item
     );
 
     if (currentList.value?.id === updated.id) {
@@ -242,6 +255,10 @@ export const useUserListsStore = defineStore("userLists", () => {
 
       return {
         ...list,
+        covers: [
+          response.data.movie,
+          ...(list.covers ?? []).filter((m) => m.id !== movieId),
+        ].slice(0, 3),
         _count: {
           ...list._count,
           items: list._count.items + 1,
@@ -285,6 +302,10 @@ export const useUserListsStore = defineStore("userLists", () => {
       list.id === listId
         ? {
             ...list,
+            covers:
+              currentList.value?.id === listId
+                ? currentList.value.items.slice(0, 3).map((i) => i.movie)
+                : list.covers?.filter((m) => m.id !== movieId),
             _count: {
               ...list._count,
               items: Math.max(0, list._count.items - 1),
@@ -295,6 +316,42 @@ export const useUserListsStore = defineStore("userLists", () => {
 
     return true;
   };
+
+  async function setMembership(
+    userId: string,
+    movieId: string,
+    listIds: string[],
+    include: boolean
+  ): Promise<string[]> {
+    const revision = sessionRevision;
+    const response = await useFetch<string[]>(
+      `/users/${userId}/lists/membership`,
+      {
+        method: FETCH_METHOD.post,
+        data: { movieId, listIds, include },
+      }
+    );
+
+    if (revision !== sessionRevision) throw new Error("Сессия изменилась");
+    if (!isSuccessStatus(response.status) || !Array.isArray(response.data))
+      throw new Error("Не удалось обновить списки");
+
+    const changed = new Set(response.data);
+
+    for (const list of lists.value) {
+      if (changed.has(list.id)) {
+        list._count.items = Math.max(0, list._count.items + (include ? 1 : -1));
+      }
+    }
+
+    if (currentList.value && changed.has(currentList.value.id)) {
+      detailRequests.invalidate();
+      isDetailLoading.value = false;
+      currentList.value = null;
+    }
+
+    return response.data;
+  }
 
   const resetSession = () => {
     sessionRevision++;
@@ -322,6 +379,7 @@ export const useUserListsStore = defineStore("userLists", () => {
     deleteList,
     addMovieToList,
     removeMovieFromList,
+    setMembership,
     resetSession,
   };
 });

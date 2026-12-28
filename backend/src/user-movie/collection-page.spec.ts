@@ -48,6 +48,7 @@ describe('Серверные страницы личной коллекции', 
     });
   });
   it.each([
+    { view: 'unknown' },
     { limit: '0' },
     { limit: '101' },
     { limit: '1.5' },

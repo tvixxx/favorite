@@ -6,6 +6,7 @@ import {
   setActivePinia,
 } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRouter, createMemoryHistory } from "vue-router";
 import { useMainStore } from "@/state/state";
 import PersonalSettings from "./PersonalSettings.vue";
 
@@ -39,7 +40,17 @@ async function open(
 ): Promise<void> {
   setActivePinia(createPinia());
   await useMainStore().fetchUser();
-  wrapper = mount(PersonalSettings, { props: { section } });
+
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: "/", component: { template: "<div/>" } }],
+  });
+
+  await router.push("/");
+  wrapper = mount(PersonalSettings, {
+    props: { section },
+    global: { plugins: [router] },
+  });
 }
 
 beforeEach(() => {

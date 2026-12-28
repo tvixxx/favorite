@@ -263,6 +263,7 @@ export type ActorWhereInput = {
   imageAsset?: Prisma.XOR<Prisma.MediaAssetNullableScalarRelationFilter, Prisma.MediaAssetWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
   movies?: Prisma.MovieListRelationFilter
+  favoritedBy?: Prisma.FavoriteActorListRelationFilter
 }
 
 export type ActorOrderByWithRelationInput = {
@@ -280,6 +281,7 @@ export type ActorOrderByWithRelationInput = {
   imageAsset?: Prisma.MediaAssetOrderByWithRelationInput
   createdBy?: Prisma.UserOrderByWithRelationInput
   movies?: Prisma.MovieOrderByRelationAggregateInput
+  favoritedBy?: Prisma.FavoriteActorOrderByRelationAggregateInput
 }
 
 export type ActorWhereUniqueInput = Prisma.AtLeast<{
@@ -300,6 +302,7 @@ export type ActorWhereUniqueInput = Prisma.AtLeast<{
   imageAsset?: Prisma.XOR<Prisma.MediaAssetNullableScalarRelationFilter, Prisma.MediaAssetWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
   movies?: Prisma.MovieListRelationFilter
+  favoritedBy?: Prisma.FavoriteActorListRelationFilter
 }, "id" | "tvdbId" | "imageAssetId">
 
 export type ActorOrderByWithAggregationInput = {
@@ -351,6 +354,7 @@ export type ActorCreateInput = {
   imageAsset?: Prisma.MediaAssetCreateNestedOneWithoutActorPhotoInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedActorsInput
   movies?: Prisma.MovieCreateNestedManyWithoutActorsInput
+  favoritedBy?: Prisma.FavoriteActorCreateNestedManyWithoutActorInput
 }
 
 export type ActorUncheckedCreateInput = {
@@ -366,6 +370,7 @@ export type ActorUncheckedCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   movies?: Prisma.MovieUncheckedCreateNestedManyWithoutActorsInput
+  favoritedBy?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type ActorUpdateInput = {
@@ -381,6 +386,7 @@ export type ActorUpdateInput = {
   imageAsset?: Prisma.MediaAssetUpdateOneWithoutActorPhotoNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedActorsNestedInput
   movies?: Prisma.MovieUpdateManyWithoutActorsNestedInput
+  favoritedBy?: Prisma.FavoriteActorUpdateManyWithoutActorNestedInput
 }
 
 export type ActorUncheckedUpdateInput = {
@@ -396,6 +402,7 @@ export type ActorUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   movies?: Prisma.MovieUncheckedUpdateManyWithoutActorsNestedInput
+  favoritedBy?: Prisma.FavoriteActorUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type ActorCreateManyInput = {
@@ -441,6 +448,11 @@ export type ActorUncheckedUpdateManyInput = {
 export type ActorNullableScalarRelationFilter = {
   is?: Prisma.ActorWhereInput | null
   isNot?: Prisma.ActorWhereInput | null
+}
+
+export type ActorScalarRelationFilter = {
+  is?: Prisma.ActorWhereInput
+  isNot?: Prisma.ActorWhereInput
 }
 
 export type ActorListRelationFilter = {
@@ -531,6 +543,20 @@ export type ActorUncheckedUpdateOneWithoutImageAssetNestedInput = {
   delete?: Prisma.ActorWhereInput | boolean
   connect?: Prisma.ActorWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.ActorUpdateToOneWithWhereWithoutImageAssetInput, Prisma.ActorUpdateWithoutImageAssetInput>, Prisma.ActorUncheckedUpdateWithoutImageAssetInput>
+}
+
+export type ActorCreateNestedOneWithoutFavoritedByInput = {
+  create?: Prisma.XOR<Prisma.ActorCreateWithoutFavoritedByInput, Prisma.ActorUncheckedCreateWithoutFavoritedByInput>
+  connectOrCreate?: Prisma.ActorCreateOrConnectWithoutFavoritedByInput
+  connect?: Prisma.ActorWhereUniqueInput
+}
+
+export type ActorUpdateOneRequiredWithoutFavoritedByNestedInput = {
+  create?: Prisma.XOR<Prisma.ActorCreateWithoutFavoritedByInput, Prisma.ActorUncheckedCreateWithoutFavoritedByInput>
+  connectOrCreate?: Prisma.ActorCreateOrConnectWithoutFavoritedByInput
+  upsert?: Prisma.ActorUpsertWithoutFavoritedByInput
+  connect?: Prisma.ActorWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ActorUpdateToOneWithWhereWithoutFavoritedByInput, Prisma.ActorUpdateWithoutFavoritedByInput>, Prisma.ActorUncheckedUpdateWithoutFavoritedByInput>
 }
 
 export type ActorCreateNestedManyWithoutCreatedByInput = {
@@ -634,6 +660,7 @@ export type ActorCreateWithoutImageAssetInput = {
   updatedAt?: Date | string
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedActorsInput
   movies?: Prisma.MovieCreateNestedManyWithoutActorsInput
+  favoritedBy?: Prisma.FavoriteActorCreateNestedManyWithoutActorInput
 }
 
 export type ActorUncheckedCreateWithoutImageAssetInput = {
@@ -648,6 +675,7 @@ export type ActorUncheckedCreateWithoutImageAssetInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   movies?: Prisma.MovieUncheckedCreateNestedManyWithoutActorsInput
+  favoritedBy?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type ActorCreateOrConnectWithoutImageAssetInput = {
@@ -678,6 +706,7 @@ export type ActorUpdateWithoutImageAssetInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdBy?: Prisma.UserUpdateOneWithoutCreatedActorsNestedInput
   movies?: Prisma.MovieUpdateManyWithoutActorsNestedInput
+  favoritedBy?: Prisma.FavoriteActorUpdateManyWithoutActorNestedInput
 }
 
 export type ActorUncheckedUpdateWithoutImageAssetInput = {
@@ -688,6 +717,83 @@ export type ActorUncheckedUpdateWithoutImageAssetInput = {
   nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
   imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  movies?: Prisma.MovieUncheckedUpdateManyWithoutActorsNestedInput
+  favoritedBy?: Prisma.FavoriteActorUncheckedUpdateManyWithoutActorNestedInput
+}
+
+export type ActorCreateWithoutFavoritedByInput = {
+  id?: string
+  tvdbId?: number | null
+  name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
+  imageUrl?: string | null
+  imageThumbnailUrl?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  imageAsset?: Prisma.MediaAssetCreateNestedOneWithoutActorPhotoInput
+  createdBy?: Prisma.UserCreateNestedOneWithoutCreatedActorsInput
+  movies?: Prisma.MovieCreateNestedManyWithoutActorsInput
+}
+
+export type ActorUncheckedCreateWithoutFavoritedByInput = {
+  id?: string
+  tvdbId?: number | null
+  name: string
+  originalName?: string | null
+  nameAliases?: Prisma.ActorCreatenameAliasesInput | string[]
+  imageUrl?: string | null
+  imageThumbnailUrl?: string | null
+  imageAssetId?: string | null
+  createdById?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  movies?: Prisma.MovieUncheckedCreateNestedManyWithoutActorsInput
+}
+
+export type ActorCreateOrConnectWithoutFavoritedByInput = {
+  where: Prisma.ActorWhereUniqueInput
+  create: Prisma.XOR<Prisma.ActorCreateWithoutFavoritedByInput, Prisma.ActorUncheckedCreateWithoutFavoritedByInput>
+}
+
+export type ActorUpsertWithoutFavoritedByInput = {
+  update: Prisma.XOR<Prisma.ActorUpdateWithoutFavoritedByInput, Prisma.ActorUncheckedUpdateWithoutFavoritedByInput>
+  create: Prisma.XOR<Prisma.ActorCreateWithoutFavoritedByInput, Prisma.ActorUncheckedCreateWithoutFavoritedByInput>
+  where?: Prisma.ActorWhereInput
+}
+
+export type ActorUpdateToOneWithWhereWithoutFavoritedByInput = {
+  where?: Prisma.ActorWhereInput
+  data: Prisma.XOR<Prisma.ActorUpdateWithoutFavoritedByInput, Prisma.ActorUncheckedUpdateWithoutFavoritedByInput>
+}
+
+export type ActorUpdateWithoutFavoritedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
+  imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  imageAsset?: Prisma.MediaAssetUpdateOneWithoutActorPhotoNestedInput
+  createdBy?: Prisma.UserUpdateOneWithoutCreatedActorsNestedInput
+  movies?: Prisma.MovieUpdateManyWithoutActorsNestedInput
+}
+
+export type ActorUncheckedUpdateWithoutFavoritedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  tvdbId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameAliases?: Prisma.ActorUpdatenameAliasesInput | string[]
+  imageUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageThumbnailUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageAssetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -706,6 +812,7 @@ export type ActorCreateWithoutCreatedByInput = {
   updatedAt?: Date | string
   imageAsset?: Prisma.MediaAssetCreateNestedOneWithoutActorPhotoInput
   movies?: Prisma.MovieCreateNestedManyWithoutActorsInput
+  favoritedBy?: Prisma.FavoriteActorCreateNestedManyWithoutActorInput
 }
 
 export type ActorUncheckedCreateWithoutCreatedByInput = {
@@ -720,6 +827,7 @@ export type ActorUncheckedCreateWithoutCreatedByInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   movies?: Prisma.MovieUncheckedCreateNestedManyWithoutActorsInput
+  favoritedBy?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type ActorCreateOrConnectWithoutCreatedByInput = {
@@ -777,6 +885,7 @@ export type ActorCreateWithoutMoviesInput = {
   updatedAt?: Date | string
   imageAsset?: Prisma.MediaAssetCreateNestedOneWithoutActorPhotoInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedActorsInput
+  favoritedBy?: Prisma.FavoriteActorCreateNestedManyWithoutActorInput
 }
 
 export type ActorUncheckedCreateWithoutMoviesInput = {
@@ -791,6 +900,7 @@ export type ActorUncheckedCreateWithoutMoviesInput = {
   createdById?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoritedBy?: Prisma.FavoriteActorUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type ActorCreateOrConnectWithoutMoviesInput = {
@@ -839,6 +949,7 @@ export type ActorUpdateWithoutCreatedByInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   imageAsset?: Prisma.MediaAssetUpdateOneWithoutActorPhotoNestedInput
   movies?: Prisma.MovieUpdateManyWithoutActorsNestedInput
+  favoritedBy?: Prisma.FavoriteActorUpdateManyWithoutActorNestedInput
 }
 
 export type ActorUncheckedUpdateWithoutCreatedByInput = {
@@ -853,6 +964,7 @@ export type ActorUncheckedUpdateWithoutCreatedByInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   movies?: Prisma.MovieUncheckedUpdateManyWithoutActorsNestedInput
+  favoritedBy?: Prisma.FavoriteActorUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type ActorUncheckedUpdateManyWithoutCreatedByInput = {
@@ -880,6 +992,7 @@ export type ActorUpdateWithoutMoviesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   imageAsset?: Prisma.MediaAssetUpdateOneWithoutActorPhotoNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedActorsNestedInput
+  favoritedBy?: Prisma.FavoriteActorUpdateManyWithoutActorNestedInput
 }
 
 export type ActorUncheckedUpdateWithoutMoviesInput = {
@@ -894,6 +1007,7 @@ export type ActorUncheckedUpdateWithoutMoviesInput = {
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoritedBy?: Prisma.FavoriteActorUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type ActorUncheckedUpdateManyWithoutMoviesInput = {
@@ -917,10 +1031,12 @@ export type ActorUncheckedUpdateManyWithoutMoviesInput = {
 
 export type ActorCountOutputType = {
   movies: number
+  favoritedBy: number
 }
 
 export type ActorCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   movies?: boolean | ActorCountOutputTypeCountMoviesArgs
+  favoritedBy?: boolean | ActorCountOutputTypeCountFavoritedByArgs
 }
 
 /**
@@ -940,6 +1056,13 @@ export type ActorCountOutputTypeCountMoviesArgs<ExtArgs extends runtime.Types.Ex
   where?: Prisma.MovieWhereInput
 }
 
+/**
+ * ActorCountOutputType without action
+ */
+export type ActorCountOutputTypeCountFavoritedByArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.FavoriteActorWhereInput
+}
+
 
 export type ActorSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -956,6 +1079,7 @@ export type ActorSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   imageAsset?: boolean | Prisma.Actor$imageAssetArgs<ExtArgs>
   createdBy?: boolean | Prisma.Actor$createdByArgs<ExtArgs>
   movies?: boolean | Prisma.Actor$moviesArgs<ExtArgs>
+  favoritedBy?: boolean | Prisma.Actor$favoritedByArgs<ExtArgs>
   _count?: boolean | Prisma.ActorCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["actor"]>
 
@@ -1010,6 +1134,7 @@ export type ActorInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   imageAsset?: boolean | Prisma.Actor$imageAssetArgs<ExtArgs>
   createdBy?: boolean | Prisma.Actor$createdByArgs<ExtArgs>
   movies?: boolean | Prisma.Actor$moviesArgs<ExtArgs>
+  favoritedBy?: boolean | Prisma.Actor$favoritedByArgs<ExtArgs>
   _count?: boolean | Prisma.ActorCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ActorIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1027,6 +1152,7 @@ export type $ActorPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     imageAsset: Prisma.$MediaAssetPayload<ExtArgs> | null
     createdBy: Prisma.$UserPayload<ExtArgs> | null
     movies: Prisma.$MoviePayload<ExtArgs>[]
+    favoritedBy: Prisma.$FavoriteActorPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1437,6 +1563,7 @@ export interface Prisma__ActorClient<T, Null = never, ExtArgs extends runtime.Ty
   imageAsset<T extends Prisma.Actor$imageAssetArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Actor$imageAssetArgs<ExtArgs>>): Prisma.Prisma__MediaAssetClient<runtime.Types.Result.GetResult<Prisma.$MediaAssetPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdBy<T extends Prisma.Actor$createdByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Actor$createdByArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   movies<T extends Prisma.Actor$moviesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Actor$moviesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$MoviePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  favoritedBy<T extends Prisma.Actor$favoritedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Actor$favoritedByArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FavoriteActorPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1937,6 +2064,30 @@ export type Actor$moviesArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
   take?: number
   skip?: number
   distinct?: Prisma.MovieScalarFieldEnum | Prisma.MovieScalarFieldEnum[]
+}
+
+/**
+ * Actor.favoritedBy
+ */
+export type Actor$favoritedByArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the FavoriteActor
+   */
+  select?: Prisma.FavoriteActorSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the FavoriteActor
+   */
+  omit?: Prisma.FavoriteActorOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FavoriteActorInclude<ExtArgs> | null
+  where?: Prisma.FavoriteActorWhereInput
+  orderBy?: Prisma.FavoriteActorOrderByWithRelationInput | Prisma.FavoriteActorOrderByWithRelationInput[]
+  cursor?: Prisma.FavoriteActorWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.FavoriteActorScalarFieldEnum | Prisma.FavoriteActorScalarFieldEnum[]
 }
 
 /**

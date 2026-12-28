@@ -11,9 +11,10 @@ import { movieCardMeta, movieCardTitle } from "@/utils";
 
 const props = defineProps<{
   userId: string;
-  listId: string;
+  listId?: string;
   includedIds: string[];
 }>();
+const emit = defineEmits<{ select: [movie: Movie] }>();
 const store = useUserListsStore();
 const query = ref("");
 const items = ref<Movie[]>([]);
@@ -46,6 +47,7 @@ async function load(more = false): Promise<void> {
       signal: controller.signal,
       params: {
         q: query.value.trim() || undefined,
+        view: "cards",
         excludeListId: props.listId,
         limit: 20,
         offset: more ? items.value.length : 0,
@@ -97,6 +99,12 @@ onBeforeUnmount(() => {
 async function add(movie: Movie): Promise<void> {
   if (saving.value || loading.value || props.includedIds.includes(movie.id))
     return;
+  if (!props.listId) {
+    emit("select", movie);
+
+    return;
+  }
+
   saving.value = true;
   try {
     await store.addMovieToList(props.userId, props.listId, movie.id);
@@ -116,7 +124,7 @@ async function add(movie: Movie): Promise<void> {
 }
 
 async function undo(): Promise<void> {
-  if (!added.value || saving.value) return;
+  if (!props.listId || !added.value || saving.value) return;
   saving.value = true;
   try {
     await store.removeMovieFromList(props.userId, props.listId, added.value.id);
@@ -159,6 +167,7 @@ async function undo(): Promise<void> {
         <MoviePoster
           class="list-picker__poster"
           :seed="movie.id"
+          thumbnail
           :src="movie.imageThumbnailUrl || movie.imageUrl || ''"
           :title="movie.title"
           alt=""
@@ -169,11 +178,15 @@ async function undo(): Promise<void> {
         </div>
         <button
           type="button"
-          :aria-label="'Добавить ' + movie.title"
+          :aria-label="(listId ? 'Добавить ' : 'Выбрать ') + movie.title"
           :disabled="saving || loading"
           @click="add(movie)"
         >
-          <BaseIcon name="ph:plus" :width="20" :height="20" />
+          <BaseIcon
+            :name="listId ? 'ph:plus' : 'ph:caret-right'"
+            :width="20"
+            :height="20"
+          />
         </button>
       </div>
       <p v-if="loading" role="status">Ищем в коллекции…</p>
@@ -185,7 +198,9 @@ async function undo(): Promise<void> {
         {{
           query.trim()
             ? "Нет совпадений среди доступных произведений."
-            : "В коллекции больше нет произведений, которые можно добавить в этот список."
+            : listId
+            ? "В коллекции больше нет произведений, которые можно добавить в этот список."
+            : "В коллекции пока нет произведений."
         }}
       </p>
       <button

@@ -5,8 +5,14 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
+import { movieTitleFilter } from '../common/utils/movie-title-filter';
 import { lockResource } from '../common/utils/transaction-lock';
-import { AddMovieToListDto, CreateUserListDto, UpdateUserListDto } from './dto';
+import {
+  SetListMembershipDto,
+  AddMovieToListDto,
+  CreateUserListDto,
+  UpdateUserListDto,
+} from './dto';
 
 @Injectable()
 export class UserListService {
@@ -53,18 +59,46 @@ export class UserListService {
     return list;
   }
 
-  public async findAllByUser(userId: string) {
-    return this.prismaService.userList.findMany({
-      where: { userId },
-      include: {
-        _count: {
-          select: {
-            items: true,
+  public async findAllByUser(userId: string, movieId?: string, title?: string) {
+    const [lists, membership] = await Promise.all([
+      this.prismaService.userList.findMany({
+        where: {
+          userId,
+          ...(title
+            ? { items: { some: { movie: movieTitleFilter(title) } } }
+            : {}),
+        },
+        include: {
+          _count: { select: { items: true } },
+          items: {
+            orderBy: [{ addedAt: 'desc' }, { id: 'desc' }],
+            take: 3,
+            select: {
+              movie: {
+                select: {
+                  id: true,
+                  title: true,
+                  poster: { select: { url: true, thumbnailUrl: true } },
+                },
+              },
+            },
           },
         },
-      },
-      orderBy: [{ createdAt: 'desc' }],
-    });
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+      movieId
+        ? this.prismaService.userListItem.findMany({
+            where: { movieId, list: { userId } },
+            select: { listId: true },
+          })
+        : Array<{ listId: string }>(),
+    ]);
+    const matches = new Set(membership.map((row) => row.listId));
+    return lists.map(({ items, ...list }) => ({
+      ...list,
+      covers: items.map((item) => item.movie),
+      containsMovie: movieId ? matches.has(list.id) : undefined,
+    }));
   }
 
   public async findById(userId: string, listId: string) {
@@ -98,37 +132,80 @@ export class UserListService {
   }
 
   public async create(userId: string, dto: CreateUserListDto) {
-    const normalizedName = this.normalizeName(dto.name);
-    const labels = this.normalizeLabels(dto.labels);
-
-    const existing = await this.prismaService.userList.findFirst({
-      where: {
-        userId,
-        nameNormalized: normalizedName,
-      },
-      select: { id: true },
-    });
-
-    if (existing) {
-      throw new ConflictException('Список с таким названием уже существует');
-    }
-
-    return this.prismaService.userList.create({
-      data: {
-        userId,
-        name: dto.name.trim(),
-        nameNormalized: normalizedName,
-        description: dto.description?.trim() || null,
-        color: dto.color ?? undefined,
-        labels,
-      },
-      include: {
-        _count: {
-          select: {
-            items: true,
+    const nameNormalized = this.normalizeName(dto.name);
+    return this.prismaService.$transaction(async (tx) => {
+      if (dto.movieId)
+        await this.requireCollectionEntry(tx, userId, dto.movieId);
+      try {
+        return await tx.userList.create({
+          data: {
+            userId,
+            name: dto.name.trim(),
+            nameNormalized,
+            description: dto.description?.trim() || null,
+            color: dto.color ?? undefined,
+            labels: this.normalizeLabels(dto.labels),
+            items: dto.movieId
+              ? { create: { movieId: dto.movieId } }
+              : undefined,
           },
-        },
-      },
+          include: { _count: { select: { items: true } } },
+        });
+      } catch (error) {
+        if ((error as { code?: string }).code === 'P2002')
+          throw new ConflictException(
+            'Список с таким названием уже существует',
+          );
+        throw error;
+      }
+    });
+  }
+
+  private async requireCollectionEntry(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    movieId: string,
+  ): Promise<void> {
+    await lockResource(tx, `collection:${userId}:${movieId}`);
+    const entry = await tx.userMovie.findUnique({
+      where: { userId_movieId: { userId, movieId } },
+      select: { movieId: true },
+    });
+    if (!entry)
+      throw new NotFoundException(
+        'Фильм сначала нужно добавить в вашу коллекцию, затем в список',
+      );
+  }
+
+  public async setMembership(
+    userId: string,
+    dto: SetListMembershipDto,
+  ): Promise<string[]> {
+    const { listIds, movieId, include } = dto;
+    return this.prismaService.$transaction(async (tx) => {
+      const owned = await tx.userList.count({
+        where: { userId, id: { in: listIds } },
+      });
+      if (owned !== listIds.length)
+        throw new NotFoundException('Список не найден');
+      await this.requireCollectionEntry(tx, userId, movieId);
+      if (include) {
+        const created = await tx.userListItem.createManyAndReturn({
+          data: listIds.map((listId) => ({ movieId, listId })),
+          skipDuplicates: true,
+          select: { listId: true },
+        });
+        return created.map((item) => item.listId);
+      }
+      const where = { movieId, listId: { in: listIds } };
+      const items = await tx.userListItem.findMany({
+        where,
+        select: { id: true, listId: true },
+      });
+      await tx.userListItem.deleteMany({
+        where: { id: { in: items.map((item) => item.id) } },
+      });
+      return items.map((item) => item.listId);
     });
   }
 
@@ -201,23 +278,7 @@ export class UserListService {
   ) {
     return this.prismaService.$transaction(async (tx) => {
       await this.getOwnedList(userId, listId, tx);
-      await lockResource(tx, `collection:${userId}:${dto.movieId}`);
-
-      const userMovie = await tx.userMovie.findUnique({
-        where: {
-          userId_movieId: {
-            userId,
-            movieId: dto.movieId,
-          },
-        },
-        select: { movieId: true },
-      });
-
-      if (!userMovie) {
-        throw new NotFoundException(
-          'Фильм сначала нужно добавить в вашу коллекцию, затем в список',
-        );
-      }
+      await this.requireCollectionEntry(tx, userId, dto.movieId);
 
       try {
         return await tx.userListItem.create({

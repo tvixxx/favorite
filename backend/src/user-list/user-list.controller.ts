@@ -1,5 +1,7 @@
 import {
+  BadRequestException,
   Body,
+  Query,
   Controller,
   Delete,
   Get,
@@ -18,7 +20,14 @@ import { AuthProtected, Authorized } from '../common/decorators';
 import { requireOwner } from '../common/utils/require-owner';
 import type { User } from '../generated/prisma/client';
 import { UserListService } from './user-list.service';
-import { AddMovieToListDto, CreateUserListDto, UpdateUserListDto } from './dto';
+import { queryString } from '../common/utils/query-value';
+import { isUUID } from 'class-validator';
+import {
+  SetListMembershipDto,
+  AddMovieToListDto,
+  CreateUserListDto,
+  UpdateUserListDto,
+} from './dto';
 
 @ApiTags('User Lists')
 @Controller('users/:userId/lists')
@@ -32,10 +41,38 @@ export class UserListController {
   @ApiOkResponse({ description: 'Списки найдены' })
   @AuthProtected()
   @Get()
-  public findAll(@Param('userId') userId: string, @Authorized() user: User) {
+  public findAll(
+    @Param('userId') userId: string,
+    @Authorized() user: User,
+    @Query('movieId') movieId?: string,
+    @Query('title') title?: unknown,
+  ) {
     requireOwner(userId, user);
 
-    return this.userListService.findAllByUser(userId);
+    if (
+      movieId !== undefined &&
+      (typeof movieId !== 'string' || !isUUID(movieId, '4'))
+    )
+      throw new BadRequestException('Некорректный идентификатор произведения');
+    const q = queryString(title, 'title')?.trim();
+    if (q && q.length > 200)
+      throw new BadRequestException('Слишком длинное название');
+    return this.userListService.findAllByUser(userId, movieId, q);
+  }
+
+  @AuthProtected()
+  @Post('membership')
+  @ApiOperation({
+    summary:
+      'Добавить произведение в несколько своих списков или убрать из них',
+  })
+  public setMembership(
+    @Param('userId') userId: string,
+    @Body() dto: SetListMembershipDto,
+    @Authorized() user: User,
+  ) {
+    requireOwner(userId, user);
+    return this.userListService.setMembership(userId, dto);
   }
 
   @ApiOperation({

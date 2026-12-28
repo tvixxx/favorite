@@ -12,7 +12,12 @@ import {
   IsTimeZone,
   ValidateIf,
 } from 'class-validator';
-import { Genre } from '../../generated/prisma/enums';
+import {
+  ActorsLayout,
+  Genre,
+  ListAddMode,
+  ListsLayout,
+} from '../../generated/prisma/enums';
 import { PartialType } from '@nestjs/mapped-types';
 import { Transform } from 'class-transformer';
 import { PlainText } from '../../common/validation/plain-text';
@@ -69,6 +74,18 @@ export class UpdateUserDto {
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsBoolean()
   showActorsSection?: boolean;
+
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @IsEnum(ListsLayout)
+  listsLayout?: ListsLayout;
+
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @IsEnum(ListAddMode)
+  listAddMode?: ListAddMode;
+
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @IsEnum(ActorsLayout)
+  actorsLayout?: ActorsLayout;
 
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsString()

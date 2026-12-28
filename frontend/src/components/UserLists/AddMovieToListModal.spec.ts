@@ -18,6 +18,7 @@ const list = (id: string, name: string) => ({
   color: "#ff0032",
   labels: ["кино"],
   _count: { items: 1 },
+  containsMovie: id === "a" ? true : id === "broken" ? undefined : false,
 });
 const state = reactive({
   sortedLists: [
@@ -29,7 +30,7 @@ const state = reactive({
   isError: null,
   fetchLists: mocks.fetchLists,
   createList: mocks.create,
-  addMovieToList: mocks.add,
+  setMembership: mocks.add,
 });
 
 vi.mock("@/stores", () => ({ useUserListsStore: () => state }));
@@ -50,9 +51,12 @@ vi.mock("ant-design-vue", async (original) => ({
 
 describe("Добавление произведения в пользовательский список", () => {
   let wrapper: ReturnType<typeof mount>;
-  const render = (open = true) => {
+  const render = (
+    open = true,
+    mode: "MULTIPLE" | "QUICK" | "INLINE" = "QUICK"
+  ) => {
     wrapper = mount(AddMovieToListModal, {
-      props: { modelValue: open, userId: "owner", movieId: "movie-1" },
+      props: { mode, modelValue: open, userId: "owner", movieId: "movie-1" },
       global: {
         components: { AButton: Button, AInput: Input },
         stubs: {
@@ -62,6 +66,7 @@ describe("Добавление произведения в пользовате�
               '<section v-if="modelValue"><slot name="title"/><slot name="body"/><slot name="footer"/></section>',
           },
           BaseIcon: true,
+          MoviePoster: true,
           RowsSkeleton: true,
         },
       },
@@ -86,17 +91,16 @@ describe("Добавление произведения в пользовате�
       list("broken", "Недоступный"),
     ];
 
-    mocks.fetchLists.mockReset().mockResolvedValue(state.sortedLists);
-    mocks.fetch.mockReset().mockImplementation(async (url: string) => {
-      if (url.endsWith("/broken")) throw new Error("offline");
+    mocks.fetch.mockReset();
+    mocks.fetchLists
+      .mockReset()
+      .mockImplementation(async (_user, movie) =>
+        state.sortedLists.map((row) =>
+          movie === "movie-1" ? row : { ...row, containsMovie: false }
+        )
+      );
 
-      return {
-        status: 200,
-        data: { items: url.endsWith("/a") ? [{ movieId: "movie-1" }] : [] },
-      };
-    });
-
-    mocks.add.mockReset().mockResolvedValue(undefined);
+    mocks.add.mockReset().mockImplementation(async (_user, _movie, ids) => ids);
     mocks.create
       .mockReset()
       .mockImplementation(
@@ -118,25 +122,90 @@ describe("Добавление произведения в пользовате�
       );
   });
 
+  const pressed = (name: string) =>
+    item(name).get("button").attributes("aria-pressed");
+  const createForm = async () => {
+    await wrapper.get(".lists-modal__new").trigger("click");
+  };
+
   afterEach(() => wrapper?.unmount());
+
+  it("подтверждает несколько отметок вместе и отменяет только реальные добавления", async () => {
+    state.sortedLists.push(list("c", "Ещё"));
+    mocks.add.mockResolvedValueOnce(["c"]);
+    render(true, "MULTIPLE");
+    await flushPromises();
+    expect(item("Вечер").get("button").attributes("disabled")).toBeDefined();
+    for (const n of ["Семья", "Ещё"])
+      await item(n).get("button").trigger("click");
+    expect(mocks.add).not.toHaveBeenCalled();
+    await wrapper.get(".lists-modal__apply").trigger("click");
+    await flushPromises();
+    expect(mocks.add).toHaveBeenCalledWith(
+      "owner",
+      "movie-1",
+      ["b", "c"],
+      true
+    );
+
+    expect(pressed("Семья")).toBe("true");
+    await wrapper.get(".lists-modal__undo").trigger("click");
+    await flushPromises();
+    expect(mocks.add).toHaveBeenLastCalledWith(
+      "owner",
+      "movie-1",
+      ["c"],
+      false
+    );
+
+    expect(pressed("Ещё")).toBe("false");
+    expect(pressed("Вечер")).toBe("true");
+  });
+
+  it("в карточке меняет состав сразу, без отдельного окна", async () => {
+    render(true, "INLINE");
+    await flushPromises();
+    expect(wrapper.find(".lists-modal--inline").exists()).toBe(true);
+    await item("Вечер").get("button").trigger("click");
+    await flushPromises();
+    expect(mocks.add).toHaveBeenCalledWith("owner", "movie-1", ["a"], false);
+    expect(pressed("Вечер")).toBe("false");
+  });
+
+  it("после ошибки сводки повторяет один запрос без запроса составов", async () => {
+    mocks.fetchLists.mockRejectedValueOnce(new Error("network"));
+    render();
+    await flushPromises();
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+    expect(mocks.fetchLists).toHaveBeenCalledTimes(2);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(pressed("Вечер")).toBe("true");
+  });
 
   it("загружает списки при открытии, учитывает присутствие и продолжает после ошибки одного списка", async () => {
     render(false);
     expect(mocks.fetchLists).not.toHaveBeenCalled();
     await wrapper.setProps({ modelValue: true });
     await flushPromises();
-    expect(item("Вечер").find("button").exists()).toBe(false);
-    expect(item("Семья").find("button").exists()).toBe(true);
-    expect(item("Недоступный").exists()).toBe(true);
+    expect(pressed("Вечер")).toBe("true");
+    expect(pressed("Семья")).toBe("false");
+    expect(
+      item("Недоступный").get("button").attributes("disabled")
+    ).toBeDefined();
+
+    expect(mocks.fetchLists).toHaveBeenCalledWith("owner", "movie-1");
+    expect(mocks.fetch).not.toHaveBeenCalled();
     await item("Семья").get("button").trigger("click");
     await flushPromises();
-    expect(mocks.add).toHaveBeenCalledWith("owner", "b", "movie-1");
-    expect(item("Семья").find("button").exists()).toBe(false);
+    expect(mocks.add).toHaveBeenCalledWith("owner", "movie-1", ["b"], true);
+    expect(pressed("Семья")).toBe("true");
   });
 
   it("создаёт список с выбранным цветом и уникальными метками, затем очищает форму", async () => {
     render();
     await flushPromises();
+    await createForm();
     await wrapper
       .get('input[placeholder="Название списка"]')
       .setValue("  Мой вечер  ");
@@ -152,12 +221,13 @@ describe("Добавление произведения в пользовате�
 
     const create = wrapper
       .findAll("button")
-      .find((button) => button.text() === "Создать список")!;
+      .find((button) => button.text() === "Создать и добавить")!;
 
     await create.trigger("click");
     await flushPromises();
     expect(mocks.create).toHaveBeenCalledWith("owner", {
       name: "Мой вечер",
+      movieId: "movie-1",
       color,
       labels: ["друзья", "драма"],
     });
@@ -184,7 +254,7 @@ describe("Добавление произведения в пользовате�
     await flushPromises();
     await item("Семья").get("button").trigger("click");
     await flushPromises();
-    expect(item("Семья").find("button").exists()).toBe(false);
+    expect(pressed("Семья")).toBe("true");
   });
 
   it("после сетевой ошибки оставляет возможность повторить добавление", async () => {
@@ -193,15 +263,16 @@ describe("Добавление произведения в пользовате�
     await flushPromises();
     await item("Семья").get("button").trigger("click");
     await flushPromises();
-    expect(item("Семья").find("button").exists()).toBe(true);
+    expect(pressed("Семья")).toBe("false");
     await item("Семья").get("button").trigger("click");
     await flushPromises();
-    expect(item("Семья").find("button").exists()).toBe(false);
+    expect(pressed("Семья")).toBe("true");
   });
 
   it("закрывается по событию и сохраняет незавершённый ввод при повторном открытии", async () => {
-    render();
+    render(true, "MULTIPLE");
     await flushPromises();
+    await createForm();
     await wrapper
       .get('input[placeholder="Название списка"]')
       .setValue("Черновик");
@@ -223,53 +294,48 @@ describe("Добавление произведения в пользовате�
     ).toBe("Черновик");
   });
 
-  it("поздняя проверка присутствия не возвращает кнопку после успешного добавления", async () => {
-    let finish!: (value: {
-      status: number;
-      data: { items: { movieId: string }[] };
-    }) => void;
+  it("поздняя проверка присутствия не отменяет успешное добавление после повторного открытия", async () => {
+    let finish!: (value: typeof state.sortedLists) => void;
 
-    mocks.fetch.mockImplementation(async (url: string) => {
-      if (url.endsWith("/b"))
-        return new Promise((resolve) => {
-          finish = resolve;
-        });
-
-      return { status: 200, data: { items: [] } };
-    });
-
-    render();
-    await flushPromises();
-    await item("Семья").get("button").trigger("click");
-    await flushPromises();
-    expect(item("Семья").find("button").exists()).toBe(false);
-    finish({ status: 200, data: { items: [] } });
-    await flushPromises();
-    expect(item("Семья").find("button").exists()).toBe(false);
-  });
-
-  it("повторное открытие использует новую проверку и не применяет старый ответ", async () => {
-    let finish!: (value: {
-      status: number;
-      data: { items: { movieId: string }[] };
-    }) => void;
-
-    mocks.fetch.mockReturnValueOnce(
+    mocks.fetchLists.mockReturnValueOnce(
       new Promise((resolve) => {
         finish = resolve;
       })
     );
 
     render();
-    await flushPromises();
     await wrapper.setProps({ modelValue: false });
-    mocks.fetch.mockResolvedValue({ status: 200, data: { items: [] } });
     await wrapper.setProps({ modelValue: true });
     await flushPromises();
-    expect(item("Вечер").find("button").exists()).toBe(true);
-    finish({ status: 200, data: { items: [{ movieId: "movie-1" }] } });
+    await item("Семья").get("button").trigger("click");
     await flushPromises();
-    expect(item("Вечер").find("button").exists()).toBe(true);
+    expect(pressed("Семья")).toBe("true");
+    finish([list("b", "Семья")]);
+    await flushPromises();
+    expect(pressed("Семья")).toBe("true");
+  });
+
+  it("повторное открытие использует новый ответ сводки", async () => {
+    let finish!: (value: typeof state.sortedLists) => void;
+
+    mocks.fetchLists.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+
+    render();
+    await wrapper.setProps({ modelValue: false });
+    mocks.fetchLists.mockResolvedValueOnce([
+      { ...list("a", "Вечер"), containsMovie: false },
+    ]);
+
+    await wrapper.setProps({ modelValue: true });
+    await flushPromises();
+    expect(pressed("Вечер")).toBe("false");
+    finish([list("a", "Вечер")]);
+    await flushPromises();
+    expect(pressed("Вечер")).toBe("false");
   });
 
   it("перепроверяет списки при смене произведения и не переносит результат старого добавления", async () => {
@@ -285,15 +351,14 @@ describe("Добавление произведения в пользовате�
     );
 
     await item("Семья").get("button").trigger("click");
-    mocks.fetch.mockResolvedValue({ status: 200, data: { items: [] } });
     await wrapper.setProps({ movieId: "movie-2" });
     await flushPromises();
-    expect(item("Вечер").find("button").exists()).toBe(true);
+    expect(pressed("Вечер")).toBe("false");
     finish();
     await flushPromises();
-    expect(item("Семья").find("button").exists()).toBe(true);
+    expect(pressed("Семья")).toBe("false");
     await item("Семья").get("button").trigger("click");
     await flushPromises();
-    expect(mocks.add).toHaveBeenLastCalledWith("owner", "b", "movie-2");
+    expect(mocks.add).toHaveBeenLastCalledWith("owner", "movie-2", ["b"], true);
   });
 });

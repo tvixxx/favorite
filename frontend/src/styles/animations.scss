@@ -11,6 +11,29 @@
   }
 }
 
+[data-moving-poster] {
+  view-transition-name: fv-poster;
+}
+:root[data-movie-transition]::view-transition-group(fv-poster),
+:root[data-movie-transition]::view-transition-old(fv-poster),
+:root[data-movie-transition]::view-transition-new(fv-poster) {
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
+}
+:root[data-movie-transition]::view-transition-old(root),
+:root[data-movie-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-movie-transition]::view-transition-old(root) {
+  opacity: 0;
+}
+@include mediaReducedMotion {
+  [data-moving-poster] {
+    view-transition-name: none;
+  }
+}
+
 .fv-friend-enter {
   animation: fv-friend-enter 180ms ease-out;
 }

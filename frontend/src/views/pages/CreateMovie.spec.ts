@@ -4,6 +4,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import CreateMovie from "./CreateMovie.vue";
 import api from "@/services/api";
 
+vi.mock("ant-design-vue/es/date-picker", () => ({
+  default: {
+    name: "ADatePicker",
+    props: ["value"],
+    emits: ["update:value"],
+    template: `<input data-year :value="value" @input="$emit('update:value',$event.target.value)" />`,
+  },
+}));
+
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   addPersonal: vi.fn(),
@@ -129,6 +138,7 @@ describe("Создание через форму", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(wrapper.find(skeleton).exists()).toBe(false);
     expect(wrapper.get(search).isVisible()).toBe(true);
+    expect(wrapper.find("[data-year]").exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -178,6 +188,11 @@ describe("Создание через форму", () => {
       .trigger("click");
 
     expect(manualForm.element.style.display).not.toBe("none");
+    await flushPromises();
+
+    const calendar = wrapper.get("[data-year]");
+
+    await calendar.setValue("2024-01-01");
 
     await wrapper
       .get('input[placeholder="Например: Интерстеллар"]')
@@ -199,6 +214,11 @@ describe("Создание через форму", () => {
           .element as HTMLInputElement
       ).value
     ).toBe("Черновик");
+
+    expect(wrapper.get("[data-year]").element).toBe(calendar.element);
+    expect(wrapper.get<HTMLInputElement>("[data-year]").element.value).toBe(
+      "2024-01-01"
+    );
 
     wrapper.unmount();
   });
@@ -545,7 +565,6 @@ function render(realForm = false) {
           template: `<select multiple :aria-label="options?.length ? 'Страны' : 'Актёры'" :value="value" @change="$emit('update:value', Array.from($event.target.selectedOptions).map(option => option.value))"><option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option></select>`,
         },
         "a-select-option": true,
-        "a-date-picker": true,
         "a-switch": true,
         "a-rate": true,
       },

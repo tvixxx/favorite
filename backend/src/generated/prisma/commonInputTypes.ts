@@ -201,6 +201,27 @@ export type BoolFilter<$PrismaModel = never> = {
   not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
 }
 
+export type EnumListsLayoutFilter<$PrismaModel = never> = {
+  equals?: $Enums.ListsLayout | Prisma.EnumListsLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.ListsLayout[] | Prisma.ListEnumListsLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ListsLayout[] | Prisma.ListEnumListsLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumListsLayoutFilter<$PrismaModel> | $Enums.ListsLayout
+}
+
+export type EnumListAddModeFilter<$PrismaModel = never> = {
+  equals?: $Enums.ListAddMode | Prisma.EnumListAddModeFieldRefInput<$PrismaModel>
+  in?: $Enums.ListAddMode[] | Prisma.ListEnumListAddModeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ListAddMode[] | Prisma.ListEnumListAddModeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumListAddModeFilter<$PrismaModel> | $Enums.ListAddMode
+}
+
+export type EnumActorsLayoutFilter<$PrismaModel = never> = {
+  equals?: $Enums.ActorsLayout | Prisma.EnumActorsLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.ActorsLayout[] | Prisma.ListEnumActorsLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ActorsLayout[] | Prisma.ListEnumActorsLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumActorsLayoutFilter<$PrismaModel> | $Enums.ActorsLayout
+}
+
 export type EnumUserRoleFilter<$PrismaModel = never> = {
   equals?: $Enums.UserRole | Prisma.EnumUserRoleFieldRefInput<$PrismaModel>
   in?: $Enums.UserRole[] | Prisma.ListEnumUserRoleFieldRefInput<$PrismaModel>
@@ -221,6 +242,36 @@ export type BoolWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedBoolFilter<$PrismaModel>
   _max?: Prisma.NestedBoolFilter<$PrismaModel>
+}
+
+export type EnumListsLayoutWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ListsLayout | Prisma.EnumListsLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.ListsLayout[] | Prisma.ListEnumListsLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ListsLayout[] | Prisma.ListEnumListsLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumListsLayoutWithAggregatesFilter<$PrismaModel> | $Enums.ListsLayout
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumListsLayoutFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumListsLayoutFilter<$PrismaModel>
+}
+
+export type EnumListAddModeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ListAddMode | Prisma.EnumListAddModeFieldRefInput<$PrismaModel>
+  in?: $Enums.ListAddMode[] | Prisma.ListEnumListAddModeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ListAddMode[] | Prisma.ListEnumListAddModeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumListAddModeWithAggregatesFilter<$PrismaModel> | $Enums.ListAddMode
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumListAddModeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumListAddModeFilter<$PrismaModel>
+}
+
+export type EnumActorsLayoutWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ActorsLayout | Prisma.EnumActorsLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.ActorsLayout[] | Prisma.ListEnumActorsLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ActorsLayout[] | Prisma.ListEnumActorsLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumActorsLayoutWithAggregatesFilter<$PrismaModel> | $Enums.ActorsLayout
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumActorsLayoutFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumActorsLayoutFilter<$PrismaModel>
 }
 
 export type EnumUserRoleWithAggregatesFilter<$PrismaModel = never> = {
@@ -640,6 +691,27 @@ export type NestedBoolFilter<$PrismaModel = never> = {
   not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
 }
 
+export type NestedEnumListsLayoutFilter<$PrismaModel = never> = {
+  equals?: $Enums.ListsLayout | Prisma.EnumListsLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.ListsLayout[] | Prisma.ListEnumListsLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ListsLayout[] | Prisma.ListEnumListsLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumListsLayoutFilter<$PrismaModel> | $Enums.ListsLayout
+}
+
+export type NestedEnumListAddModeFilter<$PrismaModel = never> = {
+  equals?: $Enums.ListAddMode | Prisma.EnumListAddModeFieldRefInput<$PrismaModel>
+  in?: $Enums.ListAddMode[] | Prisma.ListEnumListAddModeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ListAddMode[] | Prisma.ListEnumListAddModeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumListAddModeFilter<$PrismaModel> | $Enums.ListAddMode
+}
+
+export type NestedEnumActorsLayoutFilter<$PrismaModel = never> = {
+  equals?: $Enums.ActorsLayout | Prisma.EnumActorsLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.ActorsLayout[] | Prisma.ListEnumActorsLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ActorsLayout[] | Prisma.ListEnumActorsLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumActorsLayoutFilter<$PrismaModel> | $Enums.ActorsLayout
+}
+
 export type NestedEnumUserRoleFilter<$PrismaModel = never> = {
   equals?: $Enums.UserRole | Prisma.EnumUserRoleFieldRefInput<$PrismaModel>
   in?: $Enums.UserRole[] | Prisma.ListEnumUserRoleFieldRefInput<$PrismaModel>
@@ -660,6 +732,36 @@ export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedBoolFilter<$PrismaModel>
   _max?: Prisma.NestedBoolFilter<$PrismaModel>
+}
+
+export type NestedEnumListsLayoutWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ListsLayout | Prisma.EnumListsLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.ListsLayout[] | Prisma.ListEnumListsLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ListsLayout[] | Prisma.ListEnumListsLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumListsLayoutWithAggregatesFilter<$PrismaModel> | $Enums.ListsLayout
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumListsLayoutFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumListsLayoutFilter<$PrismaModel>
+}
+
+export type NestedEnumListAddModeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ListAddMode | Prisma.EnumListAddModeFieldRefInput<$PrismaModel>
+  in?: $Enums.ListAddMode[] | Prisma.ListEnumListAddModeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ListAddMode[] | Prisma.ListEnumListAddModeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumListAddModeWithAggregatesFilter<$PrismaModel> | $Enums.ListAddMode
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumListAddModeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumListAddModeFilter<$PrismaModel>
+}
+
+export type NestedEnumActorsLayoutWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ActorsLayout | Prisma.EnumActorsLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.ActorsLayout[] | Prisma.ListEnumActorsLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ActorsLayout[] | Prisma.ListEnumActorsLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumActorsLayoutWithAggregatesFilter<$PrismaModel> | $Enums.ActorsLayout
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumActorsLayoutFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumActorsLayoutFilter<$PrismaModel>
 }
 
 export type NestedEnumUserRoleWithAggregatesFilter<$PrismaModel = never> = {
