@@ -212,6 +212,8 @@ const handleConfirm = () => {
 }
 
 .modal {
+  --fv-modal-bottom-padding: 24px;
+
   background: var(--fv-color-bg-primary);
   color: var(--fv-color-text-primary);
   border-radius: var(--fv-radius-lg);
@@ -275,6 +277,8 @@ const handleConfirm = () => {
 
   // <768px — action sheet снизу (эталон): выезд снизу, скругление только сверху
   &--sheet {
+    --fv-modal-bottom-padding: 30px;
+
     position: relative;
     width: 100%;
     max-width: 520px;
@@ -298,7 +302,7 @@ const handleConfirm = () => {
     }
 
     .modal__footer {
-      padding: 8px 22px 30px;
+      padding: 8px 22px var(--fv-modal-bottom-padding);
       border-top: 0;
     }
 
@@ -475,6 +479,7 @@ const handleConfirm = () => {
 }
 
 .modal__close {
+  flex-shrink: 0;
   width: 38px;
   height: 38px;
   border-radius: 50%;
@@ -518,7 +523,7 @@ const handleConfirm = () => {
 
 .modal__footer {
   flex-shrink: 0;
-  padding: 18px 24px 24px;
+  padding: 18px 24px var(--fv-modal-bottom-padding);
   border-top: 1px solid var(--fv-color-border);
   display: flex;
   gap: 1rem;

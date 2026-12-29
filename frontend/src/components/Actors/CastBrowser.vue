@@ -19,10 +19,29 @@ const movie = computed(
   () => props.films.find((m) => m.id === selectedId.value) ?? props.films[0]
 );
 const strip = useTemplateRef<HTMLDivElement>("strip");
+let selectedButton: HTMLButtonElement | null = null;
+
+function selectFilm(id: string, event: MouseEvent): void {
+  selectedId.value = id;
+  if (event.currentTarget instanceof HTMLButtonElement) {
+    selectedButton = event.currentTarget;
+    revealSelection();
+  }
+}
+
+// Инерция свайпа может продолжиться после выбора с клавиатуры.
+function revealSelection(): void {
+  selectedButton?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function releaseSelection(): void {
+  selectedButton = null;
+}
 
 function slide(direction: number): void {
   const el = strip.value;
 
+  releaseSelection();
   if (el) el.scrollBy({ left: direction * el.clientWidth * 0.85 });
 }
 </script>
@@ -81,7 +100,7 @@ function slide(direction: number): void {
         <h3>
           В ролях <small>{{ movie.actors.length }}</small>
         </h3>
-        <div class="cast__people">
+        <div :key="movie.id" class="cast__people">
           <div
             v-for="person in movie.actors"
             :key="person.id"
@@ -145,13 +164,21 @@ function slide(direction: number): void {
         </button>
       </div>
     </div>
-    <div ref="strip" class="film-strip">
+    <div
+      ref="strip"
+      class="film-strip"
+      @scrollend="revealSelection"
+      @pointerdown="releaseSelection"
+      @wheel.passive="releaseSelection"
+      @keydown="releaseSelection"
+      @focusout="releaseSelection"
+    >
       <button
         v-for="item in films"
         :key="item.id"
         type="button"
         :aria-pressed="item.id === movie.id"
-        @click="selectedId = item.id"
+        @click="selectFilm(item.id, $event)"
       >
         <MoviePoster
           :title="item.title"
@@ -167,6 +194,8 @@ function slide(direction: number): void {
 </template>
 <style scoped lang="scss">
 @use "@/styles/media" as *;
+@use "@/styles/scrollbar" as *;
+
 .cast-browser {
   min-width: 0;
 }
@@ -255,8 +284,8 @@ function slide(direction: number): void {
 .cast__people {
   max-height: 362px;
   overflow: auto;
-  scrollbar-width: thin;
   padding-right: 6px;
+  @include customScrollbar();
 }
 h3 {
   font: 500 20px/1.26 var(--fv-font-display);
@@ -333,8 +362,9 @@ button {
   align-items: start;
   overflow: auto;
   padding: 5px 5px 15px;
+  scroll-padding-inline: 5px;
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
+  @include customScrollbar();
 }
 .film-strip button {
   scroll-snap-align: start;

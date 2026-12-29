@@ -106,6 +106,7 @@ async function membership(movieId: string, add: boolean): Promise<void> {
     </div>
     <div v-if="pickerMounted" v-show="picking">
       <ListCollectionPicker
+        :inline="inline"
         :user-id="userId"
         :list-id="list.id"
         :included-ids="ids"
@@ -225,6 +226,7 @@ async function membership(movieId: string, add: boolean): Promise<void> {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr));
   gap: 20px 16px;
+  padding-bottom: var(--fv-modal-bottom-padding, 0);
 }
 .list-panel__undo {
   color: var(--fv-color-text-secondary);

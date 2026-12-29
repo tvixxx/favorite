@@ -12,6 +12,7 @@ import { movieCardMeta, movieCardTitle } from "@/utils";
 const props = defineProps<{
   userId: string;
   listId?: string;
+  inline?: boolean;
   includedIds: string[];
 }>();
 const emit = defineEmits<{ select: [movie: Movie] }>();
@@ -139,7 +140,11 @@ async function undo(): Promise<void> {
 }
 </script>
 <template>
-  <section class="list-picker" aria-label="Добавить из коллекции">
+  <section
+    class="list-picker"
+    :class="{ 'list-picker--inline': inline }"
+    aria-label="Добавить из коллекции"
+  >
     <label class="list-picker__search">
       <BaseIcon name="ph:magnifying-glass" :width="18" :height="18" />
       <input
@@ -151,16 +156,18 @@ async function undo(): Promise<void> {
         :disabled="saving"
       />
     </label>
-    <div v-if="added" class="list-picker__notice" role="status">
-      <span>«{{ added.title }}» в списке</span>
-      <button
-        type="button"
-        aria-label="Отменить добавление"
-        :disabled="saving || loading"
-        @click="undo"
-      >
-        Отменить
-      </button>
+    <div v-if="added" class="list-picker__feedback">
+      <div class="list-picker__notice" role="status">
+        <span>«{{ added.title }}» в списке</span>
+        <button
+          type="button"
+          aria-label="Отменить добавление"
+          :disabled="saving || loading"
+          @click="undo"
+        >
+          Отменить
+        </button>
+      </div>
     </div>
     <div class="list-picker__results" :aria-busy="loading">
       <div v-for="movie in results" :key="movie.id" class="list-picker__row">
@@ -215,8 +222,15 @@ async function undo(): Promise<void> {
   </section>
 </template>
 <style scoped lang="scss">
+@use "@/styles/scrollbar" as *;
+
 .list-picker {
   color: var(--fv-color-text-primary);
+
+  &:has(.list-picker__row) {
+    padding-bottom: var(--fv-modal-bottom-padding, 0);
+  }
+
   button {
     display: inline-flex;
     align-items: center;
@@ -258,8 +272,20 @@ async function undo(): Promise<void> {
       font: inherit;
     }
   }
-  &__notice {
+  &__feedback {
     margin-top: 12px;
+  }
+  &:not(.list-picker--inline) &__feedback {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--fv-color-bg-primary);
+    box-shadow: 0 6px var(--fv-color-bg-primary);
+  }
+  &:has(.list-picker__results button:focus-visible) &__feedback {
+    position: static;
+  }
+  &__notice {
     background: var(--fv-color-positive-soft);
     padding: 4px 12px;
     border-radius: var(--fv-radius-sm);
@@ -269,14 +295,18 @@ async function undo(): Promise<void> {
     }
   }
   &__results {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    max-height: min(45dvh, 440px);
     margin-top: 10px;
+
     p {
       margin: 18px 0;
       color: var(--fv-color-text-secondary);
     }
+  }
+  &--inline &__results {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    max-height: min(45dvh, 440px);
+    @include customScrollbar();
   }
   &__row {
     border-bottom: 1px solid var(--fv-color-border);
