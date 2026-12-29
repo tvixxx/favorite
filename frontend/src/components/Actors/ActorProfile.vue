@@ -154,6 +154,10 @@ function show(movie: MovieApiResponse, add = false): void {
 .profile {
   min-width: 0;
   overflow-wrap: anywhere;
+
+  &:has(> .works) {
+    padding-bottom: var(--fv-modal-bottom-padding, 0);
+  }
 }
 .bio,
 .actions,

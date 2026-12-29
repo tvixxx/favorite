@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
 import RowsSkeleton from "@/components/Skeleton/RowsSkeleton.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
@@ -44,6 +44,14 @@ const name = ref("");
 const labels = ref("");
 const color = ref<string>(DEFAULT_LIST_COLOR);
 const expanded = ref(false);
+const creation = useTemplateRef<HTMLDivElement>("creation");
+
+watch(expanded, async (visible) => {
+  if (!visible || inline.value) return;
+
+  await nextTick();
+  creation.value?.scrollIntoView?.({ block: "nearest" });
+});
 
 watch([() => props.userId, () => props.movieId], () => {
   name.value = "";
@@ -193,29 +201,34 @@ function marked(id: string): boolean {
                   : "Создайте первый список для этого произведения."
               }}
             </p>
-            <div v-if="change" role="status" class="notice">
-              <span>{{ change.notice }}</span
-              ><button
-                type="button"
-                class="lists-modal__undo"
-                :disabled="saving"
-                @click="undo"
-              >
-                Отменить
-              </button>
-            </div>
           </template>
         </template>
-        <NewListFields
+        <div
           v-show="!loading && !failed"
-          v-model:name="name"
-          v-model:labels="labels"
-          v-model:expanded="expanded"
-          v-model:color="color"
-          :busy="saving"
-          :movie-id="movieId"
-          :create="create"
-        />
+          ref="creation"
+          :class="{ 'lists-modal__bottom': !inline && !expanded }"
+        >
+          <div v-if="change" role="status" class="notice">
+            <span>{{ change.notice }}</span>
+            <button
+              type="button"
+              class="lists-modal__undo"
+              :disabled="saving"
+              @click="undo"
+            >
+              Отменить
+            </button>
+          </div>
+          <NewListFields
+            v-model:name="name"
+            v-model:labels="labels"
+            v-model:expanded="expanded"
+            v-model:color="color"
+            :busy="saving"
+            :movie-id="movieId"
+            :create="create"
+          />
+        </div>
       </div>
     </div>
     <template #footer>
@@ -238,6 +251,8 @@ function marked(id: string): boolean {
 </template>
 <style scoped lang="scss">
 @use "@/styles/media" as *;
+@use "@/styles/scrollbar" as *;
+
 .lists-modal {
   display: grid;
   min-width: 0;
@@ -289,10 +304,14 @@ function marked(id: string): boolean {
   width: 100%;
   font-size: 16px;
 }
-.lists-modal__list {
-  max-height: min(45vh, 430px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.lists-modal__bottom {
+  position: sticky;
+  bottom: 0;
+  background: var(--fv-color-bg-primary);
+  box-shadow: 0 1px var(--fv-color-bg-primary);
+}
+.lists-modal__body:has(.choice:focus-visible) .lists-modal__bottom {
+  position: static;
 }
 .choice,
 .list-actions button,
@@ -365,6 +384,10 @@ function marked(id: string): boolean {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+  max-height: min(45vh, 430px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  @include customScrollbar();
 }
 .lists-modal--inline .choice {
   border: 1px solid var(--fv-color-border);
@@ -405,6 +428,7 @@ function marked(id: string): boolean {
   overflow-wrap: anywhere;
 }
 .notice button {
+  flex-shrink: 0;
   color: var(--fv-color-accent);
 }
 @include mediaMin(768px) {
@@ -413,6 +437,9 @@ function marked(id: string): boolean {
     gap: 22px;
   }
   .lists-modal--quick .lists-modal__film {
+    position: sticky;
+    top: 0;
+    align-self: start;
     flex-direction: column;
     justify-content: center;
     text-align: center;

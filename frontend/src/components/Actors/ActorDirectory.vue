@@ -105,6 +105,8 @@ defineExpose({ focusLetter });
 </template>
 <style scoped lang="scss">
 @use "@/styles/media" as *;
+@use "@/styles/scrollbar" as *;
+
 .actors-directory {
   display: grid;
   grid-template-columns: minmax(288px, 32%) minmax(0, 1fr);
@@ -145,7 +147,7 @@ button {
 .people {
   max-height: min(65vh, 700px);
   overflow: auto;
-  scrollbar-width: thin;
+  @include customScrollbar();
 }
 .people h3 {
   margin: 0;
@@ -197,8 +199,8 @@ small {
     z-index: 1;
     overflow: auto;
     flex-wrap: nowrap;
-    scrollbar-width: thin;
     padding: 6px 0;
+    @include customScrollbar();
   }
   .letters button {
     min-width: 34px;

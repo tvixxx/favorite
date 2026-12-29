@@ -680,6 +680,8 @@ function downloadExample(kind: "csv" | "json") {
   </BaseModal>
 </template>
 <style scoped lang="scss">
+@use "@/styles/scrollbar" as *;
+
 .collection-import {
   min-width: 0;
   padding-bottom: 20px;
@@ -762,6 +764,7 @@ function downloadExample(kind: "csv" | "json") {
     padding: 12px;
     background: var(--fv-color-bg-secondary);
     font-size: 12px;
+    @include customScrollbar();
   }
 
   &__hint {
@@ -837,6 +840,7 @@ function downloadExample(kind: "csv" | "json") {
     padding-left: 24px;
     max-height: 360px;
     overflow-y: auto;
+    @include customScrollbar();
 
     li {
       padding: 12px 0;

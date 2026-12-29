@@ -691,7 +691,11 @@ watch(
       overlay="blur"
       hide-footer
     >
-      <template #title>{{ displayedList?.name || "Мой список" }}</template>
+      <template #title>
+        <span class="list-detail-title" :title="displayedList?.name">
+          {{ displayedList?.name || "Мой список" }}
+        </span>
+      </template>
       <template #body>
         <ListPanel
           v-if="displayedList"
@@ -731,6 +735,7 @@ watch(
 <style scoped lang="scss">
 @use "@/styles/layout" as *;
 @use "@/styles/media" as *;
+@use "@/styles/scrollbar" as *;
 
 .my-lists-page {
   @include pageContentContainer;
@@ -833,6 +838,7 @@ watch(
   border-radius: var(--fv-radius-md);
   max-height: 70vh;
   overflow: auto;
+  @include customScrollbar();
 }
 .list-link {
   width: 100%;
@@ -999,7 +1005,6 @@ watch(
   }
   .list-columns aside {
     display: flex;
-    overflow: auto;
     gap: 8px;
     margin-bottom: 16px;
     background: none;
@@ -1072,6 +1077,16 @@ watch(
     color: var(--fv-color-text-primary);
   }
 }
+
+.list-detail-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-right: 12px;
+}
+
 /* Модалка создания / редактирования */
 .list-form {
   display: flex;
