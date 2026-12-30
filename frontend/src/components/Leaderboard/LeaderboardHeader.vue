@@ -222,6 +222,12 @@ h1 {
 }
 .rules {
   margin-left: 10px;
+
+  @include mediaMin(861px) {
+    svg {
+      transform: translateY(-2px);
+    }
+  }
 }
 .tabs {
   width: 336px;
