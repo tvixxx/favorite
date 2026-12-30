@@ -214,6 +214,59 @@ describe("Жизненный цикл авторизации", () => {
     localStorage.clear();
   });
 
+  it("при выходе в соседней вкладке очищает данные и проверяет новый вход на сервере", async () => {
+    const store = useMainStore();
+    const change = (newValue: string | null) =>
+      new StorageEvent("storage", {
+        url: "https://example.test/other",
+        storageArea: localStorage,
+        key: "currentUser_token",
+        newValue,
+      });
+
+    mocks.fetch.mockResolvedValueOnce({ status: 200, data: profile });
+    await store.fetchUser();
+
+    const revision = store.sessionRevision;
+
+    store.syncExternalSession(change(null));
+    expect(store.userData).toBeNull();
+    expect(store.sessionRevision).toBeGreaterThan(revision);
+    expect(store.isLoggedIn).toBe(false);
+
+    mocks.fetch.mockResolvedValueOnce({
+      status: 200,
+      data: { ...profile, id: "another" },
+    });
+
+    store.syncExternalSession(change("fixture-access"));
+    expect(store.isLoggedIn).toBe(false);
+    await store.fetchUser();
+    expect(store.userData?.id).toBe("another");
+  });
+
+  it("оставляет профиль при обновлении токена и перепроверяет другого владельца", async () => {
+    const store = useMainStore();
+    const event = (key: string) =>
+      new StorageEvent("storage", {
+        url: "https://example.test/other",
+        storageArea: localStorage,
+        key,
+        oldValue: "previous",
+        newValue: "updated",
+      });
+
+    mocks.fetch.mockResolvedValueOnce({ status: 200, data: profile });
+    await store.fetchUser();
+    expect(store.syncExternalSession(event("currentUser_token"))).toBe(false);
+    expect(store.userData?.id).toBe(profile.id);
+    store.userDataRaw = { ...profile, id: "another" };
+    expect(store.syncExternalSession(event("currentUser"))).toBe(true);
+    expect(store.isLoggedIn).toBe(false);
+    expect(store.userData).toBeNull();
+    expect(store.userDataRaw.id).toBe("another");
+  });
+
   it("не возвращает профиль поздним auth/me после выхода", async () => {
     let finish!: (value: unknown) => void;
 

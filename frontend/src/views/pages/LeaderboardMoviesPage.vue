@@ -1,193 +1,159 @@
 <script setup lang="ts">
-import { storeToRefs } from "pinia";
-import { onMounted, ref, watch } from "vue";
-import CatalogMoviePreviewModal from "@/components/Catalog/CatalogMoviePreviewModal.vue";
-import RowsSkeleton from "@/components/Skeleton/RowsSkeleton.vue";
-import { useMinLoading } from "@/components/Skeleton/useMinLoading";
-import StateBlock from "@/components/StateBlock/StateBlock.vue";
-import { STATE_PRESETS } from "@/components/StateBlock/stateBlockPresets";
-import LeaderboardRow from "@/components/Leaderboard/LeaderboardRow.vue";
+import { computed, shallowRef, watch } from "vue";
 import { useRouter } from "vue-router";
-import { useLeaderboardMoviesStore } from "@/stores";
-import { formatYear } from "@/utils";
-import { contentTypeLabel, type ContentKind } from "@/utils/content-kind";
-import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
+import LeaderboardMovieDetails from "@/components/Leaderboard/LeaderboardMovieDetails.vue";
+import LeaderboardMovieActions from "@/components/Leaderboard/LeaderboardMovieActions.vue";
+import { useMainStore } from "@/state/state";
+import { useUserMoviesStore } from "@/stores/userMovies/userMoviesStore";
+import { useOnline } from "@vueuse/core";
+import { useLeaderboardMoviesStore } from "@/stores/leaderboard";
+import CatalogMoviePreviewModal from "@/components/Catalog/CatalogMoviePreviewModal.vue";
+import LeaderboardMovieCard from "@/components/Leaderboard/LeaderboardMovieCard.vue";
 
+const props = defineProps<{ previewSize: number }>();
 const store = useLeaderboardMoviesStore();
-const { items, total, isLoading, isError, currentPage } = storeToRefs(store);
-
 const router = useRouter();
-const showSkeleton = useMinLoading(
-  () => isLoading.value && !items.value.length
+const online = useOnline();
+const session = useMainStore();
+const collection = useUserMoviesStore();
+const selectedId = shallowRef<string | null>(null);
+const selected = computed(() =>
+  store.items.find((movie) => movie.movieId === selectedId.value)
 );
+let refreshOnClose = false;
 
-const previewOpen = ref(false);
-const previewMovieId = ref<string | null>(null);
+function syncMembership(movieId: string, added: boolean): void {
+  const item = store.items.find((row) => row.movieId === movieId);
 
-function openPreview(movieId: string): void {
-  previewMovieId.value = movieId;
-  previewOpen.value = true;
+  if (item?.inCollection === added) return;
+  store.syncMembership(movieId, added);
+
+  // Смена оценки влияет на порядок. Не переставляем карточки под открытым окном.
+  if (!item || (!added && item.ratingsCount > 0)) {
+    if (selected.value) refreshOnClose = true;
+    else if (online.value && !store.pendingPage) void store.reload();
+  }
 }
 
-watch(previewOpen, (open) => {
-  if (!open) {
-    previewMovieId.value = null;
-  }
+watch(
+  () => collection.membershipChange,
+  (change) => {
+    if (!change || change.userId !== session.userData?.id) return;
+    if (
+      store.pendingPage &&
+      (store.pendingPage !== store.currentPage ||
+        !store.items.some((row) => row.movieId === change.movieId))
+    ) {
+      void store.setPage(store.pendingPage);
+
+      return;
+    }
+
+    syncMembership(change.movieId, change.added);
+  },
+  { flush: "sync" }
+);
+
+watch(selected, (movie) => {
+  if (!movie) selectedId.value = null;
 });
 
-const rowSubtitle = (row: {
-  contentKind?: ContentKind | null;
-  publishDate: string | null;
-  isSerial: boolean;
-}): string => {
-  const parts: string[] = [];
-
-  if (row.publishDate) {
-    parts.push(formatYear(row.publishDate));
-  }
-
-  parts.push(contentTypeLabel(row).toLowerCase());
-
-  return parts.join(" · ");
-};
-
-const rowRate = (row: {
-  avgPersonalRate: number | null;
-  ratingsCount: number;
-}): string => {
-  if (row.ratingsCount === 0 || row.avgPersonalRate === null) {
-    return "—";
-  }
-
-  return row.avgPersonalRate.toFixed(1);
-};
-
-onMounted(() => {
-  void store.fetchTopMovies();
+const open = computed({
+  get: () => !!selected.value,
+  set: (value: boolean) => {
+    if (value) return;
+    selectedId.value = null;
+    if (refreshOnClose && online.value) void store.reload();
+    refreshOnClose = false;
+  },
 });
+const cards = computed(() =>
+  store.page ? store.items : Array<null>(props.previewSize).fill(null)
+);
+const single = computed(
+  () => (store.page ? store.total : props.previewSize) === 1
+);
 </script>
 
 <template>
-  <div class="lb-movies">
-    <StateBlock
-      v-if="isError"
-      v-bind="STATE_PRESETS.leaderboardError"
-      :actions="[
-        {
-          label: 'Повторить',
-          icon: 'ph:arrow-clockwise',
-          kind: 'primary',
-          onClick: () => void store.fetchTopMovies(),
-        },
-      ]"
-    />
-
-    <RowsSkeleton v-else-if="showSkeleton" :count="8" />
-
-    <StateBlock
-      v-else-if="!isLoading && !items.length"
-      v-bind="STATE_PRESETS.leaderboardEmpty"
-      :actions="[
-        {
-          label: 'Открыть каталог',
-          icon: 'ph:magnifying-glass',
-          kind: 'primary',
-          onClick: () => router.push('/library/catalog'),
-        },
-      ]"
-    />
-
-    <template v-else>
-      <div class="lb-list" :class="{ 'lb-list--busy': isLoading }">
-        <LeaderboardRow
-          v-for="row in items"
-          :key="row.movieId"
-          :rank="row.rank"
-          :title="row.title"
-          :subtitle="rowSubtitle(row)"
-          :metric="rowRate(row)"
-          clickable
-          @open="openPreview(row.movieId)"
-        >
-          <template #media>
-            <span class="lb-movies__poster">
-              <MoviePoster
-                :src="row.posterUrl"
-                :seed="row.movieId"
-                :title="row.title"
-                :alt="row.title"
-                loading="lazy"
-              />
-            </span>
-          </template>
-        </LeaderboardRow>
-      </div>
-
-      <div v-if="total > store.pageSize" class="lb-movies__pagination">
-        <a-pagination
-          :current="currentPage"
-          :page-size="store.pageSize"
-          :total="total"
-          show-less-items
-          @change="(p: number) => void store.setPage(p)"
-        />
-      </div>
-    </template>
-
-    <CatalogMoviePreviewModal
-      v-model="previewOpen"
-      :movie-id="previewMovieId"
+  <div class="movies" :class="{ 'movies--single': single }">
+    <LeaderboardMovieCard
+      v-for="(movie, index) in cards"
+      :key="movie?.movieId ?? index"
+      :movie="movie"
+      :first="index === 0"
+      :offline="!online"
+      :single="single"
+      @open="selectedId = $event"
     />
   </div>
+  <CatalogMoviePreviewModal
+    v-model="open"
+    :movie-id="selectedId"
+    :summary="selected"
+    @membership="syncMembership"
+  >
+    <template #summary="{ movie, loading }">
+      <LeaderboardMovieDetails
+        v-if="selected"
+        :row="selected"
+        :movie="movie"
+        :loading="loading"
+      />
+    </template>
+    <template
+      #actions="{
+        membership,
+        loading,
+        addFailed,
+        removing,
+        expand,
+        retry,
+        add,
+        remove,
+      }"
+    >
+      <LeaderboardMovieActions
+        :membership="membership"
+        :loading="loading"
+        :add-failed="addFailed"
+        :removing="removing"
+        @details="expand"
+        @retry="retry"
+        @add="add"
+        @remove="remove"
+        @collection="router.push('/library/collection')"
+      />
+    </template>
+  </CatalogMoviePreviewModal>
 </template>
 
 <style lang="scss" scoped>
-.lb-movies {
-  width: 100%;
+@use "@/styles/media" as *;
 
-  &__state {
-    min-height: 40vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-  }
-
-  &__poster {
-    width: 40px;
-    aspect-ratio: 2 / 3;
-    border-radius: 8px;
-    overflow: hidden;
-    background: var(--fv-color-bg-secondary);
-    display: block;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-  }
-
-  &__pagination {
-    display: flex;
-    justify-content: center;
-    padding: 2rem 0 1rem;
+.movies {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 32px 21px;
+}
+@include mediaMax(1000px) {
+  .movies {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 26px 17px;
   }
 }
-
-// Пагинация: список слегка гаснет во время обновления (без блокирующего оверлея)
-.lb-list--busy {
-  opacity: 0.55;
-  pointer-events: none;
-  transition: opacity var(--fv-motion-fast) var(--fv-ease);
+@include mediaMax(820px) {
+  .movies {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
-
-.lb-list {
-  width: 100%;
-  padding: 10px 8px;
-  border-radius: var(--fv-radius-lg);
-  background: var(--fv-color-bg-primary);
-  box-shadow: var(--fv-shadow-card);
+@include mediaMax(700px) {
+  .movies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 14px;
+  }
+}
+.movies--single {
+  display: block;
 }
 </style>

@@ -74,7 +74,8 @@ watch(
     resetSwipe();
     await nextTick();
     // Не прокручивать подложку к окну, пока оно выезжает.
-    if (modelValue.value) modal.value?.focus({ preventScroll: true });
+    if (modelValue.value && !modal.value?.contains(document.activeElement))
+      modal.value?.focus({ preventScroll: true });
   },
   { immediate: true }
 );

@@ -51,6 +51,35 @@ describe('Кэш страниц рейтинга', () => {
     );
   });
 
+  it('не запрашивает достижения для краткой страницы и сохраняет их в обычном ответе', async () => {
+    const row = { userId: 'owner', registeredAt: '2026-01-01' };
+    const prisma = {
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ items: [row], total: 1, ranks: { owner: 1 } }]),
+    };
+    const badge = {
+      getTopUnlockedBadgesForUsers: jest
+        .fn()
+        .mockResolvedValue(new Map([['owner', [{ id: 'one' }]]])),
+    };
+    const service = new LeaderboardService(
+      prisma as unknown as PrismaService,
+      badge as unknown as BadgeService,
+    );
+    const query = new LeaderboardQueryDto();
+    const brief = await service.getTopUsers(
+      { ...query, includeBadges: 'false' },
+      'owner',
+    );
+
+    expect(brief.items[0].badges).toEqual([]);
+    expect(brief.myRank).toBe(1);
+    expect(badge.getTopUnlockedBadgesForUsers).not.toHaveBeenCalled();
+    const full = await service.getTopUsers(query, 'owner');
+    expect(full.items[0].badges).toEqual([{ id: 'one' }]);
+  });
+
   it('не выдаёт старое незавершённое чтение новым запросам после записи', async () => {
     let finish!: (value: unknown) => void;
     const prisma = {

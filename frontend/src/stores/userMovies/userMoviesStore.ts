@@ -25,6 +25,11 @@ import {
 
 export const useUserMoviesStore = defineStore("userMovies", () => {
   const userMovies = ref<UserMovie[]>([]);
+  const membershipChange = shallowRef<{
+    userId: string;
+    movieId: string;
+    added: boolean;
+  } | null>(null);
   const isLoaded = ref<boolean>(false);
   const loadPhase = shallowRef<"idle" | "loading" | "refreshing" | "appending">(
     "idle"
@@ -403,6 +408,7 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
 
       const userMovie = mapUserMovieFromApi(response.data);
 
+      membershipChange.value = { userId, movieId, added: true };
       if (isLoaded.value) {
         await requestPage(userId, searchQuery.value.trim()).catch(
           () => undefined
@@ -608,6 +614,8 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
       throw new Error("Сессия изменилась");
 
     if (isSuccessStatus(response.status)) {
+      membershipChange.value = { userId, movieId, added: false };
+
       const wasVisible = currentList.value.some(
         (item) => item.movieId === movieId
       );
@@ -641,6 +649,7 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
     statsOwner = "";
     statsFreshUntil = 0;
     sessionRevision++;
+    membershipChange.value = null;
     queryRequests.invalidate();
     detailRequests.invalidate();
     statsRequests.invalidate();
@@ -666,6 +675,7 @@ export const useUserMoviesStore = defineStore("userMovies", () => {
 
   return {
     userMovies,
+    membershipChange,
     isLoaded,
     isRefreshing,
     isLoading,

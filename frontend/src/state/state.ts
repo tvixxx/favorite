@@ -320,11 +320,38 @@ export const useMainStore = defineStore(MAIN_STORE_NAME, () => {
   }
 
   function clearAuthState(): void {
+    accessToken.value = null;
+    userDataRaw.value = null;
+    resetSession(false);
+  }
+
+  // Другая вкладка уже обновила хранилище. Не стираем её новую сессию.
+  function syncExternalSession(event: StorageEvent): boolean {
+    // События useStorage из текущей вкладки приходят без URL.
+    if (!event.url || event.storageArea !== localStorage) return false;
+
+    const owner = userData.value?.id;
+    const ownerChanged = owner && userDataRaw.value?.id !== owner;
+
+    if (event.key === CURRENT_USER) {
+      if (!event.newValue || !ownerChanged) return false;
+    } else if (event.key === CURRENT_USER_TOKEN) {
+      // Обновление токена того же владельца не закрывает открытые формы.
+      if (event.newValue && event.oldValue && owner && !ownerChanged)
+        return false;
+    } else if (event.key !== null) return false;
+
+    resetSession(!!event.newValue);
+
+    return true;
+  }
+
+  function resetSession(verify: boolean): void {
     sessionRevision.value++;
     authRequest = null;
     isUpdatingProfile.value = false;
-    accessToken.value = null;
-    setAuthResult({ status: "guest" });
+    authUnavailable.value = false;
+    state.value.user = { data: null, loggedIn: false, isAuthLoaded: !verify };
     state.value.isFetchingUser = false;
     useActorsStore().resetSession();
     useMoviesStore().resetSession();
@@ -391,5 +418,6 @@ export const useMainStore = defineStore(MAIN_STORE_NAME, () => {
     logOut,
     fetchUser,
     applyAccessToken,
+    syncExternalSession,
   };
 });

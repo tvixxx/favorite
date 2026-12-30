@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import ExpandableActors from "@/components/ExpandableActors/ExpandableActors.vue";
 import SectionHeading from "@/components/SectionHeading/SectionHeading.vue";
-import { defineAsyncComponent, computed, ref, watch } from "vue";
+import { defineAsyncComponent, computed, ref, shallowRef, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import axios from "axios";
 import api from "@/services/api";
 import { Menu as AMenu, MenuItem as AMenuItem, message } from "ant-design-vue";
 
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
+import ConfirmDialog from "@/components/ConfirmDialog/ConfirmDialog.vue";
 import ReviewText from "@/components/Reviews/ReviewText.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import CatalogPreviewHero from "./CatalogPreviewHero.vue";
@@ -50,6 +51,27 @@ function report(id: string): void {
 
 const props = defineProps<{
   movieId: string | null;
+  summary?: { title: string; isSerial: boolean };
+}>();
+
+const expanded = shallowRef(false);
+const addFailed = shallowRef(false);
+const removing = shallowRef(false);
+const confirmRemove = shallowRef(false);
+const compact = computed(() => !!props.summary && !expanded.value);
+
+defineSlots<{
+  summary?(props: { movie: Movie | null; loading: boolean }): unknown;
+  actions?(props: {
+    membership: typeof membership.value;
+    loading: boolean;
+    addFailed: boolean;
+    removing: boolean;
+    expand: () => void;
+    retry: () => Promise<void>;
+    add: () => Promise<void>;
+    remove: () => void;
+  }): unknown;
 }>();
 
 const router = useRouter();
@@ -95,6 +117,7 @@ const hasActors = computed(() => !!movie.value?.actors?.length);
 
 async function checkMembership(): Promise<void> {
   membershipRequest?.abort();
+  addFailed.value = false;
 
   const id = props.movieId;
   const owner = userId.value;
@@ -123,6 +146,9 @@ watch(
     cleanup(() => membershipRequest?.abort());
     reportOpen.value = false;
     posterEditorOpen.value = false;
+    expanded.value = false;
+    confirmRemove.value = false;
+    removing.value = false;
     if (!open || !id) {
       return;
     }
@@ -131,13 +157,30 @@ watch(
     membership.value = "checking";
     void checkMembership();
 
-    try {
-      await moviesStore.getMovieDetail(id);
-    } catch {
-      message.error("Не удалось загрузить карточку");
-    }
+    await loadDetail(id);
   },
   { immediate: true }
+);
+
+// Повторное открытие того же фильма может опередить завершение записи.
+watch(
+  () => userMoviesStore.membershipChange,
+  (change) => {
+    if (
+      !change ||
+      !modelValue.value ||
+      change.userId !== userId.value ||
+      change.movieId !== props.movieId ||
+      isAdding.value ||
+      removing.value
+    )
+      return;
+
+    membershipRequest?.abort();
+    membershipRequest = new AbortController();
+    addFailed.value = false;
+    membership.value = change.added ? "added" : "missing";
+  }
 );
 
 watch(membership, (status) => {
@@ -169,6 +212,7 @@ async function addToCollection(): Promise<void> {
   )
     return;
 
+  addFailed.value = false;
   membership.value = "adding";
   try {
     await userMoviesStore.addUserMovie(owner, mid, {});
@@ -182,10 +226,47 @@ async function addToCollection(): Promise<void> {
       return;
     }
 
-    message.error("Не удалось добавить в коллекцию");
+    if (compact.value) addFailed.value = true;
+    else message.error("Не удалось добавить в коллекцию");
   } finally {
     if (request === membershipRequest && membership.value === "adding")
       membership.value = "missing";
+  }
+}
+
+async function loadDetail(id: string): Promise<void> {
+  try {
+    await moviesStore.getMovieDetail(id);
+  } catch {
+    if (!props.summary && props.movieId === id && modelValue.value)
+      message.error("Не удалось загрузить карточку");
+  }
+}
+
+async function removeFromCollection(): Promise<void> {
+  const request = membershipRequest;
+  const id = props.movieId;
+
+  if (
+    !id ||
+    !userId.value ||
+    !isAdded.value ||
+    removing.value ||
+    !confirmRemove.value
+  )
+    return;
+  removing.value = true;
+  try {
+    await userMoviesStore.removeUserMovie(userId.value, id);
+    if (request === membershipRequest && !request?.signal.aborted) {
+      membership.value = "missing";
+      confirmRemove.value = false;
+    }
+  } catch {
+    if (request === membershipRequest && !request?.signal.aborted)
+      message.error("Не удалось удалить из коллекции");
+  } finally {
+    if (request === membershipRequest) removing.value = false;
   }
 }
 
@@ -200,9 +281,20 @@ function openFullPage(): void {
 </script>
 
 <template>
-  <BaseModal v-model="modelValue" layout="quick">
+  <BaseModal
+    v-model="modelValue"
+    layout="quick"
+    :class="{ 'ranking-preview': compact }"
+  >
     <template #title>
-      {{ movie?.title ?? "Фильм" }}
+      <template v-if="compact">{{
+        moviesStore.isMovieLoading
+          ? "Загружаем карточку"
+          : summary?.isSerial
+          ? "О сериале"
+          : "О фильме"
+      }}</template>
+      <template v-else>{{ movie?.title ?? "Фильм" }}</template>
     </template>
 
     <template #body>
@@ -217,13 +309,19 @@ function openFullPage(): void {
             kind: 'primary',
             onClick: () => {
               if (movieId) {
-                void moviesStore.getMovieDetail(movieId);
+                void loadDetail(movieId);
               }
             },
           },
         ]"
       />
 
+      <slot
+        v-else-if="compact"
+        name="summary"
+        :movie="movie"
+        :loading="moviesStore.isMovieLoading || !movie"
+      />
       <div
         v-else-if="moviesStore.isMovieLoading && !movie"
         class="catalog-preview"
@@ -368,7 +466,24 @@ function openFullPage(): void {
     </template>
 
     <template #footer>
-      <template v-if="membership === 'error'">
+      <template v-if="compact">
+        <a-button v-if="moviesStore.isMovieError" @click="modelValue = false"
+          >К рейтингу</a-button
+        >
+        <slot
+          v-else
+          name="actions"
+          :membership="membership"
+          :loading="moviesStore.isMovieLoading || !movie"
+          :addFailed="addFailed"
+          :removing="removing"
+          :expand="() => (expanded = true)"
+          :retry="checkMembership"
+          :add="addToCollection"
+          :remove="() => (confirmRemove = true)"
+        />
+      </template>
+      <template v-else-if="membership === 'error'">
         <span role="alert">Не удалось проверить коллекцию.</span>
         <a-button @click="checkMembership">Повторить проверку</a-button>
       </template>
@@ -403,6 +518,15 @@ function openFullPage(): void {
       </a-button>
     </template>
   </BaseModal>
+  <ConfirmDialog
+    v-if="confirmRemove"
+    v-model="confirmRemove"
+    title="Удалить из коллекции?"
+    :subject="summary?.title"
+    description="Личная оценка и прогресс просмотра будут удалены. Произведение также исчезнет из всех ваших списков."
+    :loading="removing"
+    @confirm="removeFromCollection"
+  />
   <MoviePosterEditor
     v-if="movie && posterEditorOpen && canEditPoster"
     v-model="posterEditorOpen"
@@ -418,6 +542,18 @@ function openFullPage(): void {
 
 <style scoped lang="scss">
 @use "@/styles/media" as *;
+
+:global(.modal.modal--quick.ranking-preview) {
+  max-width: min(94vw, 680px);
+  height: 600px;
+}
+
+@include mediaMax($tablet - 0.02px) {
+  :global(.modal.modal--quick.ranking-preview) {
+    max-width: 520px;
+    height: 540px;
+  }
+}
 
 .catalog-preview {
   padding-bottom: 24px;

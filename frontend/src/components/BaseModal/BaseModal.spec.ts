@@ -85,6 +85,41 @@ describe("BaseModal", () => {
     expect(backdrop.style.height).toBe("");
   });
 
+  it("при размонтировании открытого окна возвращает фокус на кнопку", async () => {
+    const opener = document.createElement("button");
+
+    document.body.append(opener);
+    opener.focus();
+    wrapper = mount(Modal, {
+      props: { modelValue: true },
+      global: { stubs: { BaseIcon: true, "a-button": true } },
+    });
+
+    await nextTick();
+    expect(document.activeElement?.getAttribute("role")).toBe("dialog");
+    wrapper.unmount();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("по Shift+Tab с контейнера переходит на последнюю кнопку окна", async () => {
+    wrapper = mount(Modal, {
+      props: { modelValue: true },
+      slots: { footer: "<button id='last-action'>Готово</button>" },
+      global: { stubs: { BaseIcon: true, "a-button": true } },
+    });
+
+    await nextTick();
+
+    const last = document.querySelector<HTMLElement>("#last-action")!;
+
+    Object.defineProperty(last, "offsetParent", { value: document.body });
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", shiftKey: true })
+    );
+
+    expect(document.activeElement).toBe(last);
+  });
+
   it("закрытие при клике на фон", async () => {
     wrapper = mount(Modal, {
       props: { modelValue: true },

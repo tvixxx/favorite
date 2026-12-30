@@ -1,12 +1,10 @@
 import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import type { Dayjs } from "dayjs";
 import { releaseMonthBound } from "@/utils/releaseDate";
-import { FETCH_METHOD, useFetch } from "@/composable";
-import { isSuccessStatus } from "@/utils";
-import { createRequestGuard } from "@/utils/requestGuard";
 import type { Genre } from "@/components/Genres/constants/genres.constants";
 import type { ContentKind } from "@/utils/content-kind";
+import { useLeaderboardPage, type LeaderboardPage } from "./useLeaderboardPage";
 
 export type LeaderboardMovieSortBy =
   | "avgPersonalRate"
@@ -26,43 +24,28 @@ export interface LeaderboardMovieRow {
   posterUrl: string | null;
   avgPersonalRate: number | null;
   ratingsCount: number;
+  inCollection: boolean;
 }
 
-export interface LeaderboardTopMoviesResponse {
-  items: LeaderboardMovieRow[];
-  total: number;
-  limit: number;
-  offset: number;
+export interface LeaderboardTopMoviesResponse
+  extends LeaderboardPage<LeaderboardMovieRow> {
+  collectionCount: number;
 }
-
-const PAGE_SIZE = 20;
 
 export const useLeaderboardMoviesStore = defineStore(
   "leaderboardMovies",
   () => {
-    const items = ref<LeaderboardMovieRow[]>([]);
-    const total = ref(0);
-    const offset = ref(0);
-    const sortBy = ref<LeaderboardMovieSortBy>("avgPersonalRate");
-    const sortOrder = ref<LeaderboardMovieSortOrder>("desc");
+    const sortBy = shallowRef<LeaderboardMovieSortBy>("avgPersonalRate");
+    const sortOrder = shallowRef<LeaderboardMovieSortOrder>("desc");
     const selectedGenres = ref<Genre[]>([]);
     const selectedCountries = ref<string[]>([]);
     const publishDateRange = ref<[Dayjs, Dayjs] | null>(null);
     const actorIds = ref<string[]>([]);
     const personalRateRange = ref<[number, number]>([0, 10]);
-    const isLoading = ref(false);
-    const isError = ref<string | null>(null);
-    const requests = createRequestGuard();
 
-    const currentPage = computed(
-      () => Math.floor(offset.value / PAGE_SIZE) + 1
-    );
-
-    const buildQuery = () => {
+    function buildQuery(): URLSearchParams {
       const params = new URLSearchParams();
 
-      params.set("limit", String(PAGE_SIZE));
-      params.set("offset", String(offset.value));
       params.set("sortBy", sortBy.value);
       params.set("sortOrder", sortOrder.value);
       params.set("personalRateMin", String(personalRateRange.value[0]));
@@ -93,54 +76,41 @@ export const useLeaderboardMoviesStore = defineStore(
         );
       }
 
-      return params.toString();
-    };
+      return params;
+    }
 
-    const fetchTopMovies = async () => {
-      const isCurrent = requests.begin();
+    const ranking = useLeaderboardPage<
+      LeaderboardMovieRow,
+      LeaderboardTopMoviesResponse
+    >("top-movies", buildQuery);
+    const collectionCount = computed(
+      () => ranking.page.value?.collectionCount ?? 0
+    );
 
-      isLoading.value = true;
-      isError.value = null;
+    function syncMembership(movieId: string, added: boolean): void {
+      const page = ranking.page.value;
+      const item = page?.items.find((row) => row.movieId === movieId);
 
-      try {
-        const { data, status } = await useFetch<LeaderboardTopMoviesResponse>(
-          `/leaderboard/top-movies?${buildQuery()}`,
-          { method: FETCH_METHOD.get }
-        );
+      if (!page || !item || item.inCollection === added) return;
+      if (ranking.pendingPage.value === ranking.currentPage.value)
+        ranking.cancel();
+      ranking.page.value = {
+        ...page,
+        collectionCount: Math.max(0, page.collectionCount + (added ? 1 : -1)),
+        items: page.items.map((row) =>
+          row === item ? { ...row, inCollection: added } : row
+        ),
+      };
+    }
 
-        if (!isCurrent()) return;
-
-        if (!isSuccessStatus(status)) {
-          throw new Error("Ошибка загрузки топа фильмов");
-        }
-
-        items.value = data.items ?? [];
-        total.value = data.total ?? 0;
-        offset.value = data.offset ?? offset.value;
-      } catch {
-        if (!isCurrent()) return;
-        isError.value = "Не удалось загрузить топ фильмов";
-        items.value = [];
-      } finally {
-        if (isCurrent()) isLoading.value = false;
-      }
-    };
-
-    const setSort = async (
+    async function setSort(
       by: LeaderboardMovieSortBy,
       order: LeaderboardMovieSortOrder
-    ) => {
+    ): Promise<void> {
       sortBy.value = by;
       sortOrder.value = order;
-      offset.value = 0;
-
-      await fetchTopMovies();
-    };
-
-    const setPage = async (page: number) => {
-      offset.value = (Math.max(1, page) - 1) * PAGE_SIZE;
-      await fetchTopMovies();
-    };
+      await refreshFromStart();
+    }
 
     const clearFilters = () => {
       selectedGenres.value = [];
@@ -150,16 +120,13 @@ export const useLeaderboardMoviesStore = defineStore(
       personalRateRange.value = [0, 10];
     };
 
-    /** Сброс на первую страницу и перезагрузка (после смены фильтров). */
-    const refreshFromStart = async () => {
-      offset.value = 0;
-      await fetchTopMovies();
-    };
+    async function refreshFromStart(): Promise<void> {
+      ranking.reset();
+      await ranking.setPage(1);
+    }
 
     return {
-      items,
-      total,
-      offset,
+      ...ranking,
       sortBy,
       sortOrder,
       selectedGenres,
@@ -167,13 +134,10 @@ export const useLeaderboardMoviesStore = defineStore(
       publishDateRange,
       actorIds,
       personalRateRange,
-      isLoading,
-      isError,
-      currentPage,
-      pageSize: PAGE_SIZE,
-      fetchTopMovies,
+      collectionCount,
+      syncMembership,
+      fetchTopMovies: ranking.reload,
       setSort,
-      setPage,
       clearFilters,
       refreshFromStart,
     };
