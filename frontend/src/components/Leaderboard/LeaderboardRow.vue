@@ -1,245 +1,229 @@
-<script lang="ts" setup>
-import { computed } from "vue";
+<script setup lang="ts">
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
+import SkeletonBar from "@/components/Skeleton/SkeletonBar.vue";
+import { PLURAL, pluralForm } from "@/utils/plural.utils";
+import type { LeaderboardUserRow } from "@/stores/leaderboard";
+import LeaderboardAvatar from "./LeaderboardAvatar.vue";
+import { formatCount, points, quantity } from "./ranking";
 
-interface Props {
-  rank: number;
-  title: string;
-  subtitle?: string;
-  /** Значение пилюли справа (баллы / средняя оценка) */
-  metric: string | number;
-  clickable?: boolean;
-  /** Строка текущего пользователя — подсвечена (эталон) */
-  highlighted?: boolean;
-}
+defineProps<{ user: LeaderboardUserRow | null; mine: boolean }>();
 
-const props = withDefaults(defineProps<Props>(), {
-  subtitle: "",
-  clickable: false,
-  highlighted: false,
-});
-
-const emit = defineEmits<{ (e: "open"): void }>();
-
-const medalTone = computed<"gold" | "silver" | "bronze" | "default">(() => {
-  if (props.rank === 1) {
-    return "gold";
-  }
-
-  if (props.rank === 2) {
-    return "silver";
-  }
-
-  if (props.rank === 3) {
-    return "bronze";
-  }
-
-  return "default";
-});
+const emit = defineEmits<{ open: [user: LeaderboardUserRow] }>();
 </script>
 
 <template>
-  <component
-    :is="clickable ? 'button' : 'div'"
-    :type="clickable ? 'button' : undefined"
-    class="lb-row"
-    :class="{
-      'lb-row--clickable': clickable,
-      'lb-row--highlighted': highlighted,
-    }"
-    @click="clickable && emit('open')"
+  <button
+    type="button"
+    class="user-row"
+    :disabled="!user"
+    :data-mine="mine ? '' : undefined"
+    :aria-label="
+      user
+        ? `Место ${formatCount(user.rank)}, ${mine ? 'вы, ' : ''}${
+            user.displayName
+          }, ${quantity(user.filmsCount, PLURAL.movie)}, завершённых сериалов ${
+            user.serialsCompleted
+          }, ${points(user.totalScore)}. Подробнее`
+        : undefined
+    "
+    @click="user && emit('open', user)"
   >
-    <div class="lb-row__left">
-      <span class="lb-row__place" :class="`lb-row__place--${medalTone}`">
-        {{ rank }}
+    <template v-if="user">
+      <span class="rank">{{ formatCount(user.rank) }}</span>
+      <LeaderboardAvatar :user="user" />
+      <span class="person">
+        <span class="name"
+          ><span :title="user.displayName">{{ user.displayName }}</span
+          ><b v-if="mine">Вы</b></span
+        >
+        <span class="stats">
+          <BaseIcon name="ph:film-slate" :width="16" :height="16" />{{
+            formatCount(user.filmsCount)
+          }}
+          <BaseIcon name="ph:monitor-play" :width="16" :height="16" />{{
+            formatCount(user.serialsCompleted)
+          }}
+        </span>
       </span>
-      <div class="lb-row__media">
-        <slot name="media" />
-      </div>
-      <div class="lb-row__text">
-        <div class="lb-row__title">{{ title }}</div>
-        <div v-if="subtitle" class="lb-row__subtitle">{{ subtitle }}</div>
-      </div>
-    </div>
-
-    <BaseIcon
-      v-if="medalTone !== 'default'"
-      class="lb-row__medal"
-      :class="`lb-row__medal--${medalTone}`"
-      name="ph:medal-fill"
-      :width="22"
-      :height="22"
-    />
-
-    <div class="lb-row__metric">
-      <BaseIcon
-        class="lb-row__metric-star"
-        name="ph:star-fill"
-        :width="16"
-        :height="16"
+      <span class="count">{{ formatCount(user.filmsCount) }}</span>
+      <span class="count">{{ formatCount(user.serialsCompleted) }}</span>
+      <span class="score"
+        >{{ formatCount(user.totalScore)
+        }}<small>{{ pluralForm(user.totalScore, PLURAL.point) }}</small></span
+      >
+      <BaseIcon class="arrow" name="ph:caret-right" :width="16" :height="16" />
+    </template>
+    <template v-else>
+      <SkeletonBar class="rank" width="70%" height="14px" />
+      <SkeletonBar width="var(--face,44px)" circle aspect="1" />
+      <span class="person"
+        ><SkeletonBar width="70%" height="13px" /><span class="stats"
+          ><SkeletonBar width="50%" height="10px" /></span
+      ></span>
+      <SkeletonBar
+        v-for="i in 2"
+        :key="i"
+        class="count"
+        width="55%"
+        height="14px"
       />
-      <span>{{ metric }}</span>
-    </div>
-  </component>
+      <SkeletonBar class="score" width="45px" height="17px" />
+    </template>
+  </button>
 </template>
 
 <style lang="scss" scoped>
-@use "../../styles/media" as *;
+@use "@/styles/media" as *;
 
-.lb-row {
+.user-row {
+  position: relative;
+  text-align: left;
+  min-height: 74px;
+  border-radius: 14px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: 500 16px/1.2 var(--fv-font-ui);
+}
+.user-row + .user-row:not([data-mine])::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: -1px;
+  height: 1px;
+  background: var(--fv-color-border);
+}
+.user-row[data-mine] + .user-row::after {
+  display: none;
+}
+.user-row:hover:not(:disabled, :focus, [data-mine]) {
+  background: var(--fv-color-bg-secondary);
+}
+.user-row[data-mine] {
+  background: var(--fv-color-bg-active-soft);
+  box-shadow: inset 4px 0 var(--fv-color-link);
+}
+.user-row:focus {
+  outline: 2px solid var(--fv-color-accent);
+  outline-offset: 2px;
+}
+.rank,
+.arrow {
+  color: var(--fv-color-text-secondary);
+}
+.rank {
+  font-size: 15px;
+  justify-self: center;
+}
+.person {
+  min-width: 0;
+}
+.name {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 16px;
-  border: none;
-  border-bottom: 1px solid var(--fv-color-border);
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-
-  &:last-child {
-    border-bottom: none;
+  gap: 8px;
+}
+.name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+}
+[data-mine] .name,
+[data-mine] .score {
+  color: var(--fv-color-link);
+}
+.name b {
+  padding: 4px 9px;
+  background: var(--fv-color-bg-primary);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.count,
+.score {
+  justify-self: end;
+}
+.count {
+  font-size: 17px;
+  font-weight: 400;
+}
+.score {
+  font-size: 21px;
+  font-weight: 700;
+  text-align: right;
+}
+.stats,
+.score small {
+  display: none;
+}
+@include mediaMax(1000px) {
+  .name > span {
+    font-size: 16px;
   }
-
-  &--highlighted {
-    border-radius: 12px;
-    border-bottom-color: transparent;
-    background: var(--fv-color-bg-active-soft);
-
-    .lb-row__place,
-    .lb-row__title {
-      color: var(--fv-color-link);
-    }
+}
+@include mediaMax(700px) {
+  .user-row {
+    min-height: 70px;
+    --face: 36px;
+    --initials: 14px;
   }
-
-  &--clickable {
-    cursor: pointer;
-    border-radius: var(--fv-radius-sm);
-    transition: background var(--fv-motion-fast) var(--fv-ease);
-
-    &:hover {
-      background: var(--fv-color-bg-secondary);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--fv-color-accent);
-      outline-offset: -2px;
-    }
+  .rank {
+    font-size: 14px;
   }
-
-  &__left {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-width: 0;
-  }
-
-  &__place {
-    flex-shrink: 0;
-    width: 34px;
-    height: 34px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    font-weight: 500;
-    font-size: 15px;
-    background: var(--fv-color-bg-secondary);
-    color: var(--fv-color-text-secondary);
-
-    // Медали призовых мест (фиксированные цвета — читаются в любой теме)
-    &--gold {
-      background: #fff3d1;
-      color: #8c6d07;
-    }
-
-    &--silver {
-      background: #eaedf2;
-      color: #5b6472;
-    }
-
-    &--bronze {
-      background: #f6e0cc;
-      color: #8a5a2b;
-    }
-  }
-
-  &__media {
-    flex-shrink: 0;
-    display: flex;
-  }
-
-  &__text {
-    min-width: 0;
-  }
-
-  &__title {
-    font-size: 0.95rem;
-    font-weight: 500;
-    color: var(--fv-color-text-primary);
-    line-height: 1.3;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__subtitle {
-    margin-top: 2px;
-    font-size: 0.82rem;
-    color: var(--fv-color-text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__metric {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
-    border-radius: 999px;
-    background: var(--fv-color-accent-soft);
-    color: var(--fv-color-accent);
-    font-weight: 500;
-    font-size: 0.9rem;
-    // Числа в столбце не должны «прыгать» при пагинации
-    font-variant-numeric: tabular-nums;
-  }
-
-  &__metric-star {
-    color: var(--fv-color-warning);
-  }
-
-  // Медаль — мобильная подача эталона; на десктопе метрика показывается пилюлей
-  &__medal {
+  .count,
+  .arrow {
     display: none;
-    flex-shrink: 0;
-
-    &--gold {
-      color: #c9a227;
-    }
-
-    &--silver {
-      color: #9aa3ad;
-    }
-
-    &--bronze {
-      color: #b0743a;
-    }
   }
-
-  @include mediaMax($tablet - 0.02px) {
-    &__medal {
-      display: block;
-    }
-
-    &__metric {
-      display: none;
-    }
+  .name {
+    gap: 5px;
+  }
+  .name > span {
+    font-size: 15px;
+  }
+  .name b {
+    font-size: 12px;
+    padding: 2px 4px;
+  }
+  .stats {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    margin-top: 5px;
+    font-weight: 400;
+    color: var(--fv-color-text-secondary);
+  }
+  .stats svg + svg {
+    margin-left: 6px;
+  }
+  .score {
+    font-size: 18px;
+  }
+  .score small {
+    display: block;
+    color: var(--fv-color-text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    margin-top: 3px;
+  }
+}
+@include mediaMax(370px) {
+  .user-row {
+    --face: 30px;
+    --initials: 12px;
+  }
+  .rank,
+  .stats {
+    font-size: 12px;
+  }
+  .stats svg {
+    width: 13px;
+    height: 13px;
+  }
+  .stats svg + svg {
+    margin-left: 1px;
   }
 }
 </style>

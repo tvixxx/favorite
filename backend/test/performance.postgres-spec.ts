@@ -193,6 +193,108 @@ describe('Пагинация и рейтинги на PostgreSQL 18', () => {
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({ userId: users[1], rank: 2 });
   });
+  it('делит расчёт страницы между зрителями, сохраняя личные места и коллекции', async () => {
+    database.queryDurations.length = 0;
+    const people = await Promise.all(
+      users.map((id) => ranking.getTopUsers(new LeaderboardQueryDto(), id)),
+    );
+
+    expect(people.map((page) => page.myRank)).toEqual([1, 2, null]);
+    expect(database.queryDurations).toHaveLength(1);
+    database.queryDurations.length = 0;
+    const titles = await Promise.all(
+      users.map((id) =>
+        ranking.getTopMovies(new LeaderboardTopMoviesQueryDto(), id),
+      ),
+    );
+
+    expect(titles.map((page) => page.collectionCount)).toEqual([3, 2, 0]);
+    expect(
+      titles.map(
+        (page) => page.items.filter((item) => item.inCollection).length,
+      ),
+    ).toEqual([3, 2, 0]);
+    expect(database.queryDurations).toHaveLength(1);
+  });
+
+  it('возвращает своё место за пределами страницы и не смешивает зрителей в кэше', async () => {
+    const query = Object.assign(new LeaderboardQueryDto(), { limit: 1 });
+    const [first, second, absent] = await Promise.all(
+      users.map((id) => ranking.getTopUsers(query, id)),
+    );
+    expect(first.myRank).toBe(1);
+    expect(second.myRank).toBe(2);
+    expect(absent.myRank).toBeNull();
+    expect(second.items.map((row) => row.userId)).toEqual([users[0]]);
+    const next = await ranking.getTopUsers({ ...query, offset: 1 }, users[1]);
+    expect(next.previousScore).toBe(3);
+    expect(next.items[0]).toMatchObject({
+      rank: next.myRank,
+      userId: users[1],
+    });
+  });
+
+  it('при равных баллах личное место совпадает с порядком строк на разных страницах', async () => {
+    await collection.create(users[2], { movieId: movies[1] });
+    const ordered = [users[1], users[2]].sort();
+    const query = Object.assign(new LeaderboardQueryDto(), {
+      limit: 1,
+      offset: 2,
+    });
+    const page = await ranking.getTopUsers(query, ordered[1]);
+    expect(page.myRank).toBe(3);
+    expect(page.previousScore).toBe(1);
+    expect(page.items[0].userId).toBe(ordered[1]);
+  });
+
+  it('учитывает неоценённые фильмы зрителя и считает коллекцию по всей выборке', async () => {
+    const query = Object.assign(new LeaderboardTopMoviesQueryDto(), {
+      personalRateMax: 0,
+      limit: 1,
+      sortBy: LeaderboardMovieSortBy.TITLE,
+      sortOrder: LeaderboardMovieSortOrder.ASC,
+    });
+    const [mine, other, empty] = await Promise.all(
+      users.map((id) => ranking.getTopMovies(query, id)),
+    );
+    expect(mine).toMatchObject({ total: 3, collectionCount: 2 });
+    expect(mine.items[0]).toMatchObject({
+      movieId: movies[1],
+      inCollection: true,
+      ratingsCount: 0,
+      avgPersonalRate: null,
+    });
+    expect(other.collectionCount).toBe(1);
+    expect(other.items[0].inCollection).toBe(false);
+    expect(empty.collectionCount).toBe(0);
+    await collection.create(users[2], { movieId: movies[1] });
+    expect((await ranking.getTopMovies(query, users[2])).collectionCount).toBe(
+      1,
+    );
+  });
+
+  it('даёт размер первой страницы без дублей участников и ограничивает число карточек', async () => {
+    expect(await ranking.firstPageSizes()).toEqual({
+      users: 2,
+      movies: 4,
+      hasMore: false,
+    });
+    await database.prisma.movie.createMany({
+      data: Array.from({ length: 20 }, (_, i) => ({
+        title: `Дополнительный фильм ${i}`,
+        description: 'QA',
+        genres: [],
+        countryCodes: [],
+      })),
+    });
+    await collection.create(users[2], { movieId: movies[1] });
+    expect(await ranking.firstPageSizes()).toEqual({
+      users: 3,
+      movies: 20,
+      hasMore: true,
+    });
+  });
+
   it('сохраняет различие отсутствия оценки и нуля при фильтрации среднего', async () => {
     const rated = await ranking.getTopMovies(
       Object.assign(new LeaderboardTopMoviesQueryDto(), {

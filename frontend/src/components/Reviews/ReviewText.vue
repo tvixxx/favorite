@@ -23,7 +23,6 @@ watch(
   <div class="review-text">
     <div v-if="isSpoiler" class="review-text__warning">
       <span>Спойлер</span>
-      <span aria-hidden="true">·</span>
       <AButton
         type="text"
         size="small"

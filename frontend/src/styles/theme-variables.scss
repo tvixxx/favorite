@@ -32,6 +32,9 @@
     --fv-palette-red-500
   ); // лого, CTA, сердечки, нотификации
   --fv-color-brand-hover: var(--fv-palette-red-600);
+  --fv-color-brand-button: var(
+    --fv-palette-red-600
+  ); // фон кнопки с белым текстом
   --fv-color-accent: var(
     --fv-palette-blue-500
   ); // функц.: ссылки, active, прогресс
@@ -95,6 +98,7 @@
   --fv-color-positive: #4ade80;
   --fv-color-warning: #e0a92e;
   --fv-color-border: #374151;
+  --fv-color-brand-button: #d91643;
   --fv-color-brand: #ff3355; // бренд-красный ярче для тёмного фона
   --fv-color-accent: #4aa8ff; // функциональный синий ярче на тёмном
   --fv-color-bg-hover: rgba(242, 243, 247, 0.2);
@@ -122,6 +126,7 @@
   --fv-color-positive: #10b981;
   --fv-color-warning: #f59e0b;
   --fv-color-border: #a7f3d0;
+  --fv-color-brand-button: #047857;
   --fv-color-brand: #10b981;
   --fv-color-nav-icon: #ecfdf5;
   --fv-shadow-low: 0 4px 6px -1px rgba(5, 150, 105, 0.2);
@@ -135,6 +140,7 @@
   --fv-color-positive: #16a34a;
   --fv-color-warning: #d97706;
   --fv-color-border: #cbd5e1;
+  --fv-color-brand-button: var(--fv-color-brand);
   --fv-color-brand: #1e40af;
   --fv-shadow-low: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
@@ -147,6 +153,7 @@
   --fv-color-positive: #2dd4bf;
   --fv-color-warning: #fbbf24;
   --fv-color-border: #3730a3;
+  --fv-color-brand-button: #be185d;
   --fv-color-brand: #ec4899;
   --fv-color-nav-icon: #fbcfe8;
   --fv-shadow-low: 0 0 20px rgba(236, 72, 153, 0.3);
@@ -160,6 +167,7 @@
   --fv-color-positive: #84cc16;
   --fv-color-warning: #f59e0b;
   --fv-color-border: #f59e0b;
+  --fv-color-brand-button: #a34909;
   --fv-color-brand: #f59e0b;
   --fv-color-nav-icon: #fef08a;
   --fv-shadow-low: 0 4px 6px -1px rgba(245, 158, 11, 0.3);
@@ -173,6 +181,7 @@
   --fv-color-positive: #34d399;
   --fv-color-warning: #fbbf24;
   --fv-color-border: #6366f1;
+  --fv-color-brand-button: #7642dc;
   --fv-color-brand: #8b5cf6;
   --fv-color-nav-icon: #e9d5ff;
   --fv-shadow-low: 0 0 15px rgba(139, 92, 246, 0.4);

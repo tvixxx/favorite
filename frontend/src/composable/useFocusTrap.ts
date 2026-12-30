@@ -58,9 +58,13 @@ export function useFocusTrap(
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
 
-    if (!active || !container.value.contains(active)) {
+    if (
+      !active ||
+      active === container.value ||
+      !container.value.contains(active)
+    ) {
       e.preventDefault();
-      first.focus();
+      (e.shiftKey ? last : first).focus();
     } else if (e.shiftKey && active === first) {
       e.preventDefault();
       last.focus();
@@ -83,6 +87,14 @@ export function useFocusTrap(
     return wasTop;
   }
 
+  function restoreFocus(): void {
+    if (stop() && previousFocus?.isConnected) {
+      previousFocus.focus({ preventScroll: true });
+    }
+
+    previousFocus = null;
+  }
+
   watch(
     isOpen,
     (open) => {
@@ -90,13 +102,10 @@ export function useFocusTrap(
         previousFocus = document.activeElement as HTMLElement | null;
         if (!stack.length) window.addEventListener("keydown", handleKeydown);
         stack.push(onKeydown);
-      } else if (stop()) {
-        // The closing transition still holds the scroll lock.
-        previousFocus?.focus({ preventScroll: true });
-      }
+      } else restoreFocus();
     },
     { immediate: true }
   );
 
-  onBeforeUnmount(stop);
+  onBeforeUnmount(restoreFocus);
 }

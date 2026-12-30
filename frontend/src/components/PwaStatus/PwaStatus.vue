@@ -5,6 +5,8 @@ import { useRegisterSW } from "virtual:pwa-register/vue";
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 
+defineProps<{ localOffline?: boolean }>();
+
 const online = useOnline();
 const confirmOpen = ref(false);
 
@@ -113,7 +115,7 @@ onScopeDispose(() => {
 
 <template>
   <aside
-    v-if="!online || needRefresh || loadFailed"
+    v-if="online ? needRefresh || loadFailed : !localOffline"
     class="pwa-status"
     :role="loadFailed ? 'alert' : 'status'"
   >

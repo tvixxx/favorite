@@ -110,7 +110,7 @@ const actorInitials = (name: string): string =>
     "
     @click="actorsExpanded = !actorsExpanded"
   >
-    {{ actorsExpanded ? "Свернуть" : `Показать всех · ${actors.length}` }}
+    {{ actorsExpanded ? "Свернуть" : `Показать всех (${actors.length})` }}
     <BaseIcon
       :name="actorsExpanded ? 'ph:caret-up' : 'ph:caret-down'"
       :width="18"

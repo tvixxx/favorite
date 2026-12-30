@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from "vue";
+import { computed, onScopeDispose, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useOnline } from "@vueuse/core";
 import NavigationLinks from "@/components/NavigationLinks/NavigationLinks.vue";
@@ -45,6 +45,27 @@ async function retryAuth(): Promise<void> {
     // Экран повторной попытки остаётся видимым, данные форм не перезагружаем.
   }
 }
+
+async function syncSession(event: StorageEvent): Promise<void> {
+  if (!store.syncExternalSession(event)) return;
+
+  if (!event.newValue) {
+    if (route.meta.requiresAuth) {
+      await router.replace({
+        path: "/login",
+        query: { redirect: route.fullPath },
+      });
+    }
+
+    return;
+  }
+
+  if (route.meta.guest) await retryAuth();
+  else await store.fetchUser().catch(() => undefined);
+}
+
+window.addEventListener("storage", syncSession);
+onScopeDispose(() => window.removeEventListener("storage", syncSession));
 
 watch(online, (connected) => {
   if (connected && store.authUnavailable) {
@@ -126,7 +147,11 @@ useHotThemeKeys();
 <template>
   <ConfigProvider :theme="themeConfig">
     <NavigationLinks v-if="showNavMenu" />
-    <PwaStatus />
+    <PwaStatus
+      :local-offline="
+        !!route.meta?.leaderboardHero && showNavMenu && !store.authUnavailable
+      "
+    />
 
     <OnboardingModal
       v-if="store.userData?.id && !isGuestRoute"
@@ -151,7 +176,7 @@ useHotThemeKeys();
         ]"
       />
       <Suspense v-else>
-        <router-view />
+        <router-view v-if="!route.meta.requiresAuth || store.isLoggedIn" />
         <template #fallback>
           <div class="app-suspense-fallback">
             <AppSpinner :size="32" />
