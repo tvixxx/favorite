@@ -74,6 +74,7 @@ const groups = computed(() => {
             v-if="!compact"
             type="button"
             class="diary-entry__title"
+            :title="entry.movie.title"
             @click="emit('openMovie', entry.movie.id)"
           >
             {{ entry.movie.title }}
@@ -204,7 +205,11 @@ const groups = computed(() => {
   }
 
   &__title {
-    display: block;
+    max-width: 100%;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
     padding: 0;
     background: none;
     border: 0;

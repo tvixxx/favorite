@@ -107,6 +107,21 @@ async function setup(
 }
 
 describe("Переходы в общение", () => {
+  it("отбирает непрочитанные диалоги вместе с поиском и сбрасывает оба фильтра", async () => {
+    const { wrapper, chat } = await setup("/chat", false);
+
+    expect(chat.openChat).toHaveBeenCalledExactlyOnceWith("me", "first");
+    chat.openChat.mockClear();
+    await wrapper.findAll(".section-tabs button")[1].trigger("click");
+    expect(wrapper.findAll(".conversation-item")).toHaveLength(1);
+    expect(wrapper.get(".conversation-item").text()).toContain("second");
+    await wrapper.get('input[aria-label="Поиск по имени"]').setValue("first");
+    expect(wrapper.findAll(".conversation-item")).toHaveLength(0);
+    await wrapper.get(".not-found button").trigger("click");
+    expect(wrapper.findAll(".conversation-item")).toHaveLength(2);
+    expect(chat.openChat).not.toHaveBeenCalled();
+  });
+
   it("фоновое обновление после прочтения не скрывает загруженный список шиммером", async () => {
     const { wrapper, chat } = await setup();
 

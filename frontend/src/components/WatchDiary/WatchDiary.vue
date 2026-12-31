@@ -66,8 +66,27 @@ const period = ref<string | undefined>(
 );
 const search = ref(""),
   debouncedSearch = ref(""),
-  rewatches = ref(false),
+  rewatchFilter = ref<boolean>(),
   page = ref(1);
+const summary = shallowRef<DiaryStats>();
+const kinds = computed(() => {
+  const stats = summary.value;
+
+  return [
+    { label: "Все записи", value: undefined, count: stats?.entries },
+    {
+      label: "Впервые",
+      value: false,
+      count: stats ? stats.entries - stats.rewatches : undefined,
+    },
+    { label: "Пересмотры", value: true, count: stats?.rewatches },
+  ];
+});
+
+watch([period, debouncedSearch], () => {
+  summary.value = undefined;
+});
+
 const items = ref<DiaryEntry[]>([]),
   total = ref(0),
   loading = ref(false),
@@ -131,7 +150,7 @@ async function load(): Promise<void> {
         offset: props.compact ? 0 : (page.value - 1) * 20,
         movieId: effectiveMovieId.value,
         q: debouncedSearch.value || undefined,
-        isRewatch: rewatches.value || undefined,
+        isRewatch: rewatchFilter.value,
         ...(props.compact ? {} : diaryMonthRange(period.value ?? "")),
       },
       readController.signal
@@ -141,6 +160,7 @@ async function load(): Promise<void> {
     items.value = result.items;
     total.value = result.total;
     today.value = result.today;
+    if (rewatchFilter.value === undefined) summary.value = result.stats;
     emit("stats", result.stats);
   } catch (error) {
     if (current()) {
@@ -248,7 +268,7 @@ async function save(submission: {
     if (!props.compact) {
       period.value = result.entry.viewedOn.slice(0, 7);
       page.value = 1;
-      rewatches.value = false;
+      rewatchFilter.value = undefined;
       search.value = "";
       debouncedSearch.value = "";
     }
@@ -289,6 +309,7 @@ async function confirmRemove(): Promise<void> {
     );
 
     if (!current()) return;
+    summary.value = undefined;
     deleteOpen.value = false;
     if (page.value > 1 && items.value.length === 1) page.value--;
     else await load();
@@ -304,6 +325,7 @@ async function confirmRemove(): Promise<void> {
 }
 
 function resetSession(): void {
+  summary.value = undefined;
   readGuard.invalidate();
   movieGuard.invalidate();
   mutationGuard.invalidate();
@@ -334,7 +356,7 @@ watch(
   { immediate: true, flush: "sync" }
 );
 
-watch([period, rewatches, debouncedSearch], () => {
+watch([period, rewatchFilter, debouncedSearch], () => {
   if (page.value !== 1) page.value = 1;
   else void load();
 });
@@ -378,6 +400,28 @@ onBeforeUnmount(resetSession);
         <p>Записей в дневнике: {{ total }}</p>
       </div>
       <div v-else class="watch-diary__filters">
+        <div
+          role="group"
+          aria-label="Тип просмотра"
+          class="diary-kinds section-tabs"
+        >
+          <button
+            v-for="kind in kinds"
+            :key="kind.label"
+            :aria-label="kind.label"
+            type="button"
+            :aria-pressed="rewatchFilter === kind.value"
+            @click="rewatchFilter = kind.value"
+          >
+            {{ kind.label }}
+            <span
+              v-if="kind.count != null"
+              class="section-count"
+              :title="String(kind.count)"
+              >{{ kind.count.toLocaleString("ru-RU") }}</span
+            >
+          </button>
+        </div>
         <ADatePicker
           v-model:value="period"
           class="diary-date-picker"
@@ -407,16 +451,6 @@ onBeforeUnmount(resetSession);
             </button>
           </template>
         </ADatePicker>
-        <AButton
-          :class="{ 'watch-diary__active': rewatches }"
-          :aria-pressed="rewatches"
-          @click="rewatches = !rewatches"
-          ><BaseIcon
-            name="ph:arrows-clockwise"
-            :width="18"
-            :height="18"
-          />Пересмотры</AButton
-        >
         <AInput
           v-model:value="search"
           aria-label="Поиск по дневнику"
@@ -552,6 +586,74 @@ onBeforeUnmount(resetSession);
   border-radius: var(--fv-radius-lg);
   box-shadow: var(--fv-shadow-card);
 
+  &:not(.watch-diary_compact) {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    .watch-diary__toolbar {
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--fv-color-border);
+    }
+    .watch-diary__filters :deep(.ant-input-affix-wrapper),
+    .watch-diary__filters :deep(.ant-picker) {
+      background-color: var(--fv-color-bg-primary) !important;
+      border-radius: 12px;
+    }
+    .watch-diary__filters :deep(.ant-input-affix-wrapper input) {
+      background: none;
+    }
+    .diary-kinds {
+      max-width: 100%;
+      margin-right: auto;
+      gap: 14px;
+    }
+    .diary-kinds button {
+      padding: 0;
+    }
+    .section-count {
+      background: var(--fv-color-bg-primary);
+      padding: 3px 6px;
+      border-radius: 7px;
+    }
+    button[aria-pressed="true"] .section-count {
+      background: var(--fv-color-brand-button);
+      color: white;
+    }
+    @include mediaMax(1120px) {
+      .diary-kinds {
+        flex-basis: 100%;
+      }
+      .watch-diary__filters :deep(.ant-input-affix-wrapper) {
+        flex: 1;
+        min-width: 160px;
+      }
+    }
+    @include mediaMax(767px) {
+      .watch-diary__filters {
+        flex: 1 1 100%;
+      }
+    }
+    @include mediaMax(480px) {
+      .diary-kinds {
+        gap: 10px;
+        justify-content: space-between;
+      }
+      .diary-kinds button {
+        gap: 3px;
+      }
+      .diary-kinds button:not([aria-pressed="true"]) .section-count {
+        display: none;
+      }
+      .watch-diary__filters :deep(.ant-picker) {
+        width: 100%;
+      }
+    }
+    @include mediaMax(355px) {
+      .diary-kinds button .section-count {
+        display: none;
+      }
+    }
+  }
   &__toolbar {
     display: flex;
     align-items: center;
@@ -586,18 +688,13 @@ onBeforeUnmount(resetSession);
   }
 
   &__filters :deep(.ant-input-affix-wrapper) {
-    width: 220px;
+    width: min(270px, 100%);
     min-height: 44px;
   }
 
   &__toolbar > :deep(.ant-btn) {
+    max-width: 100%;
     flex: none;
-  }
-
-  &__toolbar :deep(.watch-diary__active) {
-    color: var(--fv-color-accent);
-    background: var(--fv-color-accent-soft);
-    border-color: var(--fv-color-accent);
   }
 
   &__heading p {
@@ -714,6 +811,75 @@ onBeforeUnmount(resetSession);
 
     &__privacy {
       font-size: 12px;
+    }
+  }
+}
+</style>
+
+<style lang="scss">
+.diary-date-picker {
+  .ant-picker-input {
+    gap: 8px;
+  }
+
+  .ant-picker-suffix {
+    align-items: center;
+    margin-inline-start: 0;
+    gap: 8px;
+    color: var(--fv-color-text-tertiary);
+
+    > :not(:last-child) {
+      margin-inline-end: 0;
+    }
+  }
+}
+
+.diary-field-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  background: transparent;
+  color: var(--fv-color-text-secondary);
+  border-radius: 6px;
+
+  &:hover:not(:disabled) {
+    background: var(--fv-color-accent-soft);
+    color: var(--fv-color-accent);
+  }
+}
+
+.diary-calendar-popup {
+  font-family: var(--fv-font-ui);
+
+  .ant-picker-panel-container {
+    border: 1px solid var(--fv-color-border);
+    border-radius: var(--fv-radius-md);
+    box-shadow: var(--fv-shadow-card);
+  }
+
+  .ant-picker-header button {
+    font-family: inherit;
+  }
+
+  .ant-picker-today-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: var(--fv-radius-control);
+    color: var(--fv-color-accent);
+    text-decoration: none;
+
+    &:hover {
+      background: var(--fv-color-accent-soft);
     }
   }
 }

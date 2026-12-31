@@ -79,16 +79,19 @@ defineExpose({ focusLetter });
           >
             <ActorFace :actor="person" :no-photos="noPhotos" />
             <span class="copy"
-              >{{ person.name
-              }}<small
+              ><span :title="person.name">{{ person.name }}</span
+              ><small
+                :title="person.originalName"
                 v-if="
                   person.originalName && person.originalName !== person.name
                 "
                 >{{ person.originalName }}</small
               >
-              <small v-else-if="person.movies?.length">{{
-                person.movies[0].title
-              }}</small></span
+              <small
+                v-else-if="person.movies?.length"
+                :title="person.movies[0].title"
+                >{{ person.movies[0].title }}</small
+              ></span
             >
             <BaseIcon
               :name="person.isFavorite ? 'ph:heart-fill' : 'ph:caret-right'"
@@ -172,6 +175,13 @@ button:hover {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.copy > span,
+.copy small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 small {
   display: block;

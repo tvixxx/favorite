@@ -21,6 +21,7 @@ import { getUserPreference } from "@/utils/userPreferences";
 
 const { enabled: feedbackEnabled } = useFeedbackAvailability();
 
+const cinema = defineModel<boolean>("cinema", { default: false });
 const router = useRouter();
 const route = useRoute();
 const store = useMainStore();
@@ -259,6 +260,18 @@ const handleMarkAllRead = async () => {
       </nav>
 
       <div class="topbar__actions">
+        <button
+          type="button"
+          class="topbar__cinema"
+          :aria-pressed="cinema"
+          aria-label="Кинозал"
+          :title="cinema ? 'Выключить кинозал (Esc)' : 'Включить кинозал (K)'"
+          @click="cinema = !cinema"
+        >
+          <BaseIcon name="ph:lightbulb" :width="19" :height="19" /><span
+            >Кинозал</span
+          >
+        </button>
         <!-- Колокольчик уведомлений — логика notificationsStore без изменений -->
         <a-dropdown
           v-model:open="notificationsOpen"
@@ -518,6 +531,13 @@ const handleMarkAllRead = async () => {
 @use "../../styles/media" as *;
 @use "@/styles/scrollbar" as *;
 
+@mixin compact-cinema {
+  width: 40px;
+  padding: 0;
+  span {
+    display: none;
+  }
+}
 .topbar {
   position: sticky;
   top: 0;
@@ -623,6 +643,38 @@ const handleMarkAllRead = async () => {
     margin-left: auto;
   }
 
+  &__cinema {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    gap: 7px;
+    min-height: 40px;
+    padding: 0 14px;
+    color: var(--fv-color-text-primary);
+    background: var(--fv-color-bg-primary);
+    border-radius: 24px;
+    border: 1px solid var(--fv-color-border);
+    cursor: pointer;
+    font: 500 14px var(--fv-font-ui);
+    &:hover {
+      border-color: var(--fv-color-brand);
+    }
+    &[aria-pressed="true"] {
+      background: #ffe5b9;
+      color: #3a261c;
+      border-color: #fff1d2;
+      box-shadow: 0 0 24px #ffad5255;
+    }
+    @include mediaMax(374px) {
+      @include compact-cinema;
+    }
+    @include mediaMin(769px) {
+      @include mediaMax(980px) {
+        @include compact-cinema;
+      }
+    }
+  }
   &__icon-btn {
     position: relative;
     display: inline-flex;
@@ -1008,6 +1060,59 @@ const handleMarkAllRead = async () => {
 
   .topbar__burger {
     display: inline-flex;
+  }
+}
+@include mediaMin(769px) {
+  @include mediaMax(960px) {
+    .topbar__inner {
+      gap: 12px;
+      padding: 0 16px;
+    }
+    .topbar__nav {
+      gap: 10px;
+    }
+    .topbar__actions {
+      gap: 4px;
+    }
+  }
+}
+@include mediaMin(375px) {
+  @include mediaMax(450px) {
+    .topbar__cinema {
+      padding-inline: 9px;
+      gap: 4px;
+      font-size: 13px;
+    }
+  }
+}
+@include mediaMax(450px) {
+  .topbar__inner {
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .topbar__actions {
+    gap: 1px;
+  }
+  .topbar__logo {
+    gap: 6px;
+    font-size: 16px;
+  }
+  .topbar__logo-mark {
+    width: 29px;
+    height: 29px;
+  }
+}
+@include mediaMax(350px) {
+  .topbar__inner {
+    padding: 0 8px;
+  }
+  .topbar__burger,
+  .topbar__cinema,
+  .topbar__icon-btn {
+    width: 36px;
+  }
+  .topbar__actions {
+    gap: 0;
   }
 }
 </style>

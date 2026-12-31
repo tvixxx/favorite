@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { useRouter } from "vue-router";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { movieCardMeta, movieCardTitle, PLURAL, pluralize } from "@/utils";
+import { movieCardMeta, movieCardTitle } from "@/utils";
 import { FALLBACK_IMAGE_URL } from "@/constants/movies";
 import { useMainStore } from "@/state/state";
 import { message } from "ant-design-vue";
@@ -178,9 +178,6 @@ const showMore = async (): Promise<void> => {
 
 const totalFavorites = computed(() => userMoviesStore.totalCount);
 
-const favoritesSubtitle = computed(
-  () => `${pluralize(totalFavorites.value, PLURAL.title)} отмечено сердечком`
-);
 const hasFilteredResults = computed(() => favoritesForView.value.length > 0);
 
 const showSkeleton = computed(
@@ -296,28 +293,32 @@ onBeforeUnmount(grid.leave);
 
 <template>
   <section class="favorites">
-    <HeroHeader
-      title="Любимое кино"
-      :subtitle="favoritesSubtitle"
-      badge-text="Избранное"
-      icon-name="ph:heart-fill"
-      icon-tone="negative"
-    />
-
     <div class="favorites__content">
-      <div class="favorites__kinds" role="group" aria-label="Тип произведения">
-        <button
-          v-for="tab in KIND_TABS"
-          :key="tab.key"
-          type="button"
-          class="favorites__kind"
-          :class="{ 'favorites__kind--active': activeKind === tab.key }"
-          @click="setKind(tab.key)"
+      <HeroHeader
+        section="favorites"
+        title="Любимое кино"
+        :count="
+          userMoviesStore.isError || showSkeleton ? undefined : totalFavorites
+        "
+      >
+        <div
+          class="favorites__kinds section-nav"
+          role="group"
+          aria-label="Тип произведения"
         >
-          {{ tab.label }}
-        </button>
-      </div>
-
+          <button
+            v-for="tab in KIND_TABS"
+            :key="tab.key"
+            type="button"
+            class="favorites__kind section-tab"
+            :aria-pressed="activeKind === tab.key"
+            :class="{ 'favorites__kind--active': activeKind === tab.key }"
+            @click="setKind(tab.key)"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+      </HeroHeader>
       <CollectionFiltersBar
         :filters="localFilters"
         :search-query="userMoviesStore.searchQuery"
@@ -387,50 +388,19 @@ onBeforeUnmount(grid.leave);
   @include pageShell(4rem);
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  padding-top: 28px;
+  @include mediaMax($tablet) {
+    padding-top: 18px;
+  }
 
   &__content {
+    gap: 14px;
     @include pageContentContainer;
   }
 
   &__section {
-    margin-top: 2rem;
+    margin-top: 0;
     width: 100%;
-  }
-
-  &__kinds {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 4px;
-    overflow-x: auto;
-
-    @include hideScrollbar();
-  }
-
-  &__kind {
-    flex-shrink: 0;
-    height: 40px;
-    padding: 0 18px;
-    border: 1px solid var(--fv-color-border);
-    border-radius: 999px;
-    background: var(--fv-color-bg-primary);
-    color: var(--fv-color-text-primary);
-    font: inherit;
-    font-size: 15px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background var(--fv-motion-fast) var(--fv-ease),
-      color var(--fv-motion-fast) var(--fv-ease);
-
-    &:hover:not(&--active) {
-      background: var(--fv-color-bg-secondary);
-    }
-
-    &--active {
-      background: var(--fv-color-text-primary);
-      border-color: transparent;
-      color: var(--fv-color-bg-primary);
-    }
   }
 
   &__refresh {
@@ -446,6 +416,7 @@ onBeforeUnmount(grid.leave);
 
   &__grid {
     @include cardsGrid;
+    margin-top: 8px;
   }
 
   &__loading {

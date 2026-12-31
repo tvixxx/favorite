@@ -12,7 +12,8 @@ import SkeletonBar from "@/components/Skeleton/SkeletonBar.vue";
 import { useMinLoading } from "@/components/Skeleton/useMinLoading";
 import { friendlyRequestError } from "@/utils/friendlyError";
 import { avatarGradient, avatarLetter } from "@/composable/useAvatarGradient";
-import { Button, Input, message } from "ant-design-vue";
+import HeroHeader from "@/components/HeroHeader/HeroHeader.vue";
+import { message } from "ant-design-vue";
 
 const router = useRouter();
 const route = useRoute();
@@ -148,40 +149,58 @@ onMounted(loadAll);
 
 <template>
   <div class="friends-page">
-    <SocialHubTabs :unread-count="chatStore.totalUnreadCount" />
-
-    <!-- Hero (эталон: карточка — текст слева, поиск + «Добавить» справа) -->
-    <div class="friends-page__hero-card">
-      <div class="friends-page__hero-text">
-        <p class="friends-page__eyebrow">Сообщество</p>
-        <h1 class="friends-page__title">Друзья</h1>
-        <p class="friends-page__subtitle">
-          Управляйте друзьями, запросами и подписками
-        </p>
-      </div>
-      <div class="friends-page__hero-aside">
-        <Input
-          v-model:value="searchQuery"
-          class="friends-page__hero-search"
-          placeholder="Поиск среди друзей"
-        >
-          <template #prefix>
-            <BaseIcon name="ph:magnifying-glass" :width="18" :height="18" />
-          </template>
-        </Input>
-        <Button
-          type="primary"
-          size="large"
-          class="friends-page__add-btn"
+    <HeroHeader
+      section="friends"
+      title="Друзья"
+      :count="friendsStore.stats?.friendsCount"
+    >
+      <SocialHubTabs :unread-count="chatStore.totalUnreadCount" />
+      <template #action>
+        <button
+          type="button"
+          class="hero-action friends-page__add-btn"
           data-tour="friends-add-btn"
+          aria-label="Добавить друга"
+          title="Добавить друга"
           @click="openAddModal"
         >
-          <BaseIcon name="ph:user-plus" :width="18" :height="18" />
-          Добавить друга
-        </Button>
+          <BaseIcon name="ph:user-plus" /><span>Добавить друга</span>
+        </button>
+      </template>
+    </HeroHeader>
+    <div class="focus-tools">
+      <div class="friends-tabs section-tabs" role="tablist">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          type="button"
+          role="tab"
+          class="friends-tabs__btn"
+          :class="{ 'friends-tabs__btn--active': activeTab === tab.key }"
+          :aria-selected="activeTab === tab.key"
+          @click="activeTab = tab.key"
+        >
+          {{ tab.label }}
+          <span
+            v-if="friendsStore.stats && !friendsStore.isError"
+            class="friends-tabs__count section-count"
+            :title="tab.count.toLocaleString('ru-RU')"
+            >{{ tab.count.toLocaleString("ru-RU") }}</span
+          >
+        </button>
       </div>
-    </div>
 
+      <label v-if="activeTab === 'friends'" class="section-search">
+        <BaseIcon name="ph:magnifying-glass" />
+        <input
+          v-model="searchQuery"
+          type="search"
+          maxlength="200"
+          placeholder="Поиск среди друзей"
+          aria-label="Поиск среди друзей"
+        />
+      </label>
+    </div>
     <StateBlock
       v-if="friendsStore.isError"
       class="friends-page__state"
@@ -212,22 +231,6 @@ onMounted(loadAll);
     </div>
 
     <template v-else>
-      <div class="friends-tabs" role="tablist">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          type="button"
-          role="tab"
-          class="friends-tabs__btn"
-          :class="{ 'friends-tabs__btn--active': activeTab === tab.key }"
-          :aria-selected="activeTab === tab.key"
-          @click="activeTab = tab.key"
-        >
-          {{ tab.label }}
-          <span class="friends-tabs__count">{{ tab.count }}</span>
-        </button>
-      </div>
-
       <div v-if="activeTab === 'friends'" class="friends-panel">
         <div v-if="filteredFriends.length > 0" class="user-grid">
           <div
@@ -247,7 +250,9 @@ onMounted(loadAll);
               />
             </div>
             <div class="user-card__info">
-              <span class="user-card__name">{{ item.friend.fullName }}</span>
+              <span class="user-card__name" :title="item.friend.fullName">{{
+                item.friend.fullName
+              }}</span>
               <span class="user-card__meta">{{ item.friend.email }}</span>
             </div>
             <div class="user-card__actions">
@@ -307,7 +312,9 @@ onMounted(loadAll);
               {{ avatarLetter(item.requester.fullName) }}
             </div>
             <div class="user-card__info">
-              <span class="user-card__name">{{ item.requester.fullName }}</span>
+              <span class="user-card__name" :title="item.requester.fullName">{{
+                item.requester.fullName
+              }}</span>
               <span class="user-card__meta">Хочет добавить вас в друзья</span>
             </div>
             <div class="user-card__actions">
@@ -353,7 +360,7 @@ onMounted(loadAll);
               />
             </div>
             <div class="user-card__info">
-              <span class="user-card__name">{{
+              <span class="user-card__name" :title="item.subscriber.fullName">{{
                 item.subscriber.fullName
               }}</span>
               <span class="user-card__meta">{{
@@ -401,9 +408,11 @@ onMounted(loadAll);
               />
             </div>
             <div class="user-card__info">
-              <span class="user-card__name">{{
-                item.subscribedTo.fullName
-              }}</span>
+              <span
+                class="user-card__name"
+                :title="item.subscribedTo.fullName"
+                >{{ item.subscribedTo.fullName }}</span
+              >
               <span class="user-card__meta">{{
                 item.subscribedTo.username || "Подписка"
               }}</span>
@@ -455,117 +464,17 @@ onMounted(loadAll);
 .friends-page {
   width: 100%;
   min-width: 0;
-  padding: 2rem;
+  padding: 28px var(--fv-layout-gutter);
   max-width: 1200px;
   margin: 0 auto;
 
-  @include mediaMax(640px) {
-    padding: 24px var(--fv-gutter-mobile);
+  @include mediaMax(768px) {
+    padding: 18px var(--fv-gutter-mobile);
   }
 
-  // Hero-карточка эталона: текст слева (flex:1), поиск + «Добавить» справа
-  &__hero-card {
-    display: flex;
-    align-items: center;
-    gap: 24px;
-    flex-wrap: wrap;
-    padding: 1.75rem 2rem;
-    margin-bottom: 1.5rem;
-    background: var(--fv-color-bg-primary);
-    border: 1px solid var(--fv-color-border);
-    border-radius: var(--fv-radius-lg);
-    box-shadow: var(--fv-shadow-low);
-
-    @include mediaMax(640px) {
-      padding: 24px 20px;
-    }
+  .focus-tools {
+    margin-bottom: 22px;
   }
-
-  &__hero-text {
-    flex: 1 1 260px;
-    min-width: 0;
-  }
-
-  &__eyebrow {
-    margin: 0 0 8px;
-    font-family: var(--fv-font-display);
-    font-size: 0.72rem;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--fv-color-text-tertiary);
-  }
-
-  &__title {
-    margin: 0;
-    font-family: var(--fv-font-display);
-    font-size: clamp(1.6rem, 3.5vw, 2.2rem);
-    font-weight: 500;
-    line-height: 1.15;
-    letter-spacing: -0.02em;
-    color: var(--fv-color-text-primary);
-  }
-
-  &__subtitle {
-    margin: 8px 0 0;
-    font-size: clamp(0.95rem, 2vw, 1.05rem);
-    color: var(--fv-color-text-secondary);
-  }
-
-  &__hero-aside {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-shrink: 0;
-
-    @include mediaMax(640px) {
-      width: 100%;
-      flex-direction: column;
-      align-items: stretch;
-    }
-  }
-
-  &__hero-search {
-    width: 260px;
-    max-width: 100%;
-
-    @include mediaMax(640px) {
-      flex: none;
-      width: 100%;
-      min-width: 0;
-    }
-
-    // здесь только размеры и иконка-префикс
-    &.ant-input-affix-wrapper {
-      height: 44px;
-      padding: 0 16px;
-    }
-
-    :deep(.ant-input-prefix) {
-      margin-inline-end: 10px;
-      font-size: 18px;
-      color: var(--fv-color-text-tertiary);
-    }
-
-    :deep(.ant-input) {
-      font-size: 0.95rem;
-    }
-  }
-
-  &__add-btn {
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
-    gap: 8px;
-    white-space: nowrap;
-
-    @include mediaMax(640px) {
-      flex-shrink: 0;
-      width: 100%;
-      justify-content: center;
-    }
-  }
-
   &__tabs {
     background: var(--fv-color-bg-primary);
     border-radius: 16px;
@@ -576,58 +485,6 @@ onMounted(loadAll);
   // Скелетон табов держит ту же обёртку, что и раньше
   &__panel-gap {
     margin-top: 22px;
-  }
-}
-
-/* Табы друзей: голый ряд с подчёркиванием активного (эталон), не карточка */
-.friends-tabs {
-  display: flex;
-  min-width: 0;
-  gap: 22px;
-  margin-bottom: 22px;
-  border-bottom: 1px solid var(--fv-color-border);
-  overflow-x: auto;
-
-  @include hideScrollbar();
-
-  @include mediaMax(640px) {
-    @include edgeScrollContainer;
-  }
-
-  &__btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-    height: 44px;
-    padding: 0 2px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: none;
-    font: inherit;
-    font-size: 15px;
-    color: var(--fv-color-text-secondary);
-    cursor: pointer;
-    transition: color var(--fv-motion-fast) var(--fv-ease);
-
-    &:hover {
-      color: var(--fv-color-text-primary);
-    }
-
-    &--active {
-      color: var(--fv-color-text-primary);
-      font-weight: 500;
-      border-bottom-color: var(--fv-color-brand);
-    }
-  }
-
-  &__count {
-    padding: 1px 8px;
-    border-radius: 999px;
-    background: var(--fv-color-bg-secondary);
-    color: var(--fv-color-text-secondary);
-    font-size: 12px;
-    font-weight: 500;
   }
 }
 

@@ -39,7 +39,7 @@ const genres = computed(() =>
         />
       </div>
       <div class="main">
-        <h3>{{ row.title }}</h3>
+        <h3 :title="row.title">{{ row.title }}</h3>
         <p class="meta">
           <span v-if="row.publishDate">{{ formatYear(row.publishDate) }}</span
           ><span>{{ contentTypeLabel(row) }}</span>
@@ -93,6 +93,10 @@ const genres = computed(() =>
   overflow: hidden;
 }
 .main h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   margin: 0;
   color: inherit;
   font: 700 24px/1.2 var(--fv-font-display);

@@ -83,9 +83,9 @@ const emit = defineEmits<{ open: [user: LeaderboardUserRow] }>();
         }}</template>
         <SkeletonBar v-else width="100%" height="14px" />
       </span>
-      <span class="score">
+      <span class="score" :title="user ? points(user.totalScore) : undefined">
         <template v-if="user"
-          >{{ formatCount(user.totalScore) }}
+          ><b>{{ formatCount(user.totalScore) }}</b>
           <span>{{ pluralForm(user.totalScore, PLURAL.point) }}</span></template
         >
         <SkeletonBar v-else width="100%" height="18px" />
@@ -238,6 +238,25 @@ const emit = defineEmits<{ open: [user: LeaderboardUserRow] }>();
 .champ:hover:not(:disabled) .name {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.score,
+.stats {
+  max-width: 100%;
+  min-width: 0;
+}
+.score b + span {
+  @include mediaMin(701px) {
+    margin-inline-start: 0.25em;
+  }
+}
+.score b,
+.stats > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 .score {
   font: 700 23px/1.2 var(--fv-font-display);

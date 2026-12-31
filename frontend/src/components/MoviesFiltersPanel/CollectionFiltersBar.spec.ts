@@ -6,6 +6,52 @@ import { WatchStatus } from "@/stores";
 describe("Поиск в коллекции", () => {
   afterEach(() => vi.useRealTimers());
 
+  it("сохраняет три счётчика статусов при загрузке и ошибке без фиктивных нулей", async () => {
+    const view = mount(CollectionFiltersBar, {
+      props: { searchHandler: vi.fn(), stats: null },
+      global: {
+        stubs: { BaseIcon: true, FiltersSheet: true, FiltersActiveTags: true },
+      },
+    });
+
+    try {
+      const counters = () =>
+        view.findAll(".collection-filters__status .section-count").slice(1);
+
+      expect(counters()).toHaveLength(3);
+      expect(
+        counters().every((c) => c.attributes("aria-hidden") === "true")
+      ).toBe(true);
+
+      expect(counters().map((c) => c.text())).toEqual(["—", "—", "—"]);
+      await view.setProps({
+        stats: {
+          totalMovies: 48,
+          totalCompleted: 32,
+          totalWatching: 4,
+          totalSeeLater: 12,
+        },
+      });
+
+      expect(counters().map((c) => c.text())).toEqual(["4", "12", "32"]);
+      expect(counters().every((c) => !c.attributes("aria-hidden"))).toBe(true);
+      await view.setProps({ stats: null });
+      expect(counters().map((c) => c.text())).toEqual(["—", "—", "—"]);
+      await view.setProps({
+        stats: {
+          totalMovies: 0,
+          totalCompleted: 0,
+          totalWatching: 0,
+          totalSeeLater: 0,
+        },
+      });
+
+      expect(counters().map((c) => c.text())).toEqual(["0", "0", "0"]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("показывает и снимает формат, пришедший из профиля", async () => {
     const wrapper = mount(CollectionFiltersBar, {
       props: {

@@ -412,46 +412,69 @@ watch(
     />
 
     <template v-else>
-      <div class="my-lists-page__labels-bar">
-        <label class="lists-search"
-          ><BaseIcon name="ph:magnifying-glass" :width="18" :height="18" />
-          <input
-            v-model="search"
-            type="search"
-            :aria-label="columns ? 'Найти список' : 'Список или фильм'"
-            :placeholder="columns ? 'Найти список' : 'Список или фильм'"
-            maxlength="200"
-        /></label>
-        <button
+      <div class="my-lists-page__labels-bar section-tools">
+        <div
           v-if="allLabels.length"
-          type="button"
-          class="my-lists-page__label-chip"
-          :class="{ 'my-lists-page__label-chip--active': !activeLabelFilter }"
-          @click="activeLabelFilter = null"
+          class="section-tabs"
+          aria-label="Метки"
+          role="group"
         >
-          Все
-        </button>
-        <button
-          v-for="label in allLabels"
-          :key="`filter-${label}`"
-          type="button"
-          class="my-lists-page__label-chip"
-          :class="{
-            'my-lists-page__label-chip--active': activeLabelFilter === label,
-          }"
-          @click="setLabelFilter(label)"
-        >
-          {{ label }}
-        </button>
+          <button
+            :aria-pressed="!activeLabelFilter"
+            type="button"
+            class="my-lists-page__label-chip"
+            :class="{ 'my-lists-page__label-chip--active': !activeLabelFilter }"
+            @click="activeLabelFilter = null"
+          >
+            Все
+          </button>
+          <button
+            v-for="label in allLabels"
+            :key="`filter-${label}`"
+            :title="label"
+            :aria-pressed="activeLabelFilter === label"
+            type="button"
+            class="my-lists-page__label-chip"
+            :class="{
+              'my-lists-page__label-chip--active': activeLabelFilter === label,
+            }"
+            @click="setLabelFilter(label)"
+          >
+            <span>{{ label }}</span>
+          </button>
 
-        <button
-          v-if="activeLabelFilter"
-          type="button"
-          class="my-lists-page__labels-reset"
-          @click="activeLabelFilter = null"
-        >
-          Сбросить
-        </button>
+          <button
+            v-if="activeLabelFilter"
+            type="button"
+            class="my-lists-page__labels-reset"
+            @click="activeLabelFilter = null"
+          >
+            Сбросить
+          </button>
+        </div>
+        <div class="section-fields">
+          <label class="lists-search section-search"
+            ><BaseIcon name="ph:magnifying-glass" :width="18" :height="18" />
+            <input
+              v-model="search"
+              type="search"
+              :aria-label="columns ? 'Найти список' : 'Список или фильм'"
+              :placeholder="columns ? 'Найти список' : 'Список или фильм'"
+              maxlength="200"
+          /></label>
+
+          <button
+            type="button"
+            class="section-primary"
+            aria-label="Новый список"
+            title="Новый список"
+            @click="openCreateForm"
+          >
+            <BaseIcon name="ph:plus-bold" :width="18" :height="18" /><span
+              >Новый список</span
+            >
+          </button>
+        </div>
       </div>
       <p v-if="searchFailed" role="alert">
         Не удалось проверить названия произведений. Показаны совпадения по
@@ -495,8 +518,10 @@ watch(
               :height="24"
               :style="{ color: list.color || 'var(--fv-color-brand)' }"
             />
-            <span>{{ list.name }}</span
-            ><small>{{ list._count.items }}</small>
+            <span :title="list.name">{{ list.name }}</span
+            ><small :title="String(list._count.items)">{{
+              list._count.items
+            }}</small>
           </button>
         </aside>
         <div class="list-columns__panel">
@@ -565,7 +590,7 @@ watch(
               ></template>
             </span>
             <span class="list-card__body"
-              ><strong>{{ list.name }}</strong
+              ><strong :title="list.name">{{ list.name }}</strong
               ><small>{{
                 list._count.items
                   ? formatTitlesCount(list._count.items)
@@ -742,52 +767,12 @@ watch(
   align-items: stretch; // содержимое во всю ширину контейнера, не по центру
   gap: 1.25rem;
 
-  &__labels-bar {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    width: 100%;
+  &__label-chip span {
+    max-width: min(220px, 62vw);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-
-  &__label-chip {
-    height: 34px;
-    padding: 0 14px;
-    border-radius: 999px;
-    border: 1px solid var(--fv-color-border);
-    background: var(--fv-color-bg-secondary);
-    color: var(--fv-color-text-primary);
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background var(--fv-motion-fast) var(--fv-ease),
-      color var(--fv-motion-fast) var(--fv-ease),
-      border-color var(--fv-motion-fast) var(--fv-ease);
-
-    &:hover {
-      border-color: var(--fv-color-accent);
-      color: var(--fv-color-accent);
-    }
-
-    &--active {
-      background: var(--fv-color-text-primary);
-      color: var(--fv-color-bg-primary);
-      border-color: transparent;
-    }
-  }
-
-  &__labels-reset {
-    margin-left: auto;
-    border: 0;
-    background: none;
-    color: var(--fv-color-accent);
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 500;
-    cursor: pointer;
-  }
-
   &__hint {
     margin: 0;
     color: var(--fv-color-text-secondary);
@@ -800,27 +785,6 @@ watch(
     gap: 20px;
     width: 100%;
   }
-}
-.lists-search {
-  order: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  background: var(--fv-color-bg-primary);
-  border-radius: var(--fv-radius-sm);
-  padding: 0 12px;
-  color: var(--fv-color-text-tertiary);
-  margin-left: auto;
-}
-.lists-search input {
-  font: 400 16px var(--fv-font-ui);
-  min-width: 0;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--fv-color-text-primary);
-  min-height: 44px;
 }
 .list-columns {
   display: grid;
@@ -857,6 +821,11 @@ watch(
   text-align: left;
 }
 .list-link small {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-left: auto;
   color: var(--fv-color-text-secondary);
 }
@@ -972,11 +941,21 @@ watch(
   padding: 18px 22px;
   min-height: 82px;
 }
+.list-card__body strong,
+.list-link > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .list-card__body strong {
   font: 500 18px/1.2 var(--fv-font-display);
   overflow-wrap: anywhere;
 }
 .list-card__body small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   grid-column: 1;
   font-size: 14px;
   color: var(--fv-color-text-tertiary);
@@ -990,10 +969,7 @@ watch(
   .list-columns {
     gap: 20px;
   }
-  .lists-search {
-    width: 100%;
-    order: -1;
-  }
+
   .my-lists-page__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
@@ -1022,6 +998,8 @@ watch(
     gap: 7px;
   }
   .list-link span {
+    display: block;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1113,6 +1091,10 @@ watch(
   }
 
   &__preview-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     padding: 3px 12px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.22);

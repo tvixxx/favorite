@@ -88,9 +88,9 @@ let previousFingerprint = "";
 const options = computed(() =>
   props.movies.map((movie) => ({
     value: movie.id,
-    label: `${movie.title} · ${formatYear(
+    label: `${movie.title}\u2002${formatYear(
       movie.publishDate
-    )} · ${contentTypeLabel(movie)}`,
+    )}\u2002${contentTypeLabel(movie)}`,
   }))
 );
 
@@ -296,7 +296,7 @@ function submit(allowDuplicate = false): void {
           ></label
         >
         <div class="diary-form__field">
-          <span>Оценка этого просмотра · необязательно</span>
+          <span>Оценка этого просмотра\u2002необязательно</span>
           <div class="diary-form__rating">
             <ARate v-model:value="score" :count="10" :disabled="busy" /><span
               v-if="draft.rating"
@@ -314,7 +314,7 @@ function submit(allowDuplicate = false): void {
           </button>
         </div>
         <label class="diary-form__field"
-          ><span>Личная заметка · необязательно</span
+          ><span>Личная заметка\u2002необязательно</span
           ><textarea
             v-model="draft.note"
             class="fv-native-field"
@@ -627,73 +627,6 @@ function submit(allowDuplicate = false): void {
 
     &__scope button {
       font-size: 12px;
-    }
-  }
-}
-
-.diary-date-picker {
-  .ant-picker-input {
-    gap: 8px;
-  }
-
-  .ant-picker-suffix {
-    align-items: center;
-    margin-inline-start: 0;
-    gap: 8px;
-    color: var(--fv-color-text-tertiary);
-
-    > :not(:last-child) {
-      margin-inline-end: 0;
-    }
-  }
-}
-
-.diary-field-clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  padding: 4px;
-  border: 0;
-  cursor: pointer;
-  pointer-events: auto;
-  background: transparent;
-  color: var(--fv-color-text-secondary);
-  border-radius: 6px;
-
-  &:hover:not(:disabled) {
-    background: var(--fv-color-accent-soft);
-    color: var(--fv-color-accent);
-  }
-}
-
-.diary-calendar-popup {
-  font-family: var(--fv-font-ui);
-
-  .ant-picker-panel-container {
-    border: 1px solid var(--fv-color-border);
-    border-radius: var(--fv-radius-md);
-    box-shadow: var(--fv-shadow-card);
-  }
-
-  .ant-picker-header button {
-    font-family: inherit;
-  }
-
-  .ant-picker-today-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 36px;
-    padding: 0 14px;
-    border-radius: var(--fv-radius-control);
-    color: var(--fv-color-accent);
-    text-decoration: none;
-
-    &:hover {
-      background: var(--fv-color-accent-soft);
     }
   }
 }
