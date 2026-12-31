@@ -2,6 +2,7 @@
 import { computed, shallowRef } from "vue";
 import { RouterLink } from "vue-router";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
+import HeroHeader from "@/components/HeroHeader/HeroHeader.vue";
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
 import SkeletonBar from "@/components/Skeleton/SkeletonBar.vue";
 import { LEADERBOARD_PATHS } from "@/constants/leaderboardNav";
@@ -11,7 +12,7 @@ import { formatCount, quantity } from "./ranking";
 
 const props = defineProps<{
   meta: LeaderboardHeroMeta;
-  total: number;
+  total?: number;
   page: number;
   myRank?: number | null;
   collectionCount: number;
@@ -62,32 +63,39 @@ const rules = computed(() =>
 </script>
 
 <template>
-  <div class="title-row">
-    <div class="headline">
-      <h1>{{ meta.title }}</h1>
-      <span class="total">
-        <SkeletonBar v-if="loading" width="104px" height="14px" />
-        <template v-else-if="total">{{
-          quantity(total, films ? PLURAL.title : PLURAL.participant)
-        }}</template>
-      </span>
+  <HeroHeader
+    section="top"
+    :title="meta.title"
+    :count="loading ? undefined : total"
+    :count-label="
+      loading || total == null
+        ? undefined
+        : quantity(total, films ? PLURAL.title : PLURAL.participant)
+    "
+  >
+    <nav class="tabs section-nav" aria-label="Рейтинг">
+      <RouterLink class="section-tab" :to="LEADERBOARD_PATHS.users"
+        >Пользователи</RouterLink
+      >
+      <RouterLink class="section-tab" :to="LEADERBOARD_PATHS.movies"
+        >Фильмы</RouterLink
+      >
+    </nav>
+    <template #action>
       <button
         type="button"
-        class="link rules"
+        class="hero-action rules"
         aria-haspopup="dialog"
         aria-label="Как считается топ"
+        title="Как считается топ"
         @click="showRules = true"
       >
         <BaseIcon name="ph:info" :width="21" :height="21" /><span
           >Как считается</span
         >
       </button>
-    </div>
-    <nav class="tabs" aria-label="Рейтинг">
-      <RouterLink :to="LEADERBOARD_PATHS.users">Пользователи</RouterLink>
-      <RouterLink :to="LEADERBOARD_PATHS.movies">Фильмы</RouterLink>
-    </nav>
-  </div>
+    </template>
+  </HeroHeader>
   <div
     v-if="loading || total"
     class="meta"
@@ -100,7 +108,7 @@ const rules = computed(() =>
         height="15px"
       />
     </div>
-    <div v-else-if="films" class="personal">
+    <div v-else-if="films && total != null" class="personal">
       <BaseIcon name="ph:film-slate" :width="19" :height="19" />
       <span
         >В коллекции
@@ -165,38 +173,22 @@ const rules = computed(() =>
 <style scoped lang="scss">
 @use "@/styles/media" as *;
 
-.title-row,
-.headline,
-.tabs,
 .personal,
 .meta,
 .link,
-.tabs a,
 .rule,
 .rule > span {
   display: flex;
   align-items: center;
 }
-.title-row,
 .meta {
   justify-content: space-between;
   gap: 12px;
 }
-.headline {
-  gap: 20px;
-}
-h1 {
-  font: 700 36px/1.16 var(--fv-font-display);
-  color: inherit;
-  margin: 0;
-}
-.total,
 .meta {
   font-weight: 500;
   color: var(--fv-color-text-secondary);
-}
-.total {
-  min-inline-size: 9.5em;
+  flex-wrap: wrap;
 }
 .link,
 .accept {
@@ -220,36 +212,9 @@ h1 {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.rules {
-  margin-left: 10px;
-
-  @include mediaMin(861px) {
-    svg {
-      transform: translateY(-2px);
-    }
-  }
-}
-.tabs {
-  width: 336px;
-  border-radius: 15px;
-  padding: 4px;
-  background: var(--fv-color-border);
-}
-.tabs a {
-  flex: 1;
-  justify-content: center;
-  min-height: 40px;
-  font-size: 15px;
-  line-height: 1.2;
-  color: var(--fv-color-text-secondary);
-  text-decoration: none;
-  border-radius: 12px;
-  font-weight: 500;
-}
-.tabs a[aria-current="page"] {
-  background: var(--fv-color-bg-primary);
-  color: var(--fv-color-text-primary);
-  box-shadow: 0 1px 5px #15243f13;
+.rules :deep(svg) {
+  display: block;
+  flex: none;
 }
 .meta {
   margin: 20px 0;
@@ -261,6 +226,9 @@ h1 {
   color: var(--fv-color-text-primary);
   min-height: 40px;
   min-inline-size: min(100%, 360px);
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   justify-content: flex-end;
 }
 .personal b {
@@ -313,21 +281,7 @@ h1 {
   color: white;
   background: var(--fv-color-brand-button);
 }
-@include mediaMax(860px) {
-  .rules span {
-    display: none;
-  }
-}
 @include mediaMax(820px) {
-  .headline {
-    gap: 14px;
-  }
-  .rules {
-    margin-left: 0;
-  }
-  .tabs {
-    width: 310px;
-  }
   .meta {
     font-size: 15px;
   }
@@ -343,25 +297,9 @@ h1 {
   transform: translateY(-2.5px);
 }
 @include mediaMax(700px) {
-  .title-row {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 9px;
-  }
-  h1 {
-    font-size: 27px;
-  }
-  .rules {
-    margin-left: auto;
-    width: 40px;
-  }
-  .total,
   .meta {
     font-size: 14px;
     min-inline-size: 0;
-  }
-  .tabs {
-    width: 100%;
   }
   .meta {
     margin: 13px 0 16px;

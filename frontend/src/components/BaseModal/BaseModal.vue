@@ -463,6 +463,8 @@ const handleConfirm = () => {
 }
 
 .modal__header {
+  gap: 12px;
+  min-width: 0;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -471,6 +473,12 @@ const handleConfirm = () => {
 }
 
 .modal__header-text {
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   color: var(--fv-color-text-primary);
   font-family: var(--fv-font-ui);
   font-size: var(--fv-text-h4-size);
@@ -505,6 +513,8 @@ const handleConfirm = () => {
 }
 
 .modal__body {
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1 1 auto;
   min-height: 0;
   padding: 0 24px;
@@ -552,7 +562,17 @@ const handleConfirm = () => {
 
 /* Кнопки футера крупнее — под эталон (~46px) */
 .modal__footer .ant-btn {
-  height: 46px;
+  min-height: 46px;
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  > span {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   padding-inline: 22px;
   border-radius: var(--fv-radius-control);
   font-weight: 500;
@@ -583,6 +603,33 @@ const handleConfirm = () => {
 
   .modal--sheet {
     transition: none;
+  }
+}
+@include mediaMaxHeight(480px) {
+  .modal:not(.modal--headerless) .modal__header {
+    padding-block: 10px 6px;
+  }
+  .modal--sheet:not(.modal--headerless) .modal__header {
+    padding-top: 22px;
+  }
+  .modal__header-text {
+    -webkit-line-clamp: 1;
+  }
+  .modal .modal__footer,
+  .modal.modal--sheet .modal__footer {
+    padding-block: 6px max(8px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .modal .modal__footer .ant-btn {
+    padding-inline: 10px;
+  }
+}
+@include mediaMax(420px) {
+  .modal__footer {
+    gap: 8px;
+  }
+  .modal__footer .ant-btn {
+    padding-inline: 10px;
   }
 }
 </style>

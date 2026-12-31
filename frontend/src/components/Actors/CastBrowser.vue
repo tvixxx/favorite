@@ -73,7 +73,7 @@ function slide(direction: number): void {
         </RouterLink>
         <div class="spotlight__text">
           <small>Из каталога</small>
-          <h2>{{ movie.title }}</h2>
+          <h2 :title="movie.title">{{ movie.title }}</h2>
           <p>
             <span v-if="movie.publishDate">{{
               formatYear(movie.publishDate)
@@ -113,8 +113,9 @@ function slide(direction: number): void {
             >
               <ActorFace :actor="person" :no-photos="noPhotos" />
               <span
-                >{{ person.name
-                }}<small
+                ><span :title="person.name">{{ person.name }}</span
+                ><small
+                  :title="person.originalName"
                   v-if="
                     person.originalName && person.originalName !== person.name
                   "
@@ -248,6 +249,10 @@ function slide(direction: number): void {
   overflow-wrap: anywhere;
 }
 .spotlight h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   color: white;
   font: 500 clamp(20px, 2.15vw, 30px) / 1.15 var(--fv-font-display);
   margin: 14px 0 10px;
@@ -325,6 +330,12 @@ button {
   min-width: 0;
   overflow-wrap: anywhere;
   flex: 1;
+}
+.cast__select > span:nth-child(2) > * {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cast__select small {
   display: block;

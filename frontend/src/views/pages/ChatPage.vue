@@ -27,6 +27,7 @@ import ChatPicker from "@/components/Chat/ChatPicker.vue";
 import ChatWallpaper from "@/components/Chat/ChatWallpaper.vue";
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
 import ChatMessageInput from "@/components/ChatMessageInput/ChatMessageInput.vue";
+import HeroHeader from "@/components/HeroHeader/HeroHeader.vue";
 import SocialHubTabs from "@/components/SocialHubTabs/SocialHubTabs.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import RowsSkeleton from "@/components/Skeleton/RowsSkeleton.vue";
@@ -81,10 +82,16 @@ const { films, byId, failed, loading, reload } = useChatFilms(
   computed(() => chatStore.currentMessages),
   computed(() => chatStore.isConnected)
 );
+const unreadOnly = shallowRef(false);
+const unreadChats = computed(() =>
+  chatStore.conversations.filter((item) => item.unreadCount > 0)
+);
 const list = computed(() => {
   const match = query.value.trim().toLocaleLowerCase();
 
-  return chatStore.conversations.filter(
+  return (
+    unreadOnly.value ? unreadChats.value : chatStore.conversations
+  ).filter(
     (item) =>
       !match || item.otherUser.fullName?.toLocaleLowerCase().includes(match)
   );
@@ -311,33 +318,71 @@ onMounted(async () => {
     :class="{ active: !!peer, writing: writing && isMobile }"
     :style="isMobile && writing ? viewport : undefined"
   >
-    <SocialHubTabs class="hub" :unread-count="chatStore.totalUnreadCount" />
+    <div class="hub">
+      <HeroHeader
+        section="chat"
+        title="Чат"
+        :count="
+          chatStore.hasLoadedConversations
+            ? chatStore.conversations.length
+            : undefined
+        "
+      >
+        <SocialHubTabs :unread-count="chatStore.totalUnreadCount" />
+        <template #action>
+          <button
+            type="button"
+            class="hero-action"
+            aria-label="Начать диалог с другом"
+            title="Начать диалог с другом"
+            @click="friendPicker = true"
+          >
+            <BaseIcon name="ph:pencil-simple" /><span>Написать</span>
+          </button>
+        </template>
+      </HeroHeader>
+      <div class="focus-tools">
+        <div class="section-tabs" role="group" aria-label="Диалоги">
+          <button
+            type="button"
+            :aria-pressed="!unreadOnly"
+            @click="unreadOnly = false"
+          >
+            Все
+            <span
+              v-if="chatStore.hasLoadedConversations"
+              class="section-count"
+              >{{ chatStore.conversations.length }}</span
+            >
+          </button>
+          <button
+            type="button"
+            :aria-pressed="unreadOnly"
+            @click="unreadOnly = true"
+          >
+            Непрочитанные
+            <span
+              v-if="chatStore.hasLoadedConversations"
+              class="section-count"
+              >{{ unreadChats.length }}</span
+            >
+          </button>
+        </div>
+        <label class="section-search"
+          ><BaseIcon name="ph:magnifying-glass" /><input
+            v-model="query"
+            type="search"
+            placeholder="Поиск по имени"
+            aria-label="Поиск по имени"
+            maxlength="200"
+        /></label>
+      </div>
+    </div>
     <div
       class="chat-page"
       :class="{ 'chat-page--conversation': !!peer, folded }"
     >
       <div class="chat-page__sidebar">
-        <div class="sidebar-title">
-          <h2>Сообщения</h2>
-          <button
-            class="circle"
-            aria-label="Начать диалог с другом"
-            type="button"
-            @click="friendPicker = true"
-          >
-            <BaseIcon name="ph:pencil-simple" />
-          </button>
-        </div>
-        <label class="search"
-          ><BaseIcon
-            name="ph:magnifying-glass"
-            :width="18"
-            :height="18" /><input
-            v-model="query"
-            type="search"
-            placeholder="Поиск по имени"
-            aria-label="Поиск по имени"
-        /></label>
         <RowsSkeleton
           v-if="showConversationsSkeleton"
           contacts
@@ -381,9 +426,11 @@ onMounted(async () => {
             />
             <div class="conversation-item__content">
               <div class="conversation-item__header">
-                <span class="conversation-item__username">{{
-                  item.otherUser.fullName
-                }}</span>
+                <span
+                  class="conversation-item__username"
+                  :title="item.otherUser.fullName"
+                  >{{ item.otherUser.fullName }}</span
+                >
                 <span class="conversation-item__time">{{
                   formatTime(item.lastMessage.createdAt)
                 }}</span>
@@ -401,7 +448,10 @@ onMounted(async () => {
                   ><span
                     v-if="item.unreadCount > 0"
                     class="conversation-item__badge"
-                    >{{ item.unreadCount }}</span
+                    :title="String(item.unreadCount)"
+                    >{{
+                      item.unreadCount > 99 ? "99+" : item.unreadCount
+                    }}</span
                   ></Transition
                 >
               </div>
@@ -409,9 +459,17 @@ onMounted(async () => {
           </button>
         </div>
 
-        <div v-else-if="query.trim()" class="not-found">
-          Нет совпадений
-          <button type="button" @click="query = ''">Сбросить</button>
+        <div v-else-if="query.trim() || unreadOnly" class="not-found">
+          {{ query.trim() ? "Нет совпадений" : "Нет непрочитанных диалогов" }}
+          <button
+            type="button"
+            @click="
+              query = '';
+              unreadOnly = false;
+            "
+          >
+            Сбросить
+          </button>
         </div>
         <StateBlock
           v-else
@@ -454,7 +512,9 @@ onMounted(async () => {
               :src="selectedConversation?.otherUser.avatarThumbnailUrl"
             />
             <div class="header-info">
-              <span class="chat-page__header-username">{{ peerName }}</span>
+              <span class="chat-page__header-username" :title="peerName">{{
+                peerName
+              }}</span>
               <small
                 :class="{
                   typing: chatStore.isPeerTyping,
@@ -615,7 +675,9 @@ onMounted(async () => {
             :name="friend.fullName"
             :online="userStatusStore.isUserOnline(friend.id)"
           />
-          {{ friend.fullName }}
+          <span class="friend-name" :title="friend.fullName">{{
+            friend.fullName
+          }}</span>
         </button>
         <span
           v-if="!friendsStore.friends.length && friendsStore.loading.friends"
@@ -679,6 +741,9 @@ onMounted(async () => {
   width: 100%;
   padding: 22px 26px 26px;
   height: calc(100dvh - var(--fv-topbar-height));
+  @include mediaMin(769px) {
+    min-height: 540px;
+  }
   box-sizing: border-box;
 }
 button,
@@ -728,8 +793,6 @@ button:active:enabled {
 .empty {
   margin: auto;
 }
-.sidebar-title,
-.search,
 .conversation-item,
 .conversation-item__header,
 .conversation-item__message,
@@ -740,15 +803,10 @@ button:active:enabled {
   display: flex;
   align-items: center;
 }
-.sidebar-title {
-  padding: 18px 18px 12px 24px;
-  justify-content: space-between;
-}
-.sidebar-title h2 {
-  color: inherit;
-  margin: 0;
-  font: 500 24px/1.18 var(--fv-font-display);
-  letter-spacing: -0.7px;
+.hub {
+  flex: none;
+  min-width: 0;
+  margin-bottom: 16px;
 }
 .circle,
 .films-button {
@@ -765,31 +823,13 @@ button:active:enabled {
 .films-button:hover {
   background: var(--fv-color-bg-hover);
 }
-.search {
-  background: var(--mist);
-  margin: 0 18px 12px;
-  padding: 0 13px;
-  border-radius: 12px;
-  flex: none;
-  height: 42px;
-  color: var(--muted);
-  gap: 10px;
-  font-size: 14px;
-}
-.search input {
-  flex: 1;
-  height: 100%;
-  outline: none;
-  color: var(--ink);
-}
-.search:focus-within,
 .chat-page__input:focus-within {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 55%, transparent);
 }
 .chat-page__conversations {
   flex: 1;
   overflow: auto;
-  padding: 0 10px 12px;
+  padding: 10px 10px 12px;
   @include customScrollbar();
 }
 .conversation-item {
@@ -867,7 +907,13 @@ button:active:enabled {
   font-weight: 500;
 }
 .conversation-item__badge {
-  display: grid;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 9ch;
+  white-space: nowrap;
+  line-height: 19px;
+  text-align: center;
   place-items: center;
   min-width: 19px;
   height: 19px;
@@ -960,6 +1006,12 @@ button:active:enabled {
   text-align: left;
   overflow-wrap: anywhere;
   --avatar: 40px;
+}
+.friend-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .friend:hover {
   background: var(--fv-color-bg-secondary);
@@ -1097,15 +1149,6 @@ button:active:enabled {
     border-radius: 0;
     animation: enter 0.26s var(--fv-ease);
   }
-  .sidebar-title {
-    padding: 12px 12px 10px 18px;
-  }
-  .sidebar-title h2 {
-    font-size: 21px;
-  }
-  .search {
-    margin: 0 12px 10px;
-  }
   .chat-page__header {
     --avatar: 35px;
     min-height: 54px;
@@ -1188,13 +1231,10 @@ button:active:enabled {
   .chat-page-shell {
     padding-block: 6px;
   }
-  .active .hub {
-    display: none;
+  .chat-page-shell:not(.active) {
+    min-height: 450px;
   }
-  .sidebar-title {
-    padding-block: 6px;
-  }
-  .search {
+  .chat-page-shell.active .hub {
     margin-bottom: 4px;
   }
 

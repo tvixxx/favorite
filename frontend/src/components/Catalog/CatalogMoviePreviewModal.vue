@@ -579,9 +579,14 @@ function openFullPage(): void {
 
 // На мобиле CTA во всю ширину, высота как у остальных действий формы.
 @include mediaMax($tablet - 0.02px) {
+  .catalog-preview__added {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
   .catalog-preview__cta {
     width: 100%;
-    height: 44px;
+    min-height: 44px;
     font-size: 14px;
   }
 }

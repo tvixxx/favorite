@@ -86,6 +86,41 @@ describe("Загрузка личного дневника", () => {
     mocks.movies.mockResolvedValue([]);
   });
 
+  it("различает первый просмотр, пересмотр и все записи без сброса месяца", async () => {
+    const wrapper = render();
+
+    try {
+      await flushPromises();
+
+      const filters = wrapper.findAll(".diary-kinds button");
+
+      expect(filters.map((button) => button.attributes("aria-label"))).toEqual([
+        "Все записи",
+        "Впервые",
+        "Пересмотры",
+      ]);
+
+      const firstQuery = mocks.list.mock.calls[0][1];
+
+      for (const [index, flag] of [
+        [1, false],
+        [2, true],
+        [0, undefined],
+      ] as const) {
+        await filters[index].trigger("click");
+        await flushPromises();
+        expect(mocks.list.mock.calls.at(-1)?.[1]).toEqual({
+          ...firstQuery,
+          isRewatch: flag,
+        });
+
+        expect(filters[index].attributes("aria-pressed")).toBe("true");
+      }
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("не монтирует форму и календарь на компактной карточке до действия", async () => {
     const wrapper = render({ compact: true, movie: entry("запись").movie });
 

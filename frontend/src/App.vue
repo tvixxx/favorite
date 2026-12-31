@@ -2,6 +2,8 @@
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useOnline } from "@vueuse/core";
+import CinemaStage from "@/components/Cinema/CinemaStage.vue";
+import { currentTheme, cinemaThemeConfig } from "@/composable/useTheme";
 import NavigationLinks from "@/components/NavigationLinks/NavigationLinks.vue";
 import MobileTabBar from "@/components/MobileTabBar/MobileTabBar.vue";
 import OnboardingModal from "@/components/Onboarding/OnboardingModal.vue";
@@ -90,6 +92,12 @@ const hideMobileTabBar = computed(() =>
   route.matched.some((record) => record.meta.hideMobileTabBar)
 );
 
+const cinema = ref(false);
+
+watch([currentTheme, () => store.userData?.id, showNavMenu], () => {
+  cinema.value = false;
+});
+
 const onboardingOpen = ref(false);
 
 watch(
@@ -145,8 +153,9 @@ useHotThemeKeys();
 </script>
 
 <template>
-  <ConfigProvider :theme="themeConfig">
-    <NavigationLinks v-if="showNavMenu" />
+  <ConfigProvider :theme="cinema ? cinemaThemeConfig : themeConfig">
+    <CinemaStage v-if="showNavMenu" v-model="cinema" />
+    <NavigationLinks v-if="showNavMenu" v-model:cinema="cinema" />
     <PwaStatus
       :local-offline="
         !!route.meta?.leaderboardHero && showNavMenu && !store.authUnavailable
@@ -190,6 +199,7 @@ useHotThemeKeys();
 
 <style lang="scss">
 @use "./styles/media" as *;
+@use "./styles/section-tools";
 
 #app {
   font-family: var(--fv-font-ui);

@@ -92,6 +92,16 @@ export const themeConfig = computed(() => {
   };
 });
 
+export const cinemaThemeConfig = computed(() => ({
+  ...themeConfig.value,
+  algorithm: theme.darkAlgorithm,
+  token: {
+    ...themeConfig.value.token,
+    colorBgContainer: "#211f21",
+    colorBgElevated: "#211f21",
+  },
+}));
+
 export type Theme = (typeof themes)[number];
 
 function getInitialTheme(): Theme {

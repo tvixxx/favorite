@@ -27,6 +27,7 @@ import LoadMoreButton from "@/components/LoadMoreButton/LoadMoreButton.vue";
 import MovieCard from "@/components/MovieCard/MovieCard.vue";
 import { trackGrid } from "@/router/gridHistory";
 import { openMovieDetail } from "@/router/movieNavigation";
+import CollectionActions from "@/components/Collection/CollectionActions.vue";
 import CollectionFiltersBar from "@/components/MoviesFiltersPanel/CollectionFiltersBar.vue";
 import ConfirmDialog from "@/components/ConfirmDialog/ConfirmDialog.vue";
 import CollectionQuickAdd from "@/components/Collection/CollectionQuickAdd.vue";
@@ -491,8 +492,11 @@ watch(
         :search-query="userMoviesStore.searchQuery"
         :search-handler="findMovie"
         :result-count="totalMovies"
+        :stats="userMoviesStore.stats"
         @update:filters="handleFiltersUpdate"
-      />
+      >
+        <CollectionActions />
+      </CollectionFiltersBar>
       <div v-if="lastEpisode" class="movie-list__undo" role="status">
         <span
           >{{ lastEpisode.after.movie.title }} —

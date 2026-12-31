@@ -29,7 +29,9 @@ const emit = defineEmits<{ open: [user: LeaderboardUserRow] }>();
     @click="user && emit('open', user)"
   >
     <template v-if="user">
-      <span class="rank">{{ formatCount(user.rank) }}</span>
+      <span class="rank" :title="formatCount(user.rank)">{{
+        formatCount(user.rank)
+      }}</span>
       <LeaderboardAvatar :user="user" />
       <span class="person">
         <span class="name"
@@ -37,19 +39,25 @@ const emit = defineEmits<{ open: [user: LeaderboardUserRow] }>();
           ><b v-if="mine">Вы</b></span
         >
         <span class="stats">
-          <BaseIcon name="ph:film-slate" :width="16" :height="16" />{{
-            formatCount(user.filmsCount)
-          }}
-          <BaseIcon name="ph:monitor-play" :width="16" :height="16" />{{
-            formatCount(user.serialsCompleted)
-          }}
+          <BaseIcon name="ph:film-slate" :width="16" :height="16" /><span
+            :title="formatCount(user.filmsCount)"
+            >{{ formatCount(user.filmsCount) }}</span
+          >
+          <BaseIcon name="ph:monitor-play" :width="16" :height="16" /><span
+            :title="formatCount(user.serialsCompleted)"
+            >{{ formatCount(user.serialsCompleted) }}</span
+          >
         </span>
       </span>
-      <span class="count">{{ formatCount(user.filmsCount) }}</span>
-      <span class="count">{{ formatCount(user.serialsCompleted) }}</span>
-      <span class="score"
-        >{{ formatCount(user.totalScore)
-        }}<small>{{ pluralForm(user.totalScore, PLURAL.point) }}</small></span
+      <span class="count" :title="formatCount(user.filmsCount)">{{
+        formatCount(user.filmsCount)
+      }}</span>
+      <span class="count" :title="formatCount(user.serialsCompleted)">{{
+        formatCount(user.serialsCompleted)
+      }}</span>
+      <span class="score" :title="points(user.totalScore)"
+        ><span>{{ formatCount(user.totalScore) }}</span
+        ><small>{{ pluralForm(user.totalScore, PLURAL.point) }}</small></span
       >
       <BaseIcon class="arrow" name="ph:caret-right" :width="16" :height="16" />
     </template>
@@ -108,6 +116,23 @@ const emit = defineEmits<{ open: [user: LeaderboardUserRow] }>();
 .user-row:focus {
   outline: 2px solid var(--fv-color-accent);
   outline-offset: 2px;
+}
+.rank,
+.count,
+.score,
+.score > span,
+.stats > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.score > span {
+  display: block;
+}
+.stats svg {
+  flex: none;
 }
 .rank,
 .arrow {
@@ -195,10 +220,14 @@ const emit = defineEmits<{ open: [user: LeaderboardUserRow] }>();
     font-weight: 400;
     color: var(--fv-color-text-secondary);
   }
-  .stats svg + svg {
+  .stats span + svg {
     margin-left: 6px;
   }
+  .rank {
+    max-width: 15vw;
+  }
   .score {
+    max-width: 22vw;
     font-size: 18px;
   }
   .score small {
@@ -222,7 +251,7 @@ const emit = defineEmits<{ open: [user: LeaderboardUserRow] }>();
     width: 13px;
     height: 13px;
   }
-  .stats svg + svg {
+  .stats span + svg {
     margin-left: 1px;
   }
 }

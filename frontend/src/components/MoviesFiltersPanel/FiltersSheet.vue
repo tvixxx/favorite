@@ -138,7 +138,12 @@ const releaseScrollLock = (): void => {
             </button>
             <button type="button" class="fsheet__apply" @click="close">
               <BaseIcon name="ph:check" :width="18" :height="18" />
-              Показать{{ resultCount === undefined ? "" : ` ${resultCount}` }}
+              <span
+                :title="resultCount == null ? undefined : String(resultCount)"
+                >Показать{{
+                  resultCount === undefined ? "" : ` ${resultCount}`
+                }}</span
+              >
             </button>
           </footer>
         </aside>
@@ -218,6 +223,10 @@ const releaseScrollLock = (): void => {
   }
 
   &__count {
+    max-width: 9ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -318,6 +327,16 @@ const releaseScrollLock = (): void => {
   }
 
   &__apply {
+    min-width: 0;
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    > svg {
+      flex: none;
+    }
     flex: 2;
     background: var(--fv-color-brand);
     color: #fff;

@@ -76,8 +76,11 @@ function show(movie: MovieApiResponse, add = false): void {
         <small v-if="actor.moviesCount != null || !loading"
           >{{ subtitle }} в каталоге</small
         >
-        <h2>{{ actor.name }}</h2>
-        <p v-if="actor.originalName && actor.originalName !== actor.name">
+        <h2 :title="actor.name">{{ actor.name }}</h2>
+        <p
+          :title="actor.originalName"
+          v-if="actor.originalName && actor.originalName !== actor.name"
+        >
           {{ actor.originalName }}
         </p>
         <div class="actions">
@@ -175,6 +178,16 @@ function show(movie: MovieApiResponse, add = false): void {
 .actions {
   gap: 10px;
   margin-top: 16px;
+}
+.bio > div {
+  min-width: 0;
+}
+.bio h2,
+.bio p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .bio h2 {
   margin: 8px 0 0;

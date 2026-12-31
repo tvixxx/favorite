@@ -33,7 +33,7 @@ const share = computed(() =>
         <LeaderboardAvatar :user="user" />
         <div>
           <span>Место {{ formatCount(user.rank) }} <b v-if="mine">Вы</b></span>
-          <h3>{{ user.displayName }}</h3>
+          <h3 :title="user.displayName">{{ user.displayName }}</h3>
         </div>
       </div>
       <div class="stat">
@@ -98,6 +98,10 @@ const share = computed(() =>
   margin-left: 10px;
 }
 .profile h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   margin: 6px 0 0;
   font: 700 22px/1.2 var(--fv-font-display);
   overflow-wrap: anywhere;

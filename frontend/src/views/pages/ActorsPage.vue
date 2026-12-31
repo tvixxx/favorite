@@ -99,6 +99,12 @@ async function load(): Promise<void> {
   }
 }
 
+function showAll(): void {
+  if (!favoritesOnly.value) return;
+  favoritesOnly.value = false;
+  firstPage();
+}
+
 function firstPage(): void {
   actorsStore.actorsPageCurrent = 1;
   personId.value = "";
@@ -198,33 +204,55 @@ async function favorite(actor: Actor): Promise<void> {
 </script>
 <template>
   <div class="actors-page">
-    <div class="actors-tools">
-      <button
-        type="button"
-        aria-label="Избранные актёры"
-        :aria-pressed="favoritesOnly"
-        @click="
-          favoritesOnly = !favoritesOnly;
-          firstPage();
-        "
-      >
-        <BaseIcon
-          :name="favoritesOnly ? 'ph:heart-fill' : 'ph:heart'"
-          :width="18"
-          :height="18"
-        />Избранные
-      </button>
-      <button
-        type="button"
-        :aria-pressed="noPhotos"
-        @click="noPhotos = !noPhotos"
-      >
-        <BaseIcon
-          :name="noPhotos ? 'ph:user' : 'ph:user-focus'"
-          :width="18"
-          :height="18"
-        />{{ noPhotos ? "Показать фото" : "Без фото" }}
-      </button>
+    <div class="actors-tools section-tools">
+      <div class="section-tabs" role="group" aria-label="Актёры">
+        <button type="button" :aria-pressed="!favoritesOnly" @click="showAll">
+          Все
+        </button>
+        <button
+          type="button"
+          aria-label="Избранные актёры"
+          :aria-pressed="favoritesOnly"
+          @click="
+            favoritesOnly = !favoritesOnly;
+            firstPage();
+          "
+        >
+          <BaseIcon
+            :name="favoritesOnly ? 'ph:heart-fill' : 'ph:heart'"
+            :width="18"
+            :height="18"
+          />Избранные
+        </button>
+      </div>
+      <div class="section-fields">
+        <label class="section-search library-hero__search">
+          <BaseIcon name="ph:magnifying-glass" />
+          <input
+            v-model="actorsStore.actorsSearchQ"
+            maxlength="200"
+            type="search"
+            placeholder="Имя актёра или фильм"
+            aria-label="Поиск актёров"
+          />
+        </label>
+        <button
+          class="section-option"
+          type="button"
+          :aria-label="noPhotos ? 'Показать фото' : 'Без фото'"
+          :title="noPhotos ? 'Показать фото' : 'Без фото'"
+          :aria-pressed="noPhotos"
+          @click="noPhotos = !noPhotos"
+        >
+          <BaseIcon
+            :name="noPhotos ? 'ph:user' : 'ph:user-focus'"
+            :width="18"
+            :height="18"
+          /><span class="option-text">{{
+            noPhotos ? "Показать фото" : "Без фото"
+          }}</span>
+        </button>
+      </div>
     </div>
     <StateBlock
       v-if="actorsStore.isActorsError"
@@ -347,38 +375,6 @@ async function favorite(actor: Actor): Promise<void> {
   gap: 24px;
   color: var(--fv-color-text-primary);
 }
-.actors-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.actors-tools button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--fv-color-border);
-  border-radius: 24px;
-  font: 500 14px var(--fv-font-ui);
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
-}
-.actors-tools button:last-child {
-  color: var(--fv-color-text-secondary);
-  border-color: transparent;
-  padding-inline: 8px;
-}
-.actors-tools button:first-child[aria-pressed="true"] {
-  color: var(--fv-color-bg-primary);
-  background: var(--fv-color-text-primary);
-}
-.actors-tools button[aria-pressed="true"] :deep(svg) {
-  color: var(--fv-color-brand);
-}
 .actors-pagination {
   display: flex;
   justify-content: center;
@@ -393,10 +389,6 @@ async function favorite(actor: Actor): Promise<void> {
 @include mediaMax(500px) {
   .actors-page {
     gap: 16px;
-  }
-  .actors-tools button {
-    font-size: 13px;
-    padding: 0 12px;
   }
 }
 </style>

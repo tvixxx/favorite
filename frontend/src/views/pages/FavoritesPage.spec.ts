@@ -33,7 +33,9 @@ describe("Фильтры избранного", () => {
 
     mocks.store = store;
 
-    const wrapper = shallowMount(FavoritesPage);
+    const wrapper = shallowMount(FavoritesPage, {
+      global: { stubs: { HeroHeader: false } },
+    });
 
     try {
       await flushPromises();

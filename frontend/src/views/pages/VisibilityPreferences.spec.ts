@@ -28,6 +28,8 @@ vi.mock("@/services/api", () => ({
 
 vi.mock("@/stores", () => ({
   useUserMoviesStore: () => mocks.movies,
+  useMoviesStore: () => ({ totalMovies: 8 }),
+  useUserListsStore: () => ({ sortedLists: [] }),
   useBadgesStore: () => mocks.badges,
   useActorsStore: () => ({ clearDetailActor: vi.fn(), detailActor: null }),
   useFriendsStore: () => ({
@@ -153,6 +155,7 @@ async function setup(
       plugins: [router],
       renderStubDefaultSlot: true,
       stubs: {
+        HeroHeader: false,
         AButton: true,
         AInput: true,
         AAvatar: true,
@@ -395,7 +398,7 @@ describe("Видимость разделов по настройкам акка
     expect(topButtons()).toHaveLength(2);
   });
 
-  it("сохраняет три места под статистику до ответа и при ошибке, не показывая фиктивных чисел", async () => {
+  it("в шапке коллекции показывает общее количество только после ответа", async () => {
     const wrapper = await setup(LibraryLayout);
     const stats = mocks.movies.stats;
 
@@ -403,18 +406,15 @@ describe("Видимость разделов по настройкам акка
     await wrapper.vm.$router.push("/library/collection");
     await nextTick();
 
-    const row = () => wrapper.get(".library-hero__stats");
+    const count = () => wrapper.get(".hero-count").text();
 
-    expect(row().findAll(".library-hero__stat")).toHaveLength(3);
-    expect(row().attributes("aria-hidden")).toBe("true");
+    expect(count()).toBe("—");
     Object.assign(mocks.movies, { isStatsError: "Ошибка" });
     await nextTick();
-    expect(row().findAll(".library-hero__stat")).toHaveLength(3);
-    expect(row().text()).not.toContain("0");
+    expect(count()).toBe("—");
     Object.assign(mocks.movies, { stats, isStatsError: null });
     await nextTick();
-    expect(row().attributes("aria-hidden")).not.toBe("true");
-    expect(row().text()).toContain("32");
+    expect(count()).toBe("48");
   });
 
   it("при переходе открывает активную вкладку в узкой ленте разделов", async () => {

@@ -19,7 +19,7 @@ const emit = defineEmits<{ remove: [key: string]; reset: [] }>();
       :aria-label="`Убрать фильтр: ${tag.label}`"
       @click="emit('remove', tag.key)"
     >
-      {{ tag.label }}
+      <span :title="tag.label">{{ tag.label }}</span>
       <BaseIcon name="ph:x" :width="13" :height="13" />
     </button>
 
@@ -38,6 +38,15 @@ const emit = defineEmits<{ remove: [key: string]; reset: [] }>();
   margin-top: 12px;
 
   &__tag {
+    max-width: 100%;
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    svg {
+      flex: none;
+    }
     display: inline-flex;
     align-items: center;
     gap: 6px;

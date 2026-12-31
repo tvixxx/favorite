@@ -103,7 +103,7 @@ const state = computed(() => {
   <main class="leaderboard">
     <LeaderboardHeader
       :meta="meta"
-      :total="active.total"
+      :total="active.page?.total"
       :page="active.currentPage"
       :my-rank="users.myRank"
       :collection-count="movies.collectionCount"

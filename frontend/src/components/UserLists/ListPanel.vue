@@ -71,7 +71,7 @@ async function membership(movieId: string, add: boolean): Promise<void> {
             :style="{ color: list.color || 'var(--fv-color-brand)' }"
           />{{ pluralize(list.items.length, PLURAL.title) }}</span
         >
-        <h2 v-if="inline">{{ list.name }}</h2>
+        <h2 v-if="inline" :title="list.name">{{ list.name }}</h2>
       </div>
       <div class="list-panel__controls">
         <button
@@ -117,7 +117,9 @@ async function membership(movieId: string, add: boolean): Promise<void> {
         {{ list.description }}
       </p>
       <div v-if="list.labels.length" class="list-panel__labels">
-        <span v-for="label in list.labels" :key="label">{{ label }}</span>
+        <span v-for="label in list.labels" :key="label" :title="label">{{
+          label
+        }}</span>
       </div>
       <div v-if="undoId" class="list-panel__undo" role="status">
         Произведение убрано из списка
@@ -181,7 +183,15 @@ async function membership(movieId: string, add: boolean): Promise<void> {
   color: var(--fv-color-text-secondary);
   font: 500 13px var(--fv-font-ui);
 }
+.list-panel__top > div {
+  min-width: 0;
+  max-width: 100%;
+}
 .list-panel h2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   margin: 8px 0 0;
   font: 500 clamp(20px, 3vw, 28px) / 1.2 var(--fv-font-display);
 }
@@ -216,6 +226,10 @@ async function membership(movieId: string, add: boolean): Promise<void> {
   margin-bottom: 20px;
 }
 .list-panel__labels span {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border: 1px solid var(--fv-color-border);
   border-radius: 18px;
   padding: 5px 12px;
