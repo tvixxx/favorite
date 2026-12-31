@@ -50,19 +50,13 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .settings-card {
-  height: fit-content;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: clamp(14px, 2vw, 20px);
-  background: var(--fv-color-bg-primary);
-  border-radius: var(--fv-radius-lg);
-  box-shadow: var(--fv-shadow-card);
-  border: 1px solid var(--fv-color-border);
+  display: contents;
 
-  &__widget + &__widget {
-    border-top: 1px solid var(--fv-color-border);
-    padding-top: 12px;
+  &__widget {
+    min-width: 0;
+    padding: var(--profile-card-padding);
+    background: var(--fv-color-bg-primary);
+    border-radius: var(--fv-radius-lg);
   }
 }
 </style>

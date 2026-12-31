@@ -34,32 +34,13 @@ const selectView = (value: "unlocked" | "locked"): void => {
 <template>
   <div class="profile-achievements" :aria-busy="loading || undefined">
     <header class="profile-achievements__heading">
-      <div>
-        <slot />
-        <p v-if="!loading">
-          {{ unlocked.length }} из
-          {{ unlocked.length + locked.length }} получено
-        </p>
-        <p v-else aria-hidden="true">
-          <SkeletonBar width="90px" height="10px" radius="5px" />
-        </p>
-      </div>
-      <div
+      <slot />
+      <SkeletonBar
         v-if="loading"
-        class="profile-achievements__controls"
-        aria-hidden="true"
-      >
-        <SkeletonBar
-          width="125px"
-          height="44px"
-          radius="var(--fv-radius-control)"
-        />
-        <SkeletonBar
-          width="122px"
-          height="44px"
-          radius="var(--fv-radius-control)"
-        />
-      </div>
+        width="min(100%, 248px)"
+        height="44px"
+        radius="999px"
+      />
       <div
         v-else
         class="profile-achievements__controls"
@@ -72,7 +53,7 @@ const selectView = (value: "unlocked" | "locked"): void => {
           :aria-pressed="view === 'unlocked'"
           @click="selectView('unlocked')"
         >
-          Открытые <span aria-hidden="true">· {{ unlocked.length }}</span>
+          Открытые <span aria-hidden="true">{{ unlocked.length }}</span>
         </button>
         <button
           type="button"
@@ -80,7 +61,7 @@ const selectView = (value: "unlocked" | "locked"): void => {
           :aria-pressed="view === 'locked'"
           @click="selectView('locked')"
         >
-          Закрытые <span aria-hidden="true">· {{ locked.length }}</span>
+          Закрытые <span aria-hidden="true">{{ locked.length }}</span>
         </button>
       </div>
     </header>
@@ -102,7 +83,6 @@ const selectView = (value: "unlocked" | "locked"): void => {
         <div>
           <SkeletonBar width="64%" height="14px" radius="5px" />
           <SkeletonBar width="86%" height="10px" radius="5px" />
-          <SkeletonBar width="35%" height="9px" radius="5px" />
         </div>
       </div>
     </div>
@@ -116,38 +96,42 @@ const selectView = (value: "unlocked" | "locked"): void => {
       :badges="visibleBadges"
       :show-locked="view === 'locked'"
     />
-    <div
-      v-if="!loading && pageCount > 1"
-      class="profile-achievements__controls profile-achievements__pager"
-    >
-      <button
-        type="button"
-        aria-label="Предыдущая страница достижений"
-        :disabled="page === 1"
-        @click="page--"
+    <footer class="profile-achievements__footer">
+      <SkeletonBar v-if="loading" width="100px" height="12px" />
+      <span v-else
+        >Получено {{ unlocked.length }} из
+        {{ unlocked.length + locked.length }}</span
       >
-        <BaseIcon
-          name="ph:caret-left"
-          :width="18"
-          :height="18"
-          aria-hidden="true"
-        />
-      </button>
-      <span aria-live="polite">{{ page }} из {{ pageCount }}</span>
-      <button
-        type="button"
-        aria-label="Следующая страница достижений"
-        :disabled="page === pageCount"
-        @click="page++"
-      >
-        <BaseIcon
-          name="ph:caret-right"
-          :width="18"
-          :height="18"
-          aria-hidden="true"
-        />
-      </button>
-    </div>
+      <div v-if="!loading && pageCount > 1" class="profile-achievements__pager">
+        <button
+          type="button"
+          aria-label="Предыдущая страница достижений"
+          :disabled="page === 1"
+          @click="page--"
+        >
+          <BaseIcon
+            name="ph:caret-left"
+            :width="18"
+            :height="18"
+            aria-hidden="true"
+          />
+        </button>
+        <span aria-live="polite">{{ page }} из {{ pageCount }}</span>
+        <button
+          type="button"
+          aria-label="Следующая страница достижений"
+          :disabled="page === pageCount"
+          @click="page++"
+        >
+          <BaseIcon
+            name="ph:caret-right"
+            :width="18"
+            :height="18"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    </footer>
   </div>
 </template>
 
@@ -156,116 +140,127 @@ const selectView = (value: "unlocked" | "locked"): void => {
 
 .profile-achievements {
   display: grid;
+  min-width: 0;
   gap: 12px;
-  --profile-award-min-height: 94px;
+  grid-template-columns: minmax(0, 1fr);
+  --profile-award-min-height: 60px;
 
-  &__heading {
+  &__heading,
+  &__controls,
+  &__footer,
+  &__pager {
     display: flex;
+    align-items: center;
+  }
+  &__heading,
+  &__footer {
     justify-content: space-between;
-    align-items: center;
+    gap: 10px;
     flex-wrap: wrap;
-    gap: 12px;
-
-    p {
-      margin: 4px 0 0;
-      color: var(--fv-color-text-secondary);
-      font-size: 0.8125rem;
-      min-height: 20px;
-      line-height: 20px;
-      display: flex;
-      align-items: center;
-    }
   }
-
   &__controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-
+    background: var(--fv-color-bg-secondary);
+    padding: 4px;
+    gap: 2px;
+    border-radius: 999px;
+    max-width: 100%;
     button {
-      min-width: 44px;
-      min-height: 44px;
-      padding: 6px 10px;
-      border: 1px solid var(--fv-color-border);
-      border-radius: var(--fv-radius-control);
-      background: var(--fv-color-bg-primary);
-      color: var(--fv-color-text-primary);
-      font: inherit;
-      font-weight: 500;
-      cursor: pointer;
-
-      &[aria-pressed="true"] {
-        border-color: var(--fv-color-accent);
-        background: color-mix(
-          in srgb,
-          var(--fv-color-accent) 13%,
-          var(--fv-color-bg-primary)
-        );
-        font-weight: 700;
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--fv-color-accent);
-        outline-offset: 2px;
-      }
-
-      &:disabled {
-        opacity: 0.5;
-        cursor: default;
+      padding: 0 12px;
+    }
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font: 500 14px/20px var(--fv-font-ui);
+    color: var(--fv-color-text-secondary);
+    min-height: 36px;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    &[aria-pressed="true"] {
+      background: var(--fv-color-bg-inverted);
+      color: var(--fv-color-text-inverted);
+      font-weight: 700;
+    }
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--fv-color-accent);
+      outline-offset: 1px;
+    }
+    @include mediaHover {
+      &:not(:disabled):not([aria-pressed="true"]):hover {
+        background: var(--fv-color-bg-hover);
+        color: var(--fv-color-text-primary);
       }
     }
   }
 
-  &__list {
+  &__list,
+  &__placeholders {
     min-width: 0;
-
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
     :deep(.badge-item) {
       min-height: var(--profile-award-min-height);
     }
-
+    :deep(.stateblock) {
+      grid-column: 1/-1;
+    }
     @include mediaTablet {
-      display: grid;
+      --profile-award-min-height: 86px;
       grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
     }
   }
-
-  &__placeholders {
-    display: grid;
-    gap: 10px;
-  }
-
   &__placeholder {
     display: grid;
     grid-template-columns: 34px minmax(0, 1fr);
     align-items: center;
-    gap: 11px;
+    gap: 10px;
     min-height: var(--profile-award-min-height);
-    padding: 10px;
-    border-radius: var(--fv-radius-sm);
+    padding: 10px 12px;
+    border-radius: var(--fv-radius-md);
     background: var(--fv-color-bg-secondary);
-
     > div {
       display: grid;
       gap: 5px;
     }
   }
-
-  &__pager {
-    justify-content: flex-end;
+  &__footer {
+    min-height: 36px;
+    font: 400 12px/16px var(--fv-font-ui);
     color: var(--fv-color-text-secondary);
-
+  }
+  &__pager {
+    gap: 4px;
     button {
-      display: grid;
-      place-items: center;
+      width: 36px;
+      padding: 0;
+    }
+  }
+  @include mediaMax($tablet - 0.02px) {
+    &__controls {
+      flex: 1 1 248px;
+      button {
+        flex: 1;
+        padding: 0 5px;
+        min-height: 40px;
+      }
+    }
+    &__footer {
+      min-height: 44px;
+    }
+    &__pager button {
       width: 44px;
       height: 44px;
-      padding: 0;
-      line-height: 1;
-    }
-
-    svg {
-      display: block;
     }
   }
 }

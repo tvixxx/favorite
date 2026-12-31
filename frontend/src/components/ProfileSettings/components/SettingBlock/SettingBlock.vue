@@ -131,7 +131,7 @@ const isFriendsEmptySocial = computed(() => {
 </script>
 
 <template>
-  <section class="setting-block setting-block--theme">
+  <section class="setting-block" :class="'setting-block--' + props.type">
     <SectionHeading
       v-if="!props.hideHeading"
       class="setting-block__header"
@@ -248,43 +248,28 @@ const isFriendsEmptySocial = computed(() => {
           <SkeletonBar width="93px" height="12px" radius="5px" />
           <SkeletonBar width="72px" height="12px" radius="5px" />
         </div>
-        <div
-          class="friends-actions"
-          :class="{ 'friends-actions--loading': showFriendsSkeleton }"
-          :aria-hidden="showFriendsSkeleton || undefined"
-        >
-          <a-button
-            size="large"
-            :disabled="showFriendsSkeleton"
-            @click="goToFriendsPage"
-          >
-            <template #icon>
-              <BaseIcon name="ph:users" class="friends-actions__icon" />
-            </template>
-            Друзья
+        <div class="friends-actions">
+          <template v-if="showFriendsSkeleton">
             <SkeletonBar
-              v-if="showFriendsSkeleton"
-              class="friends-actions__skeleton"
-              height="100%"
-              radius="var(--fv-radius-control)"
+              v-for="i in 2"
+              :key="i"
+              height="var(--profile-action-height)"
+              radius="999px"
             />
-          </a-button>
-          <a-button
-            size="large"
-            :disabled="showFriendsSkeleton"
-            @click="goToChatPage"
-          >
-            <template #icon>
-              <BaseIcon name="ph:chat-circle" class="friends-actions__icon" />
-            </template>
-            Сообщения
-            <SkeletonBar
-              v-if="showFriendsSkeleton"
-              class="friends-actions__skeleton"
-              height="100%"
-              radius="var(--fv-radius-control)"
-            />
-          </a-button>
+          </template>
+          <template v-else>
+            <button
+              type="button"
+              class="profile-action"
+              @click="goToFriendsPage"
+            >
+              <BaseIcon name="ph:users" :width="18" :height="18" /> Друзья
+            </button>
+            <button type="button" class="profile-action" @click="goToChatPage">
+              <BaseIcon name="ph:chat-circle" :width="18" :height="18" />
+              Сообщения
+            </button>
+          </template>
         </div>
       </div>
       <StateBlock
@@ -367,10 +352,16 @@ const isFriendsEmptySocial = computed(() => {
 .setting-block {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 12px;
+  min-width: 0;
 
-  &__header {
-    margin-bottom: 0.5rem;
+  &--friends {
+    height: 100%;
+    gap: 16px;
+  }
+  &--friends &__friends {
+    flex: 1;
+    display: grid;
   }
 
   &__description {
@@ -379,20 +370,12 @@ const isFriendsEmptySocial = computed(() => {
     line-height: 1.6;
   }
 
-  &__stats {
-    // Эталон: строки статистики прямо на белой карточке, без серой подложки
-    padding: 0;
-  }
-
-  &__friends {
-    // Эталон: плитки и кнопки лежат прямо на карточке, серые только сами плитки
-    padding: 0;
-  }
-
   &__friends-content {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
   }
 
   &__friends-empty-hint {
@@ -426,83 +409,43 @@ const isFriendsEmptySocial = computed(() => {
   }
 }
 
-// Эталон: 3 центрированных тайла в ряд (число + подпись)
 .friends-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  min-height: 24px;
-  gap: 4px 10px;
-
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  margin-block: auto;
+  min-height: 44px;
+  > .skel {
+    max-width: 100%;
+    align-self: center;
+  }
   &__item {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
     min-width: 0;
     overflow-wrap: anywhere;
   }
-
   &__value {
-    font-weight: 700;
+    display: block;
+    font: 500 20px/24px var(--fv-font-display);
     font-variant-numeric: tabular-nums;
-    line-height: 1.1;
-    color: var(--fv-color-text-primary);
   }
-
   &__label {
-    font-size: 0.8125rem;
+    display: block;
+    margin-top: 4px;
+    font: 400 12px/16px var(--fv-font-ui);
     color: var(--fv-color-text-secondary);
   }
 }
 
 .friends-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-
-  &--loading :deep(.ant-btn.ant-btn-lg) {
-    position: relative;
-    overflow: hidden;
-    color: transparent;
-    border-color: transparent;
-  }
-
-  &__skeleton {
-    position: absolute;
-    inset: 0;
-  }
-
-  &__icon {
-    width: 1.25rem;
-    height: 1.25rem;
-    display: block;
-    vertical-align: middle;
-  }
-
-  /* #icon + подпись в одну строку (разметка ant-design-vue) */
-  :deep(.ant-btn.ant-btn-lg) {
-    display: inline-flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    height: auto;
-    min-height: 44px;
-    max-width: 100%;
-    border-radius: var(--fv-radius-control);
-    border-color: var(--fv-color-border);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    white-space: normal;
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-
-  :deep(.ant-btn.ant-btn-lg .ant-btn-icon) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 0;
+  button.profile-action {
+    padding-inline: 4px;
+    gap: 6px;
   }
 }
 </style>

@@ -1,31 +1,45 @@
 import type { NotificationDto } from "@/stores/notifications/types";
 
-export function notificationText(item: NotificationDto): string {
-  const payload = item.payload;
+export function notificationPreview(item: NotificationDto) {
+  const { type, payload } = item;
+  const name = String(
+    payload.senderName ??
+      payload.requesterName ??
+      payload.friendName ??
+      "Пользователь"
+  );
+  const sender = String(
+    payload.senderId ?? payload.requesterId ?? payload.friendId ?? name
+  );
 
-  switch (item.type) {
-    case "SYSTEM":
-      return String(payload.title ?? "Новость Favorite");
-    case "CHAT_MESSAGE": {
-      const name = String(payload.senderName ?? "Сообщение");
-      const preview = String(payload.preview ?? "").trim();
-
-      return preview ? `${name}: ${preview}` : name;
-    }
-
-    case "FRIEND_REQUEST":
-      return `${
-        payload.requesterName ?? "Пользователь"
-      } хочет добавить вас в друзья`;
-    case "FRIEND_ACCEPTED":
-      return `${payload.friendName ?? "Пользователь"} принял(а) вашу заявку`;
-    case "FRIEND_REJECTED":
-      return `${
-        payload.friendName ?? "Пользователь"
-      } отклонил(а) вашу заявку в друзья`;
-    default:
-      return "Уведомление";
+  if (type === "SYSTEM") {
+    return {
+      group: "system",
+      title:
+        payload.category === "RELEASE" ? "Обновление Favorite" : "Favorite",
+      text: String(payload.title ?? "Новость Favorite"),
+      icon: "ph:film-slate-fill",
+      sender: null,
+    };
   }
+
+  if (type === "CHAT_MESSAGE") {
+    return {
+      group: "chat",
+      title: name,
+      text: String(payload.preview ?? "").trim() || "Новое сообщение",
+      icon: "ph:chat-circle",
+      sender,
+    };
+  }
+
+  const [text, icon] = {
+    FRIEND_REQUEST: ["Хочет добавить вас в друзья", "ph:user-plus"],
+    FRIEND_ACCEPTED: ["Заявка в друзья принята", "ph:user-check"],
+    FRIEND_REJECTED: ["Заявка в друзья отклонена", "ph:user-minus"],
+  }[type] ?? ["Событие дружбы", "ph:users"];
+
+  return { group: "friends", title: name, text, icon, sender };
 }
 
 export function notificationTarget(item: NotificationDto): string {

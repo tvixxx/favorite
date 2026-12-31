@@ -90,6 +90,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
       return [];
     }
 
+    setError(null);
     if (!types.value.length) {
       items.value = items.value.filter((item) => item.type === "SYSTEM");
 
@@ -97,7 +98,6 @@ export const useNotificationsStore = defineStore("notifications", () => {
     }
 
     isLoading.value = true;
-    setError(null);
 
     try {
       const response = await useFetch<NotificationDto[]>(
@@ -149,7 +149,10 @@ export const useNotificationsStore = defineStore("notifications", () => {
     }
   };
 
-  const fetchSystemNotifications = async (userId: string): Promise<void> => {
+  const fetchSystemNotifications = async (
+    userId: string,
+    silent = false
+  ): Promise<void> => {
     const requestRevision = revision;
     const isCurrent = systemRequests.begin();
 
@@ -181,7 +184,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
         (item) => !knownIds.has(item.id) && !readIds.has(item.id)
       );
 
-      if (systemHydrated && fresh) showNotificationToast(fresh);
+      if (!silent && systemHydrated && fresh) showNotificationToast(fresh);
       systemHydrated = true;
       rows.forEach((item) => knownIds.add(item.id));
       systemUnreadCount.value = response.data.unread ?? response.data.total;
@@ -202,7 +205,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
     }
   };
 
-  const hydrate = async (userId: string) => {
+  const hydrate = async (userId: string, { silent = false } = {}) => {
     if (activeUserId !== userId) {
       revision++;
       items.value = [];
@@ -221,7 +224,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
     await fetchUnreadCount(userId);
     if (requestRevision !== revision) return;
     await fetchNotifications(userId);
-    await fetchSystemNotifications(userId);
+    await fetchSystemNotifications(userId, silent);
     if (requestRevision === revision) changeVersion.value++;
   };
 
