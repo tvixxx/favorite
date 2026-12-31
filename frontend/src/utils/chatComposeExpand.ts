@@ -76,7 +76,7 @@ export function expandMessageWithMovieUrls(
   });
 }
 
-const MOVIE_PAIR_IN_TEXT = /«([^»]+)»\s+(https?:\/\/[^\s<>"']+)/g;
+const MOVIE_LINK = /(?:«([^»]+)»\s+)?(https?:\/\/[^\s<>"']+)/gi;
 
 /**
  * Убирает из текста URL после «title», возвращает очищенный текст и movieId из /detail/:id.
@@ -87,45 +87,27 @@ export function stripMovieUrlsFromText(text: string): {
 } {
   const extracted: MovieChip[] = [];
   const cleaned = text.replace(
-    MOVIE_PAIR_IN_TEXT,
-    (_whole: string, title: string, urlStr: string) => {
+    MOVIE_LINK,
+    (whole: string, quoted: string | undefined, urlStr: string) => {
       try {
-        const u = new URL(urlStr, window.location.origin);
-        const m = u.pathname.match(/^\/detail\/([^/]+)\/?$/);
+        const url = new URL(urlStr);
+        const movieId = /^\/detail\/([\w-]+)\/?$/.exec(url.pathname)?.[1];
+        const title = quoted ?? url.searchParams.get("shareTitle")?.trim();
 
-        if (m && !extracted.some((e) => e.movieId === m[1])) {
-          extracted.push({ movieId: m[1], title });
-        }
-      } catch {
-        /* ignore */
-      }
-
-      return `«${title}»`;
-    }
-  );
-
-  const cleanedWithBareLinksHandled = cleaned.replace(
-    /(https?:\/\/[^\s<>"']+)/g,
-    (whole: string, urlStr: string) => {
-      try {
-        const u = new URL(urlStr, window.location.origin);
-        const m = u.pathname.match(/^\/detail\/([^/]+)\/?$/);
-        const shareTitle = u.searchParams.get("shareTitle")?.trim();
-
-        if (!m || !shareTitle) {
+        if (url.origin !== window.location.origin || !movieId || !title) {
           return whole;
         }
 
-        if (!extracted.some((e) => e.movieId === m[1])) {
-          extracted.push({ movieId: m[1], title: shareTitle });
+        if (!extracted.some((chip) => chip.movieId === movieId)) {
+          extracted.push({ movieId, title });
         }
 
-        return `«${shareTitle}»`;
+        return `«${title}»`;
       } catch {
         return whole;
       }
     }
   );
 
-  return { cleaned: cleanedWithBareLinksHandled, extracted };
+  return { cleaned, extracted };
 }

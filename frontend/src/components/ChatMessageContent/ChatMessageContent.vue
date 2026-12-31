@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ChatFilm } from "@/components/Chat/chat-model";
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import ChatMovieCard from "@/components/ChatMessageContent/ChatMovieCard.vue";
@@ -9,9 +10,11 @@ import {
 
 const props = defineProps<{
   content: string;
-  /** Сообщение отправлено текущим пользователем — красный пузырь */
+  films?: Map<string, ChatFilm>;
   sent?: boolean;
 }>();
+
+const emit = defineEmits<{ open: [id: string] }>();
 
 type Block =
   | { kind: "text"; segments: ChatMessageSegment[] }
@@ -79,10 +82,12 @@ function parseDetailLink(
       v-if="block.kind === 'movie'"
       :url="block.url"
       :title="block.title"
+      :films="films"
+      @open="emit('open', $event)"
     />
-
+    <slot v-if="block.kind === 'movie' && idx === blocks.length - 1" />
     <div
-      v-else
+      v-if="block.kind === 'text'"
       class="chat-bubble"
       :class="sent ? 'chat-bubble--sent' : 'chat-bubble--received'"
     >
@@ -104,19 +109,20 @@ function parseDetailLink(
             rel="noopener noreferrer"
             >{{ seg.url }}</a
           >
-        </template>
-      </template>
+        </template> </template
+      ><slot v-if="idx === blocks.length - 1" />
     </div>
   </template>
 </template>
 
 <style scoped lang="scss">
+@use "@/styles/media" as *;
 .chat-bubble {
   width: fit-content;
   max-width: 100%;
-  padding: 11px 14px;
+  padding: 9px 14px;
   font-family: var(--fv-font-ui);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 1.4;
   white-space: pre-wrap;
@@ -125,8 +131,8 @@ function parseDetailLink(
 
   &--sent {
     align-self: flex-end;
-    background: var(--fv-color-brand);
-    color: #fff;
+    background: var(--rose, var(--fv-color-bg-active-soft));
+    color: var(--fv-color-text-primary);
     border-radius: 16px 16px 4px 16px;
   }
 
@@ -135,7 +141,7 @@ function parseDetailLink(
     background: var(--fv-color-bg-primary);
     color: var(--fv-color-text-primary);
     border-radius: 16px 16px 16px 4px;
-    box-shadow: var(--fv-shadow-low);
+    box-shadow: 0 1px 3px #16233709;
   }
 
   &__link {
@@ -143,6 +149,12 @@ function parseDetailLink(
     text-decoration: underline;
     text-underline-offset: 2px;
     font-weight: 500;
+  }
+}
+@include mediaMax($tablet) {
+  .chat-bubble {
+    font-size: 15px;
+    padding: 8px 11px;
   }
 }
 </style>

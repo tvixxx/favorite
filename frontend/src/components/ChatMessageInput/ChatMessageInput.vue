@@ -31,7 +31,9 @@ const emit = defineEmits<{
 const router = useRouter();
 const textareaRef = ref<{ $el?: HTMLElement } | null>(null);
 
-const chips = ref<MovieChip[]>([]);
+const chips = defineModel<MovieChip[]>("attachments", { default: () => [] });
+const posters = ref<Record<string, string>>({});
+const chipList = ref<HTMLElement | null>(null);
 
 const mentionOpen = ref(false);
 const suggestions = ref<UserMovie[]>([]);
@@ -87,6 +89,7 @@ function getNativeTextarea(): HTMLTextAreaElement | null {
 }
 
 function closeMention() {
+  searchSeq++;
   mentionOpen.value = false;
   suggestions.value = [];
   mentionLoading.value = false;
@@ -98,6 +101,7 @@ function closeMention() {
 }
 
 function syncMentionFromValue(text: string, caret: number) {
+  const seq = ++searchSeq;
   const m = findHashMention(text, caret);
 
   if (!m) {
@@ -108,6 +112,7 @@ function syncMentionFromValue(text: string, caret: number) {
 
   mentionOpen.value = true;
   activeIndex.value = 0;
+  suggestions.value = [];
 
   const q = m.query.trim();
 
@@ -119,7 +124,6 @@ function syncMentionFromValue(text: string, caret: number) {
   }
 
   if (q.length < 1) {
-    suggestions.value = [];
     mentionLoading.value = false;
 
     return;
@@ -127,8 +131,6 @@ function syncMentionFromValue(text: string, caret: number) {
 
   mentionLoading.value = true;
   debounceTimer = setTimeout(async () => {
-    const seq = ++searchSeq;
-
     try {
       const list = await fetchUserCollectionSuggestions(props.userId, q);
 
@@ -141,6 +143,11 @@ function syncMentionFromValue(text: string, caret: number) {
         activeIndex.value,
         Math.max(0, list.length - 1)
       );
+    } catch {
+      if (seq === searchSeq) {
+        suggestions.value = [];
+        message.error("Не удалось загрузить фильмы");
+      }
     } finally {
       if (seq === searchSeq) {
         mentionLoading.value = false;
@@ -158,7 +165,10 @@ function scheduleEnrichMissing(text: string) {
     clearTimeout(enrichTimer);
   }
 
-  enrichTimer = setTimeout(() => void enrichMissingChips(text), 400);
+  enrichTimer = setTimeout(
+    () => void enrichMissingChips(text).catch(() => undefined),
+    400
+  );
 }
 
 watch(
@@ -213,14 +223,19 @@ async function enrichMissingChips(text: string) {
     }
   }
 
-  if (additions.length === 0) {
+  if (props.modelValue !== text || additions.length === 0) {
     return;
   }
 
   chips.value = alignChipsToQuotedTitles(text, [...chips.value, ...additions]);
 }
 
-function onCaretSync() {
+function onCaretSync(event: Event) {
+  if (
+    event instanceof KeyboardEvent &&
+    ["ArrowUp", "ArrowDown", "Escape", "Enter"].includes(event.key)
+  )
+    return;
   nextTick(() => {
     const ta = getNativeTextarea();
 
@@ -246,10 +261,23 @@ function pickSuggestion(um: UserMovie) {
   const after = text.slice(caret);
   const title = formatUserMovieShareTitle(um);
 
+  insertChip(
+    { movieId: um.movieId, title },
+    before,
+    after,
+    um.movie.imageThumbnailUrl || um.movie.imageUrl
+  );
+}
+
+function insertChip(
+  { movieId, title }: MovieChip,
+  before: string,
+  after: string,
+  poster?: string,
+  origin?: DOMRect
+): void {
   if (
-    chips.value.some(
-      (chip) => chip.title === title && chip.movieId !== um.movieId
-    )
+    chips.value.some((chip) => chip.title === title && chip.movieId !== movieId)
   ) {
     message.warning(
       "Одноимённые произведения с одинаковой подписью отправляйте отдельными сообщениями."
@@ -258,11 +286,13 @@ function pickSuggestion(um: UserMovie) {
     return;
   }
 
+  if (poster) posters.value[movieId] = poster;
+
   const insert = `«${title}» `;
   const next = before + insert + after;
-  const mergedPool = chips.value.some((c) => c.movieId === um.movieId)
+  const mergedPool = chips.value.some((c) => c.movieId === movieId)
     ? chips.value
-    : [...chips.value, { movieId: um.movieId, title }];
+    : [...chips.value, { movieId, title }];
 
   chips.value = alignChipsToQuotedTitles(next, mergedPool);
   emit("update:modelValue", next);
@@ -272,9 +302,64 @@ function pickSuggestion(um: UserMovie) {
     const el = getNativeTextarea();
     const pos = before.length + insert.length;
 
-    el?.focus();
+    el?.focus({ preventScroll: true });
     el?.setSelectionRange(pos, pos);
+
+    const image = chipList.value?.querySelectorAll("img");
+    const target =
+      image && Array.from(image).find((img) => img.dataset.id === movieId);
+
+    if (
+      target &&
+      origin &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const rect = target.getBoundingClientRect();
+
+      const copy = target.cloneNode(false) as HTMLImageElement;
+
+      copy.setAttribute("aria-hidden", "true");
+      Object.assign(copy.style, {
+        position: "fixed",
+        pointerEvents: "none",
+        zIndex: "10060",
+        left: rect.left + "px",
+        top: rect.top + "px",
+        height: rect.height + "px",
+        width: rect.width + "px",
+        objectFit: "cover",
+        borderRadius: "5px",
+      });
+
+      document.body.append(copy);
+
+      const flight = copy.animate(
+        [
+          {
+            transform: `translate(${origin.left - rect.left}px,${
+              origin.top - rect.top
+            }px) rotate(8deg) scale(1.4)`,
+          },
+          { transform: "none" },
+        ],
+        { duration: 355, easing: "cubic-bezier(.2,.8,.25,1)" }
+      );
+
+      flight.onfinish = flight.oncancel = () => copy.remove();
+    }
   });
+}
+
+function attach(chip: MovieChip, poster?: string, origin?: DOMRect): void {
+  const text = props.modelValue;
+
+  insertChip(
+    chip,
+    text + (text && !/\s$/.test(text) ? " " : ""),
+    "",
+    poster,
+    origin
+  );
 }
 
 function removeChipAt(displayIndex: number) {
@@ -330,7 +415,7 @@ function onPaste(e: ClipboardEvent) {
 
     el?.focus();
     el?.setSelectionRange(newCaret, newCaret);
-    void enrichMissingChips(cleaned);
+    void enrichMissingChips(cleaned).catch(() => undefined);
   });
 }
 
@@ -345,14 +430,15 @@ function emitSend() {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  if (e.isComposing) return;
   if (e.key === "Enter" && e.shiftKey) {
     return;
   }
 
   if (e.key === "Enter") {
+    e.preventDefault();
+    if (mentionLoading.value) return;
     if (mentionOpen.value && suggestions.value.length > 0) {
-      e.preventDefault();
-
       const um = suggestions.value[activeIndex.value];
 
       if (um) {
@@ -362,7 +448,6 @@ function onKeydown(e: KeyboardEvent) {
       return;
     }
 
-    e.preventDefault();
     emitSend();
 
     return;
@@ -387,6 +472,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onUnmounted(() => {
+  searchSeq++;
   if (debounceTimer) {
     clearTimeout(debounceTimer);
   }
@@ -397,6 +483,8 @@ onUnmounted(() => {
 });
 
 defineExpose({
+  attach,
+  focus: () => getNativeTextarea()?.focus(),
   composeWire: () =>
     expandMessageWithMovieUrls(props.modelValue, chips.value, router),
 });
@@ -404,7 +492,11 @@ defineExpose({
 
 <template>
   <div class="chat-message-input">
-    <div v-if="chips.length > 0" class="chat-message-input__chips">
+    <div
+      v-if="chips.length > 0"
+      ref="chipList"
+      class="chat-message-input__chips"
+    >
       <Tag
         v-for="(chip, idx) in chips"
         :key="chip.movieId"
@@ -412,7 +504,13 @@ defineExpose({
         closable
         @close="removeChipAt(idx)"
       >
-        {{ chip.title }}
+        <img
+          v-if="posters[chip.movieId]"
+          :src="posters[chip.movieId]"
+          :data-id="chip.movieId"
+          alt=""
+          referrerpolicy="no-referrer"
+        />{{ chip.title }}
       </Tag>
     </div>
 
@@ -485,6 +583,7 @@ defineExpose({
 </template>
 
 <style scoped lang="scss">
+@use "@/styles/media" as *;
 @use "@/styles/scrollbar" as *;
 
 .chat-message-input {
@@ -494,6 +593,8 @@ defineExpose({
 
   &__chips {
     display: flex;
+    max-height: 105px;
+    overflow: auto;
     flex-wrap: wrap;
     gap: 0.4rem;
     margin-bottom: 0.5rem;
@@ -501,6 +602,14 @@ defineExpose({
   }
 
   &__chip {
+    img {
+      width: 24px;
+      height: 36px;
+      border-radius: 4px;
+      object-fit: cover;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
     margin: 0 !important;
     max-width: 100%;
     overflow: hidden;
@@ -542,10 +651,10 @@ defineExpose({
 
   &__mention {
     position: absolute;
-    left: 0;
-    right: 0;
+    left: -88px;
+    right: -48px;
     bottom: calc(100% + 6px);
-    max-height: 240px;
+    max-height: min(240px, 40dvh);
     overflow-y: auto;
 
     @include customScrollbar();
@@ -616,5 +725,11 @@ defineExpose({
 .chat-mention-fade-enter-from,
 .chat-mention-fade-leave-to {
   opacity: 0;
+}
+@include mediaReducedMotion {
+  .chat-mention-fade-enter-active,
+  .chat-mention-fade-leave-active {
+    transition: none;
+  }
 }
 </style>

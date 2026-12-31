@@ -6,7 +6,7 @@ import {
 } from "pinia";
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useChatStore } from "./chatStore";
+import { useChatStore, type Message } from "./chatStore";
 import { useUserStatusStore } from "../userStatus/userStatusStore";
 import { useFriendsStore } from "../friends/friendsStore";
 
@@ -30,6 +30,18 @@ vi.mock("../notifications/notificationsStore", () => ({
     hydrate: mocks.hydrate,
   }),
 }));
+
+function historyRows(count: number): Message[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: String(index),
+    senderId: "peer",
+    receiverId: "me",
+    content: "Сообщение " + index,
+    createdAt: new Date(2026, 11, 30, 12, index).toISOString(),
+    isRead: true,
+    interactionVersion: 0,
+  }));
+}
 
 describe("Авторизация соединения чата", () => {
   beforeEach(() => {
@@ -331,6 +343,231 @@ describe("Авторизация соединения чата", () => {
     expect(handshake()).toEqual({ token: "new-access" });
     expect(options.query?.userId).toBeUndefined();
   });
+
+  it("не теряет свежую реакцию при поздней истории и не создаёт непрочитанное", async () => {
+    const store = useChatStore();
+
+    store.connect("me");
+
+    const row = {
+      id: "id",
+      senderId: "peer",
+      receiverId: "me",
+      content: "Фильм",
+      isRead: true,
+      createdAt: "2026-12-01",
+      interactionVersion: 1,
+    };
+
+    store.messages.set("peer", [row]);
+
+    const change = mocks.io.mock.results[0].value.on.mock.calls.find(
+      ([key]: [string]) => key === "message:changed"
+    )[1];
+
+    change({
+      ...row,
+      interactionVersion: 3,
+      peerReaction: "🔥",
+      isRead: false,
+    });
+
+    change({ ...row, interactionVersion: 2, peerReaction: "😂" });
+    mocks.useFetch.mockResolvedValue({ status: 200, data: [row] });
+    await store.fetchMessages("me", "peer");
+    expect(store.messages.get("peer")).toEqual([
+      { ...row, interactionVersion: 3, peerReaction: "🔥" },
+    ]);
+
+    expect(store.totalUnreadCount).toBe(0);
+  });
+
+  it("обновляет реакции только на загружаемой странице и сохраняет границу истории", async () => {
+    const store = useChatStore();
+    const rows = historyRows(53);
+
+    store.connect("me");
+
+    const change = mocks.io.mock.results[0].value.on.mock.calls.find(
+      ([key]: [string]) => key === "message:changed"
+    )[1];
+
+    mocks.useFetch.mockResolvedValueOnce({ status: 200, data: rows.slice(3) });
+
+    const opening = store.openChat("me", "peer");
+
+    change({ ...rows[0], interactionVersion: 1, peerReaction: "❤️" });
+    change({ ...rows[3], interactionVersion: 2, peerReaction: "🔥" });
+    change({ ...rows[3], interactionVersion: 1, peerReaction: "👏" });
+    await opening;
+    expect(store.currentMessages[0]).toMatchObject({
+      id: "3",
+      peerReaction: "🔥",
+    });
+
+    mocks.useFetch.mockResolvedValueOnce({
+      status: 200,
+      data: rows.slice(0, 3),
+    });
+
+    const older = store.loadOlder();
+
+    change({ ...rows[1], interactionVersion: 1, peerReaction: "👍" });
+    await older;
+    expect(mocks.useFetch.mock.calls.at(-1)?.[0]).toContain("before=3");
+    expect(store.currentMessages.map((row) => row.id)).toEqual(
+      rows.map((row) => row.id)
+    );
+
+    expect(store.currentMessages[1].peerReaction).toBe("👍");
+  });
+
+  it("после долгого отключения загружает пропущенные сообщения до старой переписки", async () => {
+    const store = useChatStore();
+    const rows = historyRows(5);
+
+    store.connect("me");
+    store.currentChatUserId = "peer";
+    store.messages.set("peer", [rows[0]]);
+    mocks.useFetch.mockResolvedValueOnce({ status: 200, data: rows.slice(3) });
+    await store.fetchMessages("me", "peer", 2);
+    mocks.useFetch.mockImplementationOnce(async (url: string) => ({
+      status: 200,
+      data: url.endsWith("before=3") ? rows.slice(0, 3) : [],
+    }));
+
+    await store.loadOlder();
+    expect(store.currentMessages.map((row) => row.id)).toEqual([
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+    ]);
+  });
+
+  it("сохраняет уже загруженную историю при пересечении страниц с одинаковым временем", async () => {
+    const store = useChatStore();
+    const rows = historyRows(4).map((row) => ({
+      ...row,
+      createdAt: "2026-12-30T12:00:00Z",
+    }));
+
+    store.connect("me");
+    store.currentChatUserId = "peer";
+    store.messages.set("peer", rows.slice(0, 3));
+    mocks.useFetch.mockResolvedValueOnce({ status: 200, data: rows.slice(2) });
+    await store.fetchMessages("me", "peer", 2);
+    expect(store.currentMessages.map((row) => row.id)).toEqual([
+      "0",
+      "1",
+      "2",
+      "3",
+    ]);
+  });
+
+  it("убирает индикатор набора при смене чата и по таймауту", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = useChatStore();
+
+      store.connect("me");
+      store.currentChatUserId = "alice";
+
+      const typing = mocks.io.mock.results[0].value.on.mock.calls.find(
+        ([key]: [string]) => key === "message:typing"
+      )[1];
+
+      typing({ senderId: "bob", active: true });
+      expect(store.isPeerTyping).toBe(false);
+      typing({ senderId: "alice", active: true });
+      expect(store.isPeerTyping).toBe(true);
+      vi.advanceTimersByTime(6000);
+      expect(store.isPeerTyping).toBe(false);
+      typing({ senderId: "alice", active: true });
+      store.closeChat();
+      expect(store.isPeerTyping).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("запоминает начало непрочитанных до отметки о прочтении только в открытом диалоге", async () => {
+    const store = useChatStore();
+
+    store.connect("me");
+
+    const entry = {
+      id: "new",
+      senderId: "peer",
+      receiverId: "me",
+      createdAt: "2026-12-30T08:30:00Z",
+      isRead: false,
+      content: "Что смотрим?",
+    };
+
+    mocks.useFetch.mockResolvedValue({
+      status: 200,
+      data: [{ ...entry, id: "seen", isRead: true }, entry],
+    });
+
+    await store.openChat("me", "peer");
+    expect(store.firstUnreadId).toBe("new");
+    expect(store.currentMessages[1].isRead).toBe(true);
+    store.closeChat();
+    expect(store.firstUnreadId).toBeNull();
+  });
+
+  it.each([50, 51, 101])(
+    "сохраняет настоящую границу при %i непрочитанных после подгрузки истории",
+    async (count) => {
+      const store = useChatStore();
+      const rows = historyRows(count).map((row) => ({ ...row, isRead: false }));
+
+      store.connect("me");
+      mocks.useFetch.mockResolvedValueOnce({
+        status: 200,
+        data: [
+          {
+            otherUser: { id: "peer" },
+            lastMessage: rows[count - 1],
+            unreadCount: count,
+            firstUnreadId: rows[0].id,
+          },
+        ],
+      });
+
+      await store.fetchConversations("me");
+      mocks.useFetch.mockResolvedValueOnce({
+        status: 200,
+        data: rows.slice(-50),
+      });
+
+      await store.openChat("me", "peer");
+      expect(store.totalUnreadCount).toBe(0);
+      expect(store.firstUnreadId).toBe(rows[0].id);
+      for (let end = count - 50; end > 0; end -= 50) {
+        mocks.useFetch.mockResolvedValueOnce({
+          status: 200,
+          data: rows
+            .slice(Math.max(0, end - 50), end)
+            .map((row) => ({ ...row, isRead: true })),
+        });
+
+        await store.loadOlder();
+      }
+
+      expect(store.currentMessages[0].id).toBe(store.firstUnreadId);
+      store.closeChat();
+      mocks.useFetch.mockResolvedValueOnce({
+        status: 200,
+        data: rows.slice(-50).map((row) => ({ ...row, isRead: true })),
+      });
+
+      await store.openChat("me", "peer");
+      expect(store.firstUnreadId).toBeNull();
+    }
+  );
 
   it("не создаёт соединение без access", () => {
     token.value = null;

@@ -1,34 +1,45 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
+import {
+  ref,
+  shallowRef,
+  computed,
+  onMounted,
+  onBeforeUnmount,
+  watch,
+  nextTick,
+} from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
 import { useChatStore, useUserStatusStore, useFriendsStore } from "@/stores";
 import { useMainStore } from "@/state/state";
-import { Badge, message } from "ant-design-vue";
+import type { Message } from "@/stores/chat/chatStore";
+import type { UserMovie } from "@/stores/movies/types/movies.types";
+import { type ChatFilm, previewText } from "@/components/Chat/chat-model";
+import { formatUserMovieShareTitle } from "@/utils/movieShareTitle";
+import { useVisualViewport } from "@/composable/useVisualViewport";
+import { useChatDraft } from "@/components/Chat/useChatDraft";
+import { useChatFilms } from "@/components/Chat/useChatFilms";
+import ChatAvatar from "@/components/Chat/ChatAvatar.vue";
+import ChatFilmDetail from "@/components/Chat/ChatFilmDetail.vue";
+import ChatTimeline from "@/components/Chat/ChatTimeline.vue";
+import ChatShelf from "@/components/Chat/ChatShelf.vue";
+import ChatPicker from "@/components/Chat/ChatPicker.vue";
+import ChatWallpaper from "@/components/Chat/ChatWallpaper.vue";
+import BaseModal from "@/components/BaseModal/BaseModal.vue";
 import ChatMessageInput from "@/components/ChatMessageInput/ChatMessageInput.vue";
-import ChatMessageContent from "@/components/ChatMessageContent/ChatMessageContent.vue";
 import SocialHubTabs from "@/components/SocialHubTabs/SocialHubTabs.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import RowsSkeleton from "@/components/Skeleton/RowsSkeleton.vue";
-import SkeletonBar from "@/components/Skeleton/SkeletonBar.vue";
 import { useMinLoading } from "@/components/Skeleton/useMinLoading";
 import StateBlock from "@/components/StateBlock/StateBlock.vue";
 import { STATE_PRESETS } from "@/components/StateBlock/stateBlockPresets";
-import { avatarGradient, avatarLetter } from "@/composable/useAvatarGradient";
 import { useDateTime } from "@/composable/useDateTime";
-import { useChatMessageMotion } from "@/composable/useChatMessageMotion";
-import { pluralize } from "@/utils/plural.utils";
 
 const route = useRoute();
 const router = useRouter();
 const isMobile = useMediaQuery("(max-width: 768px)");
 let routeReady = false;
 let isActive = true;
-
-onBeforeUnmount(() => {
-  isActive = false;
-});
-
 const chatStore = useChatStore();
 const userStatusStore = useUserStatusStore();
 const friendsStore = useFriendsStore();
@@ -40,31 +51,66 @@ const showConversationsSkeleton = useMinLoading(
 );
 
 const userId = computed(() => mainStore.userData?.id || "");
-const messageInput = ref("");
-const isSending = ref(false);
+
+const peer = computed(() => chatStore.currentChatUserId);
+
+onBeforeUnmount(() => {
+  isActive = false;
+  if (peer.value) chatStore.closeChat(!isMobile.value);
+});
+
+const { draft, writing, focus, update, send } = useChatDraft(peer);
+const viewport = useVisualViewport();
+const wide = useMediaQuery("(min-width: 1120px)");
+const query = shallowRef("");
+const date = shallowRef("");
+const folded = shallowRef(false);
+const sheet = shallowRef(false);
+const friendPicker = shallowRef(false);
+const wallpaper = shallowRef(false);
+const pickerOpen = shallowRef(false);
+const pollPicker = shallowRef(false);
+const detailOpen = shallowRef(false);
+const detailKey = shallowRef(0);
+const detail = shallowRef<ChatFilm | null>(null);
+const timeline = ref<InstanceType<typeof ChatTimeline> | null>(null);
+const chatInputRef = ref<InstanceType<typeof ChatMessageInput> | null>(null);
+const { films, byId, failed, loading, reload } = useChatFilms(
+  userId,
+  peer,
+  computed(() => chatStore.currentMessages),
+  computed(() => chatStore.isConnected)
+);
+const list = computed(() => {
+  const match = query.value.trim().toLocaleLowerCase();
+
+  return chatStore.conversations.filter(
+    (item) =>
+      !match || item.otherUser.fullName?.toLocaleLowerCase().includes(match)
+  );
+});
+
+watch(peer, () => {
+  date.value = "";
+  sheet.value = false;
+  pickerOpen.value = false;
+  detailOpen.value = false;
+  detail.value = null;
+  wallpaper.value = false;
+  query.value = "";
+});
+
+watch(wide, () => {
+  sheet.value = false;
+});
+
+watch(writing, () => timeline.value?.preserveBottom());
 
 const reloadConversations = (): void => {
   if (userId.value) {
     void chatStore.fetchConversations(userId.value);
   }
 };
-
-const reloadMessages = (): void => {
-  if (userId.value && chatStore.currentChatUserId) {
-    void chatStore.fetchMessages(userId.value, chatStore.currentChatUserId);
-  }
-};
-
-const chatInputRef = ref<InstanceType<typeof ChatMessageInput> | null>(null);
-const messagesContainer = ref<HTMLElement | null>(null);
-const { pendingCount, showLatest, onScroll, stopFollowing } =
-  useChatMessageMotion(
-    messagesContainer,
-    () => chatStore.currentMessages,
-    () => chatStore.currentChatUserId,
-    () => !!chatStore.isMessagesLoading,
-    userId
-  );
 
 const selectedConversation = computed(() => {
   if (!chatStore.currentChatUserId) {
@@ -93,6 +139,7 @@ const isOtherUserOnline = computed(() => {
 });
 
 const selectConversation = async (otherUserId: string): Promise<void> => {
+  friendPicker.value = false;
   if (chatStore.currentChatUserId === otherUserId) return;
   await router.push({ name: "chat", params: { userId: otherUserId } });
 };
@@ -102,49 +149,81 @@ const showConversationList = (): void => {
   void router.push("/chat");
 };
 
-// Клаппер: вставляет «#» — открывает подсказку фильмов из коллекции
-const attachMovie = () => {
-  const current = messageInput.value;
-  const needsSpace = current.length > 0 && !/\s$/.test(current);
+const peerName = computed(() => selectedUser.value?.fullName || "Собеседник");
 
-  messageInput.value = `${current}${needsSpace ? " " : ""}#`;
-};
+function toggleShelf(): void {
+  if (wide.value) {
+    timeline.value?.preserveBottom();
+    folded.value = !folded.value;
+  } else sheet.value = true;
+}
 
-const sendMessage = async (wireFromEnter?: string) => {
-  const content = (
-    wireFromEnter ??
-    chatInputRef.value?.composeWire?.() ??
-    messageInput.value
-  ).trim();
+function focusField(event: FocusEvent, active: boolean): void {
+  if (event.target instanceof HTMLTextAreaElement) focus(active);
+}
 
-  if (!content || !chatStore.currentChatUserId || isSending.value) {
-    return;
+function startPicker(): void {
+  sheet.value = false;
+  pollPicker.value = false;
+  pickerOpen.value = true;
+}
+
+function attachMovie(row: UserMovie, origin?: DOMRect): void {
+  pickerOpen.value = false;
+  chatInputRef.value?.attach(
+    { movieId: row.movieId, title: formatUserMovieShareTitle(row) },
+    row.movie.imageThumbnailUrl || row.movie.imageUrl,
+    origin
+  );
+}
+
+function openFilm(id: string): void {
+  const film = byId.value.get(id);
+
+  if (!film) return;
+  sheet.value = false;
+  detail.value = film;
+  detailKey.value++;
+  void nextTick(() => {
+    if (detail.value === film) detailOpen.value = true;
+  });
+}
+
+function shareFilm(film: ChatFilm): void {
+  detailOpen.value = false;
+  chatInputRef.value?.attach(
+    {
+      movieId: film.id,
+      title: film.title + (film.isSerial ? " (сериал)" : ""),
+    },
+    film.poster?.thumbnailUrl || film.poster?.url
+  );
+}
+
+function locate(id: string): void {
+  detailOpen.value = false;
+  void nextTick(() => timeline.value?.locate(id));
+}
+
+function replyTo(row: Message): void {
+  draft.value.reply = row;
+  timeline.value?.preserveBottom();
+  void nextTick(() => chatInputRef.value?.focus());
+}
+
+async function sendMessage(wire?: string): Promise<void> {
+  const content =
+    wire ?? chatInputRef.value?.composeWire?.() ?? draft.value.text;
+
+  if (await send(content)) timeline.value?.showLatest();
+}
+
+async function sendPoll(ids: string[]): Promise<void> {
+  if (await send("Выбираем вместе", ids)) {
+    pickerOpen.value = false;
+    timeline.value?.showLatest();
   }
-
-  const draft = messageInput.value;
-  const recipient = chatStore.currentChatUserId;
-  const owner = userId.value;
-  const revision = mainStore.sessionRevision;
-
-  isSending.value = true;
-  try {
-    await chatStore.sendMessage(recipient, content);
-    if (
-      isActive &&
-      chatStore.currentChatUserId === recipient &&
-      userId.value === owner &&
-      mainStore.sessionRevision === revision &&
-      messageInput.value === draft
-    )
-      messageInput.value = "";
-  } catch (error) {
-    message.error(
-      error instanceof Error ? error.message : "Не удалось отправить сообщение"
-    );
-  } finally {
-    isSending.value = false;
-  }
-};
+}
 
 const goToFriends = () => {
   router.push("/friends");
@@ -184,7 +263,7 @@ async function openRouteConversation(): Promise<void> {
     return;
   }
 
-  const rememberedPeer = chatStore.currentChatUserId;
+  const rememberedPeer = peer.value ?? chatStore.rememberedChatUserId;
 
   if (rememberedPeer) {
     const stillPresent = chatStore.conversations.some(
@@ -226,26 +305,45 @@ onMounted(async () => {
   await openRouteConversation();
 });
 </script>
-
 <template>
-  <div class="chat-page-shell">
-    <SocialHubTabs :unread-count="chatStore.totalUnreadCount" />
-
+  <div
+    class="chat-page-shell"
+    :class="{ active: !!peer, writing: writing && isMobile }"
+    :style="isMobile && writing ? viewport : undefined"
+  >
+    <SocialHubTabs class="hub" :unread-count="chatStore.totalUnreadCount" />
     <div
       class="chat-page"
-      :class="{ 'chat-page--conversation': !!chatStore.currentChatUserId }"
+      :class="{ 'chat-page--conversation': !!peer, folded }"
     >
       <div class="chat-page__sidebar">
-        <div class="chat-page__sidebar-header">
-          <h2 class="chat-page__title">Сообщения</h2>
+        <div class="sidebar-title">
+          <h2>Сообщения</h2>
+          <button
+            class="circle"
+            aria-label="Начать диалог с другом"
+            type="button"
+            @click="friendPicker = true"
+          >
+            <BaseIcon name="ph:pencil-simple" />
+          </button>
         </div>
-
+        <label class="search"
+          ><BaseIcon
+            name="ph:magnifying-glass"
+            :width="18"
+            :height="18" /><input
+            v-model="query"
+            type="search"
+            placeholder="Поиск по имени"
+            aria-label="Поиск по имени"
+        /></label>
         <RowsSkeleton
           v-if="showConversationsSkeleton"
-          :count="6"
+          contacts
+          :count="7"
           :badge="false"
         />
-
         <StateBlock
           v-else-if="chatStore.isError"
           variant="error"
@@ -262,12 +360,9 @@ onMounted(async () => {
           ]"
         />
 
-        <div
-          v-else-if="chatStore.conversations.length > 0"
-          class="chat-page__conversations"
-        >
+        <div v-else-if="list.length > 0" class="chat-page__conversations">
           <button
-            v-for="item in chatStore.conversations"
+            v-for="item in list"
             :key="item.otherUser.id"
             type="button"
             class="conversation-item"
@@ -278,19 +373,12 @@ onMounted(async () => {
             }"
             @click="selectConversation(item.otherUser.id)"
           >
-            <div class="conversation-item__avatar">
-              <Badge
-                :dot="userStatusStore.isUserOnline(item.otherUser.id)"
-                color="green"
-              >
-                <span
-                  class="chat-avatar"
-                  :style="{ background: avatarGradient(item.otherUser.id) }"
-                >
-                  {{ avatarLetter(item.otherUser.fullName) }}
-                </span>
-              </Badge>
-            </div>
+            <ChatAvatar
+              :id="item.otherUser.id"
+              :name="item.otherUser.fullName"
+              :src="item.otherUser.avatarThumbnailUrl"
+              :online="userStatusStore.isUserOnline(item.otherUser.id)"
+            />
             <div class="conversation-item__content">
               <div class="conversation-item__header">
                 <span class="conversation-item__username">{{
@@ -307,18 +395,24 @@ onMounted(async () => {
                     'conversation-item__preview--unread': item.unreadCount > 0,
                   }"
                 >
-                  {{ item.lastMessage.content }}
+                  {{ previewText(item.lastMessage.content) }}
                 </span>
-                <span
-                  v-if="item.unreadCount > 0"
-                  class="conversation-item__badge"
-                  >{{ item.unreadCount }}</span
+                <Transition name="badge"
+                  ><span
+                    v-if="item.unreadCount > 0"
+                    class="conversation-item__badge"
+                    >{{ item.unreadCount }}</span
+                  ></Transition
                 >
               </div>
             </div>
           </button>
         </div>
 
+        <div v-else-if="query.trim()" class="not-found">
+          Нет совпадений
+          <button type="button" @click="query = ''">Сбросить</button>
+        </div>
         <StateBlock
           v-else
           v-bind="STATE_PRESETS.chatListEmpty"
@@ -333,639 +427,795 @@ onMounted(async () => {
         />
       </div>
 
-      <div class="chat-page__main">
-        <div v-if="!chatStore.currentChatUserId" class="chat-page__empty">
-          <StateBlock
-            variant="empty"
-            icon="ph:chats-circle"
-            title="Выберите диалог"
-            description="Откройте переписку слева или начните новую в разделе «Друзья»."
-          />
-        </div>
-
+      <section :key="peer ?? 'empty'" class="chat-page__main">
+        <StateBlock
+          v-if="!peer"
+          class="empty"
+          variant="empty"
+          icon="ph:chats-circle"
+          title="Выберите диалог"
+          description="Откройте переписку слева или начните новую в разделе «Друзья»."
+        />
         <template v-else>
+          <ChatWallpaper v-model="wallpaper" :owner="userId" :peer="peer" />
           <div class="chat-page__header">
             <button
+              class="chat-page__header-back circle"
               type="button"
-              class="chat-page__header-back"
               aria-label="К списку диалогов"
               @click="showConversationList"
             >
-              <BaseIcon name="ph:arrow-left" :width="20" :height="20" />
+              <BaseIcon name="ph:arrow-left" />
             </button>
-            <div class="chat-page__header-user">
-              <Badge :dot="isOtherUserOnline" color="green">
-                <span
-                  class="chat-avatar chat-avatar--sm"
-                  :style="{
-                    background: avatarGradient(
-                      selectedUser?.id || chatStore.currentChatUserId || ''
-                    ),
-                  }"
-                >
-                  {{ avatarLetter(selectedUser?.fullName) }}
-                </span>
-              </Badge>
-              <div class="chat-page__header-info">
-                <span class="chat-page__header-username">
-                  {{ selectedUser?.fullName || "Собеседник" }}
-                </span>
-                <span
-                  class="chat-page__header-status"
-                  :class="{
-                    'chat-page__header-status--online': isOtherUserOnline,
-                  }"
-                >
-                  {{ isOtherUserOnline ? "в сети" : "не в сети" }}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div
-            ref="messagesContainer"
-            class="chat-page__messages"
-            @scroll.passive="onScroll"
-            @wheel.passive="stopFollowing"
-            @touchstart.passive="stopFollowing"
-          >
-            <StateBlock
-              v-if="chatStore.isMessagesError"
-              v-bind="STATE_PRESETS.chatThreadError"
-              :actions="[
-                {
-                  label: 'Обновить',
-                  icon: 'ph:arrow-clockwise',
-                  kind: 'primary',
-                  onClick: reloadMessages,
-                },
-              ]"
+            <ChatAvatar
+              :id="peer"
+              :name="peerName"
+              :online="isOtherUserOnline"
+              :src="selectedConversation?.otherUser.avatarThumbnailUrl"
             />
-
-            <div
-              v-else-if="
-                chatStore.isMessagesLoading && !chatStore.currentMessages.length
-              "
-              class="chat-page__msg-skel"
-            >
-              <div
-                v-for="n in 6"
-                :key="`msg-skel-${n}`"
-                class="msg-skel"
-                :class="n % 2 === 0 ? 'msg-skel--sent' : 'msg-skel--received'"
+            <div class="header-info">
+              <span class="chat-page__header-username">{{ peerName }}</span>
+              <small
+                :class="{
+                  typing: chatStore.isPeerTyping,
+                  online: isOtherUserOnline && !date,
+                }"
+                >{{
+                  chatStore.isPeerTyping
+                    ? "Печатает…"
+                    : date || (isOtherUserOnline ? "В сети" : "Не в сети")
+                }}</small
               >
-                <SkeletonBar
-                  :width="n % 2 === 0 ? '55%' : '45%'"
-                  height="38px"
-                  radius="16px"
-                />
-              </div>
             </div>
-
-            <StateBlock
-              v-else-if="!chatStore.currentMessages.length"
-              v-bind="STATE_PRESETS.chatThreadEmpty"
-            />
-
+            <button
+              class="circle"
+              type="button"
+              aria-label="Фон диалога"
+              title="Фон диалога"
+              @click="wallpaper = true"
+            >
+              <BaseIcon name="ph:image" />
+            </button>
+            <button
+              v-if="!wide || folded"
+              class="films-button"
+              type="button"
+              aria-label="Фильмы в чате"
+              @click="toggleShelf"
+            >
+              <BaseIcon name="ph:bookmarks-simple" /><span>Фильмы</span
+              ><small v-if="films.length">{{ films.length }}</small>
+            </button>
+          </div>
+          <ChatTimeline
+            ref="timeline"
+            :owner="userId"
+            :peer="peer"
+            :peer-name="peerName"
+            :peer-avatar="selectedConversation?.otherUser.avatarThumbnailUrl"
+            :mobile="isMobile"
+            :films="byId"
+            @back="showConversationList"
+            @date="date = $event"
+            @reply="replyTo"
+            @open="openFilm"
+            @attach="startPicker"
+          />
+          <div class="composer">
+            <div class="reply" v-if="draft.reply">
+              <button type="button" @click="locate(draft.reply.id)">
+                <strong>{{
+                  draft.reply.senderId === userId ? "Вы" : peerName
+                }}</strong
+                ><span>{{ previewText(draft.reply.content) }}</span>
+              </button>
+              <button
+                type="button"
+                class="circle"
+                aria-label="Отменить ответ"
+                @click="draft.reply = undefined"
+              >
+                <BaseIcon name="ph:x" />
+              </button>
+            </div>
+            <div v-if="draft.error" role="alert" class="failure">
+              {{ draft.error }}
+              <button type="button" @click="sendMessage()">Повторить</button>
+            </div>
             <div
-              v-for="message in chatStore.currentMessages"
-              v-else
-              :key="message.id"
-              :data-chat-message="message.id"
-              class="message"
-              :class="{
-                'message--sent': message.senderId === userId,
-                'message--received': message.senderId !== userId,
-              }"
+              class="chat-page__input"
+              @focusin="focusField($event, true)"
+              @focusout="focusField($event, false)"
             >
-              <ChatMessageContent
-                :content="message.content"
-                :sent="message.senderId === userId"
+              <button
+                type="button"
+                class="circle chat-page__attach"
+                aria-label="Прикрепить фильм из коллекции"
+                title="Прикрепить фильм"
+                @click="startPicker"
+              >
+                <BaseIcon name="ph:film-slate" />
+              </button>
+              <button
+                type="button"
+                class="circle together"
+                aria-label="Выбираем вместе"
+                title="Выбираем вместе"
+                @click="
+                  pollPicker = true;
+                  pickerOpen = true;
+                "
+              >
+                <BaseIcon name="ph:users" />
+              </button>
+              <ChatMessageInput
+                ref="chatInputRef"
+                :model-value="draft.text"
+                v-model:attachments="draft.chips"
+                :user-id="userId"
+                @update:model-value="update"
+                @send="sendMessage"
               />
-              <span class="message__time">
-                {{ formatTime(message.createdAt) }}
-                <span
-                  v-if="message.senderId === userId && message.isRead"
-                  class="message__read"
-                  >✓✓</span
-                >
-              </span>
+              <button
+                type="button"
+                class="chat-page__send circle"
+                :disabled="!draft.text.trim() || draft.sending"
+                aria-label="Отправить"
+                @click="sendMessage()"
+              >
+                <BaseIcon
+                  name="ph:paper-plane-right-fill"
+                  :width="18"
+                  :height="18"
+                />
+              </button>
             </div>
-          </div>
-
-          <div
-            v-if="pendingCount"
-            class="chat-page__new-messages"
-            aria-live="polite"
-          >
-            <button
-              type="button"
-              aria-label="Перейти к новым сообщениям"
-              @click="showLatest"
-            >
-              <BaseIcon name="ph:arrow-down" :width="16" />
-              {{
-                pluralize(pendingCount, [
-                  "новое сообщение",
-                  "новых сообщения",
-                  "новых сообщений",
-                ])
-              }}
-            </button>
-          </div>
-
-          <div class="chat-page__input">
-            <button
-              type="button"
-              class="chat-page__attach"
-              aria-label="Прикрепить фильм из коллекции"
-              @click="attachMovie"
-            >
-              <BaseIcon name="ph:film-slate" :width="20" :height="20" />
-            </button>
-
-            <ChatMessageInput
-              ref="chatInputRef"
-              v-model="messageInput"
-              :user-id="userId"
-              @send="sendMessage"
-            />
-
-            <button
-              type="button"
-              class="chat-page__send"
-              :disabled="!messageInput.trim() || isSending"
-              aria-label="Отправить"
-              @click="sendMessage()"
-            >
-              <BaseIcon
-                name="ph:paper-plane-right-fill"
-                :width="18"
-                :height="18"
-              />
-            </button>
           </div>
         </template>
-      </div>
+      </section>
+      <aside v-if="peer && wide" class="shelf" :inert="folded">
+        <ChatShelf
+          :key="peer"
+          :films="films"
+          :loading="loading"
+          :failed="failed"
+          @retry="reload"
+          @open="openFilm"
+          @fold="toggleShelf"
+          @attach="startPicker"
+        />
+      </aside>
     </div>
+    <BaseModal v-model="sheet" layout="form" hide-footer>
+      <template #title>Фильмы в чате</template>
+      <template #body
+        ><ChatShelf
+          v-if="peer"
+          sheet
+          :films="films"
+          :loading="loading"
+          :failed="failed"
+          @open="openFilm"
+          @retry="reload"
+          @attach="startPicker"
+      /></template>
+    </BaseModal>
+    <BaseModal v-model="friendPicker" layout="form" hide-footer>
+      <template #title>Новый диалог</template>
+      <template #body>
+        <button
+          v-for="{ friend } in friendsStore.friends"
+          :key="friend.id"
+          class="friend"
+          type="button"
+          @click="selectConversation(friend.id)"
+        >
+          <ChatAvatar
+            :id="friend.id"
+            :name="friend.fullName"
+            :online="userStatusStore.isUserOnline(friend.id)"
+          />
+          {{ friend.fullName }}
+        </button>
+        <span
+          v-if="!friendsStore.friends.length && friendsStore.loading.friends"
+          >Загрузка друзей…</span
+        >
+        <button
+          v-else-if="!friendsStore.friends.length"
+          type="button"
+          class="friend"
+          @click="goToFriends"
+        >
+          К друзьям
+        </button>
+      </template>
+    </BaseModal>
+    <ChatPicker
+      v-if="peer"
+      :key="peer"
+      v-model="pickerOpen"
+      :owner="userId"
+      :sending="draft.sending"
+      :poll="pollPicker"
+      @attach="attachMovie"
+      @send="sendPoll"
+    />
+    <ChatFilmDetail
+      v-if="detail && peer"
+      :key="detailKey"
+      v-model="detailOpen"
+      :film="detail"
+      :owner="userId"
+      @changed="reload"
+      @locate="locate"
+      @share="shareFilm"
+    />
   </div>
 </template>
-
 <style scoped lang="scss">
-@use "../../styles/media" as *;
+@use "@/styles/media" as *;
 @use "@/styles/scrollbar" as *;
-
 .chat-page-shell {
-  // контейнер как на Друзьях — чтобы отступы/позиция чипа совпадали (нет скачка)
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2rem;
-  height: calc(100vh - 80px);
+  --paper: var(--fv-color-bg-primary);
+  --mist: var(--fv-color-bg-secondary);
+  --ink: var(--fv-color-text-primary);
+  --muted: var(--fv-color-text-secondary);
+  --brand: var(--fv-color-brand);
+  --rose: color-mix(in srgb, var(--brand) 11%, var(--paper));
+  --mark: color-mix(in srgb, var(--brand) 77%, var(--ink));
+  --avatar: 48px;
+  --contact-height: 76px;
+  --contact-padding: 14px 12px;
+  --contact-gap: 13px;
+  --left: clamp(280px, 23vw, 316px);
+  color: var(--ink);
+  font: 400 15px/1.35 var(--fv-font-ui);
+  text-align: left;
   display: flex;
   flex-direction: column;
-  text-align: left;
+  max-width: 1360px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 22px 26px 26px;
+  height: calc(100dvh - var(--fv-topbar-height));
+  box-sizing: border-box;
 }
-
+button,
+input {
+  font: inherit;
+  background: none;
+  border: none;
+  color: inherit;
+  padding: 0;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, transform 0.14s var(--fv-ease);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button:active:enabled {
+  transform: scale(0.97);
+}
 .chat-page {
-  flex: 1;
   min-height: 0;
+  flex: 1;
   display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: 0;
+  grid-template-columns: var(--left) minmax(0, 1fr);
+  gap: 14px;
+  transition: grid-template-columns 0.28s var(--fv-ease);
+}
+.chat-page__sidebar,
+.chat-page__main,
+.shelf {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--paper);
+  box-shadow: 0 2px 6px #10121a04, 0 6px 20px #16213708;
+  border-radius: 24px;
   overflow: hidden;
-  border-radius: var(--fv-radius-lg);
-  background: var(--fv-color-bg-primary);
-  box-shadow: var(--fv-shadow-low);
-
-  &__sidebar {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border-right: 1px solid var(--fv-color-border);
-  }
-
-  &__sidebar-header {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.75rem;
-    padding: 20px 18px 14px;
-  }
-
-  &__title {
-    font-size: var(--fv-text-h4-size);
-    line-height: var(--fv-text-h4-lh);
-    font-weight: 500;
-    margin: 0;
-  }
-
-  &__header-status--online {
-    color: var(--fv-color-positive);
-  }
-
-  &__conversations {
-    flex: 1;
-    min-width: 0;
-    overflow-y: auto;
-
-    @include customScrollbar();
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 8px;
-  }
-
-  &__loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2rem;
-    gap: 1rem;
-  }
-
-  &__sidebar-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1rem;
-    padding: 2rem 1.25rem;
-    text-align: center;
-  }
-
-  &__sidebar-empty-hint {
-    margin: 0;
-    max-width: 18rem;
-    font-size: 0.9rem;
-    line-height: 1.45;
-    color: var(--fv-color-text-secondary);
-  }
-
-  &__main {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  &__empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-  }
-
-  &__header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 1.5rem;
-    border-bottom: 1px solid var(--fv-color-border);
-  }
-
-  &__header-back {
-    display: none; // видна только на мобиле (одна панель за раз)
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    flex-shrink: 0;
-    border: none;
-    border-radius: 50%;
-    background: var(--fv-color-bg-secondary);
-    color: var(--fv-color-text-primary);
-    cursor: pointer;
-    transition: background var(--fv-motion-fast) var(--fv-ease);
-
-    &:hover {
-      background: color-mix(
-        in srgb,
-        var(--fv-color-text-primary) 8%,
-        var(--fv-color-bg-secondary)
-      );
-    }
-  }
-
-  &__header-user {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
-
-  &__header-info {
-    display: flex;
-    flex-direction: column;
-  }
-
-  &__header-username {
-    font-weight: 500;
-    font-size: 1.125rem;
-  }
-
-  &__header-status {
-    font-size: 0.875rem;
-    color: var(--fv-color-text-secondary);
-  }
-
-  &__messages {
-    flex: 1;
-    min-width: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overflow-anchor: none;
-
-    @include customScrollbar();
-    padding: 1.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    background: var(--fv-color-bg-secondary);
-  }
-
-  // Скелетон сообщений: чередующиеся «пузыри» слева/справа
-  &__msg-skel {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-
-    .msg-skel {
-      display: flex;
-
-      &--sent {
-        justify-content: flex-end;
-      }
-
-      &--received {
-        justify-content: flex-start;
-      }
-    }
-  }
-
-  &__new-messages {
-    position: relative;
-    height: 0;
-    flex-shrink: 0;
-    z-index: 2;
-
-    button {
-      position: absolute;
-      bottom: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      max-width: calc(100% - 24px);
-      padding: 8px 14px;
-      border: 1px solid var(--fv-color-border);
-      border-radius: 20px;
-      background: var(--fv-color-bg-primary);
-      color: var(--fv-color-brand);
-      box-shadow: var(--fv-shadow-low);
-      font: inherit;
-      font-size: 12px;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-  }
-
-  &__input {
-    padding: 12px 16px;
-    border-top: 1px solid var(--fv-color-border);
-    background: var(--fv-color-bg-primary);
-    display: flex;
-    align-items: flex-end;
-    gap: 10px;
-  }
-
-  &__attach,
-  &__send {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 42px;
-    height: 42px;
-    border: 0;
-    border-radius: 50%;
-    cursor: pointer;
-    transition: background var(--fv-motion-fast) var(--fv-ease);
-  }
-
-  &__attach {
-    background: var(--fv-color-bg-secondary);
-    color: var(--fv-color-text-primary);
-
-    &:hover {
-      background: color-mix(
-        in srgb,
-        var(--fv-color-text-primary) 8%,
-        var(--fv-color-bg-secondary)
-      );
-    }
-  }
-
-  &__send {
-    background: var(--fv-color-brand);
-    color: #fff;
-
-    &:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--fv-color-brand), #000 10%);
-    }
-
-    &:disabled {
-      opacity: 0.45;
-      cursor: default;
-    }
+}
+.chat-page__main {
+  position: relative;
+  isolation: isolate;
+}
+.empty {
+  margin: auto;
+}
+.sidebar-title,
+.search,
+.conversation-item,
+.conversation-item__header,
+.conversation-item__message,
+.chat-page__header,
+.reply,
+.chat-page__input,
+.failure {
+  display: flex;
+  align-items: center;
+}
+.sidebar-title {
+  padding: 18px 18px 12px 24px;
+  justify-content: space-between;
+}
+.sidebar-title h2 {
+  color: inherit;
+  margin: 0;
+  font: 500 24px/1.18 var(--fv-font-display);
+  letter-spacing: -0.7px;
+}
+.circle,
+.films-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--mist);
+}
+.circle:hover:enabled,
+.films-button:hover {
+  background: var(--fv-color-bg-hover);
+}
+.search {
+  background: var(--mist);
+  margin: 0 18px 12px;
+  padding: 0 13px;
+  border-radius: 12px;
+  flex: none;
+  height: 42px;
+  color: var(--muted);
+  gap: 10px;
+  font-size: 14px;
+}
+.search input {
+  flex: 1;
+  height: 100%;
+  outline: none;
+  color: var(--ink);
+}
+.search:focus-within,
+.chat-page__input:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 55%, transparent);
+}
+.chat-page__conversations {
+  flex: 1;
+  overflow: auto;
+  padding: 0 10px 12px;
+  @include customScrollbar();
+}
+.conversation-item {
+  position: relative;
+  gap: var(--contact-gap);
+  text-align: left;
+  padding: var(--contact-padding);
+  height: var(--contact-height);
+  border-radius: 16px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 2px;
+}
+.conversation-item:hover {
+  background: var(--mist);
+}
+.conversation-item--unread {
+  background: color-mix(in srgb, var(--fv-color-accent) 6%, var(--paper));
+}
+.conversation-item--active,
+.conversation-item--active:hover {
+  background: var(--rose);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 9%, transparent);
+}
+.conversation-item--active:before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  width: 3px;
+  height: 34px;
+  background: var(--brand);
+  border-radius: 8px;
+}
+.conversation-item__content {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 5px;
+}
+.conversation-item__header,
+.conversation-item__message {
+  gap: 4px;
+  height: 20px;
+}
+.conversation-item__username,
+.conversation-item__preview,
+.chat-page__header-username,
+.reply span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conversation-item__username {
+  font-weight: 500;
+}
+.conversation-item--active .conversation-item__username,
+.conversation-item--unread .conversation-item__username {
+  font-weight: 700;
+}
+.conversation-item__time,
+.conversation-item__badge {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.conversation-item__preview {
+  font-size: 14px;
+  color: var(--muted);
+}
+.conversation-item__preview--unread {
+  color: var(--ink);
+  font-weight: 500;
+}
+.conversation-item__badge {
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  color: white;
+  font-size: 11px;
+  background: var(--fv-color-brand-button);
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+.badge-enter-active,
+.badge-leave-active {
+  transition: transform 0.16s, opacity 0.16s;
+}
+.badge-enter-from,
+.badge-leave-to {
+  transform: scale(0.6);
+  opacity: 0;
+}
+.not-found {
+  margin: 18px auto;
+  color: var(--muted);
+}
+.not-found button {
+  color: var(--fv-color-link);
+}
+.chat-page__header {
+  --avatar: 44px;
+  background: var(--paper);
+  min-height: 68px;
+  flex: none;
+  padding: 10px 20px;
+  gap: 10px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--fv-color-border);
+}
+.header-info {
+  flex: 1;
+  min-width: 0;
+}
+.chat-page__header-username {
+  font-weight: 500;
+  font-size: 17px;
+}
+.header-info small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.header-info .online {
+  color: color-mix(in srgb, var(--fv-color-positive) 55%, var(--ink));
+}
+.header-info .typing {
+  color: var(--mark);
+  animation: typing 0.75s infinite alternate;
+}
+@keyframes typing {
+  to {
+    opacity: 0.56;
   }
 }
-
-// Мобайл: одна панель за раз (список ИЛИ переписка) — иначе 2 колонки не влезают
+.chat-page__header-back {
+  display: none;
+}
+.films-button {
+  width: auto;
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: 24px;
+  font-weight: 500;
+  font-size: 14px;
+}
+.films-button small {
+  color: var(--muted);
+}
+.composer {
+  flex: none;
+  position: relative;
+  z-index: 4;
+  background: var(--paper);
+  padding: 12px 16px;
+  border-top: 1px solid var(--fv-color-border);
+}
+.friend {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 10px;
+  gap: 12px;
+  border-radius: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  --avatar: 40px;
+}
+.friend:hover {
+  background: var(--fv-color-bg-secondary);
+}
+.chat-page__main
+  :deep(.wall:not(.plain) ~ .history .entry:not(.poll) .context) {
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  color: var(--ink);
+}
+.chat-page__input {
+  padding: 6px;
+  gap: 4px;
+  border-radius: 17px;
+  background: var(--mist);
+}
+.chat-page__input :deep(textarea.ant-input) {
+  padding: 8px 3px !important;
+  font: 400 16px/22px var(--fv-font-ui);
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  box-shadow: none;
+  max-height: 22dvh;
+}
+.chat-page__send {
+  color: white;
+  background: var(--fv-color-brand-button);
+  border-radius: 13px;
+}
+.chat-page__send:hover:enabled {
+  background: var(--fv-color-brand-hover);
+}
+.chat-page__attach {
+  color: var(--muted);
+}
+.together {
+  color: var(--mark);
+  background: var(--paper);
+}
+.reply,
+.failure {
+  justify-content: space-between;
+  font-size: 14px;
+  gap: 10px;
+  margin-bottom: 8px;
+  color: var(--mark);
+}
+.reply button:first-child {
+  text-align: left;
+  padding: 4px 10px;
+  border-left: 3px solid var(--brand);
+  border-radius: 8px;
+}
+.reply span {
+  color: var(--muted);
+}
+.failure button {
+  flex: none;
+  text-decoration: underline;
+}
+.shelf {
+  padding: 16px 14px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  @include customScrollbar();
+}
+@include mediaMin(1120px) {
+  .chat-page--conversation {
+    grid-template-columns: var(--left) minmax(0, 1fr) clamp(276px, 22vw, 304px);
+  }
+  .chat-page--conversation.folded {
+    grid-template-columns: var(--left) minmax(0, 1fr) 0;
+  }
+  .folded .shelf {
+    visibility: hidden;
+    padding-inline: 0;
+  }
+}
+@include mediaMax(1119px) {
+  .chat-page-shell {
+    padding-inline: 16px;
+  }
+  .chat-page {
+    gap: 12px;
+  }
+  .chat-page__header {
+    padding-inline: 14px;
+  }
+}
+@include mediaMax(959px) {
+  .chat-page-shell {
+    --avatar: 40px;
+    --contact-height: 68px;
+    --contact-padding: 12px 10px;
+    --contact-gap: 9px;
+  }
+  .films-button span {
+    display: none;
+  }
+  .conversation-item__preview {
+    font-size: 13px;
+  }
+}
 @include mediaMax($tablet) {
   .chat-page-shell {
-    // высота с учётом верхней шапки + нижнего таб-бара; отступы — как на Друзьях
+    --avatar: 46px;
+    --contact-height: 74px;
+    --contact-gap: 12px;
+    padding: 14px 16px 12px;
     height: calc(
       100dvh - var(--fv-topbar-height) - var(--fv-mobile-tabbar-height) -
         env(safe-area-inset-bottom, 0px)
     );
   }
-
-  .chat-page {
-    grid-template-columns: 1fr;
-    gap: 0;
+  .chat-page-shell.active {
+    padding: 0;
   }
-
-  .chat-page__main {
+  .chat-page {
+    display: flex;
+    overflow: hidden;
+  }
+  .chat-page__sidebar {
+    flex: 1;
+    animation: back 0.26s var(--fv-ease);
+  }
+  .chat-page__main,
+  .active .hub,
+  .active .chat-page__sidebar {
     display: none;
   }
-
-  .chat-page--conversation {
-    .chat-page__sidebar {
-      display: none;
-    }
-
-    .chat-page__main {
-      display: flex;
+  .active .chat-page__main {
+    display: flex;
+    width: 100%;
+    border-radius: 0;
+    animation: enter 0.26s var(--fv-ease);
+  }
+  .sidebar-title {
+    padding: 12px 12px 10px 18px;
+  }
+  .sidebar-title h2 {
+    font-size: 21px;
+  }
+  .search {
+    margin: 0 12px 10px;
+  }
+  .chat-page__header {
+    --avatar: 35px;
+    min-height: 54px;
+    padding: 6px 10px 6px 4px;
+    gap: 6px;
+  }
+  .chat-page__header-username {
+    font-size: 16px;
+  }
+  .chat-page__header .circle {
+    display: flex;
+    background: transparent;
+  }
+  .composer {
+    padding: 9px 10px calc(9px + env(safe-area-inset-bottom));
+  }
+  .chat-page__input {
+    gap: 2px;
+    border-radius: 28px;
+  }
+  .chat-page__send {
+    border-radius: 50%;
+  }
+  .chat-page-shell.writing {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    background: var(--mist);
+    z-index: 120;
+  }
+  .chat-page__input :deep(.chat-message-input__mention) {
+    left: -86px;
+    right: -43px;
+  }
+  @keyframes enter {
+    from {
+      transform: translateX(26%);
+      opacity: 0.45;
     }
   }
-
-  .chat-page__header-back {
-    display: inline-flex;
-  }
-
-  .message {
-    max-width: 85%;
+  @keyframes back {
+    from {
+      transform: translateX(-26%);
+      opacity: 0.45;
+    }
   }
 }
-
-.conversation-item {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 12px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  transition: background var(--fv-motion-fast) var(--fv-ease);
-
-  &:hover {
-    background: var(--fv-color-bg-secondary);
+@include mediaMax(380px) {
+  .chat-page-shell {
+    --contact-padding: 12px 6px;
+    --contact-gap: 9px;
   }
-
-  &--unread {
-    background: var(--fv-color-bg-active-soft);
+  .chat-page-shell:not(.active) {
+    padding-inline: 10px;
   }
-
-  &--active {
-    background: color-mix(in srgb, var(--fv-color-accent) 10%, transparent);
+  .films-button small {
+    display: none;
   }
-
-  &__avatar {
-    margin-right: 12px;
-  }
-
-  &__content {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
+  .chat-page__header {
     gap: 3px;
   }
-
-  &__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    min-width: 0;
+  .chat-page__input .circle {
+    width: 36px;
+    height: 36px;
   }
-
-  &__username {
-    min-width: 0;
-    font-weight: 500;
-    color: var(--fv-color-text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .composer {
+    padding-inline: 7px;
   }
-
-  &__time {
-    flex-shrink: 0;
-    font-size: 0.75rem;
-    color: var(--fv-color-text-tertiary);
-    white-space: nowrap;
-  }
-
-  &__message {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  &__preview {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.875rem;
-    color: var(--fv-color-text-secondary);
-
-    &--unread {
-      font-weight: 500;
-      color: var(--fv-color-text-primary);
-    }
-  }
-
-  &__badge {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--fv-color-brand);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 500;
+  .chat-page__input :deep(.chat-message-input__mention) {
+    left: -76px;
+    right: -38px;
   }
 }
-
-.chat-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  color: #fff;
-  font-weight: 500;
-  font-size: 1.1rem;
-
-  &--sm {
-    width: 40px;
-    height: 40px;
-    font-size: 1rem;
+@include mediaMax(359px) {
+  .chat-page__header :deep(.chat-avatar) {
+    display: none;
   }
 }
-
-.message {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-width: 82%;
-  min-width: 0;
-  flex-shrink: 0;
-
-  &--sent {
-    align-self: flex-end;
-    align-items: flex-end;
+@include mediaMaxHeight(515px) {
+  .chat-page-shell {
+    padding-block: 6px;
+  }
+  .active .hub {
+    display: none;
+  }
+  .sidebar-title {
+    padding-block: 6px;
+  }
+  .search {
+    margin-bottom: 4px;
   }
 
-  &--received {
-    align-self: flex-start;
-    align-items: flex-start;
+  .composer {
+    padding-block: 5px;
   }
-
-  &__time {
-    margin: 0 6px;
-    font-size: 11px;
-    color: var(--fv-color-text-tertiary);
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
+  .chat-page__header {
+    padding-block: 4px;
+    min-height: 46px;
   }
-
-  &__read {
-    color: var(--fv-color-positive);
+}
+@include mediaReducedMotion {
+  .chat-page,
+  .chat-page__sidebar,
+  .active .chat-page__main,
+  .header-info .typing,
+  .badge-enter-active,
+  .badge-leave-active,
+  button {
+    animation: none;
+    transition: none;
   }
 }
 </style>

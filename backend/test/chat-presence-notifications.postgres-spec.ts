@@ -79,6 +79,155 @@ afterAll(async () => {
 });
 
 describe('Настоящие соединения чата и повторные заявки', () => {
+  it('находит первое непрочитанное за пределами последней страницы, в том числе при одинаковом времени', async () => {
+    const [owner, peer, other] = fixture.users.slice(31, 34);
+    const service = fixture.app.get(MessageService);
+    const createdAt = new Date('2026-01-01T10:00:00Z');
+    const incoming = {
+      senderId: peer,
+      receiverId: owner,
+      createdAt,
+      content: 'Привет',
+    };
+    const ids = Array.from(
+      { length: 51 },
+      (_, n) => '00000000-0000-4000-8000-' + String(n + 1).padStart(12, '0'),
+    );
+    await fixture.db.prisma.message.createMany({
+      data: [
+        ...ids.map((id) => ({ ...incoming, id })),
+        { ...incoming, isRead: true, createdAt: new Date(0) },
+        { ...incoming, senderId: owner, receiverId: peer },
+        { ...incoming, senderId: other, createdAt: new Date(0) },
+      ],
+    });
+    const dialog = async () =>
+      (await service.getConversations(owner)).find(
+        (item) => item.otherUser.id === peer,
+      );
+    expect(await dialog()).toMatchObject({
+      unreadCount: 51,
+      firstUnreadId: ids[0],
+    });
+    expect(
+      (await service.getMessages(owner, peer)).map((row) => row.id),
+    ).not.toContain(ids[0]);
+    await service.markConversationAsRead(owner, peer);
+    expect(await dialog()).toMatchObject({
+      unreadCount: 0,
+      firstUnreadId: null,
+    });
+  });
+
+  it('синхронизирует подборку, ответы и реакции только между участниками', async () => {
+    const { users, movies } = fixture;
+    const a = (await connect(4)).socket;
+    const b = (await connect(5)).socket;
+    const outsider = (await connect(6)).socket;
+    const send = async (socket: Socket, type: string, data: object) =>
+      socket.timeout(5000).emitWithAck(type, data) as Promise<
+        Record<string, unknown>
+      >;
+    const pollMovieIds = movies.slice(0, 3);
+    const received = event(b, 'message:received');
+    const poll = await send(a, 'message:send', {
+      receiverId: users[5],
+      content: 'Выбираем вместе',
+      pollMovieIds,
+    });
+    expect(await received).toMatchObject({ id: poll.id, pollMovieIds });
+    const messageId = poll.id;
+    const change = (socket: Socket, action: object) =>
+      send(socket, 'message:change', { messageId, ...action });
+    expect(await change(outsider, { reaction: '🔥' })).toHaveProperty('error');
+    expect(await change(a, { vote: [movies[3]] })).toHaveProperty('error');
+    expect(
+      await send(a, 'message:send', {
+        receiverId: users[5],
+        content: 'Подборка',
+        pollMovieIds: [movies[3], movies[251]],
+      }),
+    ).toHaveProperty('error');
+    expect(
+      await send(a, 'message:send', {
+        receiverId: users[6],
+        content: 'Чужая цитата',
+        replyToId: messageId,
+      }),
+    ).toHaveProperty('error');
+    const first = event(b, 'message:changed');
+    await change(a, { vote: [movies[0], movies[2]] });
+    expect(await first).toMatchObject({ peerVoted: true, peerVotes: [] });
+    const result = event(a, 'message:changed');
+    await change(b, { vote: [movies[2]] });
+    expect(await result).toMatchObject({
+      myVotes: [movies[0], movies[2]],
+      peerVotes: [movies[2]],
+    });
+    await Promise.all([
+      change(a, { reaction: '🔥' }),
+      change(b, { reaction: '❤️' }),
+    ]);
+    const reply = await send(b, 'message:send', {
+      receiverId: users[4],
+      content: 'Давай!',
+      replyToId: messageId,
+    });
+    expect(reply.replyTo).toMatchObject({ id: messageId, senderId: users[4] });
+    const history = await fixture.app
+      .get(MessageService)
+      .getMessages(users[4], users[5]);
+    const restored = history.find((m) => m.id === messageId);
+    expect(restored).toMatchObject({
+      myReaction: '🔥',
+      peerReaction: '❤️',
+      myVotes: [movies[0], movies[2]],
+      peerVotes: [movies[2]],
+    });
+    expect(restored).not.toHaveProperty('receiverVotes');
+    expect(await change(a, { reaction: null })).toMatchObject({
+      myReaction: null,
+      peerReaction: '❤️',
+    });
+    const typing = event(b, 'message:typing');
+    a.emit('message:typing', { receiverId: users[5], active: true });
+    expect(await typing).toEqual({ senderId: users[4], active: true });
+  });
+
+  it('показывает старые рекомендации один раз и только с личной оценкой читателя', async () => {
+    const service = fixture.app.get(MessageService);
+    const [owner, peer, other] = fixture.users.slice(22, 25);
+    const [film, external] = fixture.movies;
+    const link = 'http://127.0.0.1:8096/detail/' + film;
+    await service.create(peer, owner, '«Фильм» ' + link);
+    const newest = await service.create(
+      owner,
+      peer,
+      '«Фильм» ' + link + '?shareTitle=Test',
+    );
+    await service.create(
+      peer,
+      owner,
+      '«Чужой» https://external.test/detail/' + external,
+    );
+    await service.create(
+      owner,
+      other,
+      '«Другое» http://127.0.0.1:8096/detail/' + external,
+    );
+    await fixture.db.prisma.userMovie.update({
+      where: { userId_movieId: { userId: owner, movieId: film } },
+      data: { personalRate: 7 },
+    });
+    const recent = await service.getMessages(owner, peer, 1);
+    const earlier = await service.getMessages(owner, peer, 1, recent[0].id);
+    expect(earlier[0].id).toBe(newest.message.id);
+    expect(await service.getFilms(owner, peer)).toMatchObject([
+      { id: film, messageId: newest.message.id, entry: { personalRate: 7 } },
+    ]);
+    expect(await service.getFilms(other, peer)).toEqual([]);
+  });
+
   it('не раскрывает почту через сообщения и список диалогов', async () => {
     const sender = fixture.users[18];
     const receiver = fixture.users[20];

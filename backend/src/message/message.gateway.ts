@@ -16,6 +16,12 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import {
+  parseChange,
+  parseExtras,
+  toChatMessage,
+  type ChatExtras,
+} from './chat-interaction';
 import { MessageService } from './message.service';
 import { UserStatusService } from '../user-status/user-status.service';
 import { FriendshipService } from '../friendship/friendship.service';
@@ -310,7 +316,7 @@ export class MessageGateway
 
   @SubscribeMessage('message:send')
   async handleMessage(
-    @MessageBody() data: { receiverId: string; content: string },
+    @MessageBody() data: { receiverId: string; content: string } & ChatExtras,
     @ConnectedSocket() client: ChatSocket,
   ) {
     try {
@@ -330,10 +336,14 @@ export class MessageGateway
       if (
         !data ||
         Object.keys(data).some(
-          (key) => !['receiverId', 'content'].includes(key),
+          (key) =>
+            !['receiverId', 'content', 'replyToId', 'pollMovieIds'].includes(
+              key,
+            ),
         ) ||
         typeof data.receiverId !== 'string' ||
         !isUUID(data.receiverId, '4') ||
+        data.receiverId === senderId ||
         typeof data.content !== 'string' ||
         !isPlainText(data.content, true) ||
         !data.content.trim() ||
@@ -342,11 +352,13 @@ export class MessageGateway
         return { error: 'Invalid message' };
       }
 
-      // Сохранить в БД
+      const extras = parseExtras(data);
+      if (!extras) return { error: 'Invalid message' };
       const { message, notification } = await this.messageService.create(
         senderId,
         data.receiverId,
-        data.content,
+        extras.pollMovieIds ? 'Выбираем вместе' : data.content,
+        extras,
       );
 
       await this.emitToUser(
@@ -374,6 +386,63 @@ export class MessageGateway
       this.logger.warn('Не удалось сохранить сообщение');
 
       return { error: 'Failed to send message' };
+    }
+  }
+
+  @SubscribeMessage('message:change')
+  public async handleChange(
+    @MessageBody() input: unknown,
+    @ConnectedSocket() client: ChatSocket,
+  ) {
+    if (
+      !client.data.userId ||
+      !this.allowEvent(`${client.data.userId}:change`, 90)
+    )
+      return { error: 'Unavailable' };
+    const data = parseChange(input);
+    if (!data) return { error: 'Invalid change' };
+    const userId = await this.getAuthorizedUserId(client);
+    if (!userId) return { error: 'Unauthorized' };
+    try {
+      const changed = await this.messageService.change(userId, data);
+      if (!changed) return { error: 'Unavailable' };
+      for (const participant of [changed.senderId, changed.receiverId]) {
+        this.server
+          .to(`user:${participant}`)
+          .emit('message:changed', toChatMessage(changed, participant));
+      }
+      return toChatMessage(changed, userId);
+    } catch {
+      this.logger.warn('Не удалось изменить сообщение');
+      return { error: 'Unavailable' };
+    }
+  }
+
+  @SubscribeMessage('message:typing')
+  public async handleTyping(
+    @MessageBody() data: { receiverId: string; active: boolean },
+    @ConnectedSocket() client: ChatSocket,
+  ): Promise<void> {
+    if (
+      !client.data.userId ||
+      !this.allowEvent(`${client.data.userId}:typing`, 90) ||
+      !data ||
+      Object.keys(data).length !== 2 ||
+      typeof data.active !== 'boolean' ||
+      !isUUID(data.receiverId, '4') ||
+      data.receiverId === client.data.userId
+    )
+      return;
+    const userId = await this.getAuthorizedUserId(client);
+    if (!userId) return;
+    try {
+      if (await this.messageService.canType(userId, data.receiverId)) {
+        this.server
+          .to(`user:${data.receiverId}`)
+          .emit('message:typing', { senderId: userId, active: data.active });
+      }
+    } catch {
+      this.logger.warn('Не удалось обновить индикатор набора');
     }
   }
 

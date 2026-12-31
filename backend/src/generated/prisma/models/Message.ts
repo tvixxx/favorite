@@ -20,8 +20,18 @@ export type MessageModel = runtime.Types.Result.DefaultSelection<Prisma.$Message
 
 export type AggregateMessage = {
   _count: MessageCountAggregateOutputType | null
+  _avg: MessageAvgAggregateOutputType | null
+  _sum: MessageSumAggregateOutputType | null
   _min: MessageMinAggregateOutputType | null
   _max: MessageMaxAggregateOutputType | null
+}
+
+export type MessageAvgAggregateOutputType = {
+  interactionVersion: number | null
+}
+
+export type MessageSumAggregateOutputType = {
+  interactionVersion: number | null
 }
 
 export type MessageMinAggregateOutputType = {
@@ -32,6 +42,10 @@ export type MessageMinAggregateOutputType = {
   isRead: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
+  replyToId: string | null
+  senderReaction: string | null
+  receiverReaction: string | null
+  interactionVersion: number | null
 }
 
 export type MessageMaxAggregateOutputType = {
@@ -42,6 +56,10 @@ export type MessageMaxAggregateOutputType = {
   isRead: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
+  replyToId: string | null
+  senderReaction: string | null
+  receiverReaction: string | null
+  interactionVersion: number | null
 }
 
 export type MessageCountAggregateOutputType = {
@@ -52,9 +70,24 @@ export type MessageCountAggregateOutputType = {
   isRead: number
   createdAt: number
   updatedAt: number
+  replyToId: number
+  pollMovieIds: number
+  senderVotes: number
+  receiverVotes: number
+  senderReaction: number
+  receiverReaction: number
+  interactionVersion: number
   _all: number
 }
 
+
+export type MessageAvgAggregateInputType = {
+  interactionVersion?: true
+}
+
+export type MessageSumAggregateInputType = {
+  interactionVersion?: true
+}
 
 export type MessageMinAggregateInputType = {
   id?: true
@@ -64,6 +97,10 @@ export type MessageMinAggregateInputType = {
   isRead?: true
   createdAt?: true
   updatedAt?: true
+  replyToId?: true
+  senderReaction?: true
+  receiverReaction?: true
+  interactionVersion?: true
 }
 
 export type MessageMaxAggregateInputType = {
@@ -74,6 +111,10 @@ export type MessageMaxAggregateInputType = {
   isRead?: true
   createdAt?: true
   updatedAt?: true
+  replyToId?: true
+  senderReaction?: true
+  receiverReaction?: true
+  interactionVersion?: true
 }
 
 export type MessageCountAggregateInputType = {
@@ -84,6 +125,13 @@ export type MessageCountAggregateInputType = {
   isRead?: true
   createdAt?: true
   updatedAt?: true
+  replyToId?: true
+  pollMovieIds?: true
+  senderVotes?: true
+  receiverVotes?: true
+  senderReaction?: true
+  receiverReaction?: true
+  interactionVersion?: true
   _all?: true
 }
 
@@ -125,6 +173,18 @@ export type MessageAggregateArgs<ExtArgs extends runtime.Types.Extensions.Intern
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: MessageAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: MessageSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: MessageMinAggregateInputType
@@ -155,6 +215,8 @@ export type MessageGroupByArgs<ExtArgs extends runtime.Types.Extensions.Internal
   take?: number
   skip?: number
   _count?: MessageCountAggregateInputType | true
+  _avg?: MessageAvgAggregateInputType
+  _sum?: MessageSumAggregateInputType
   _min?: MessageMinAggregateInputType
   _max?: MessageMaxAggregateInputType
 }
@@ -167,7 +229,16 @@ export type MessageGroupByOutputType = {
   isRead: boolean
   createdAt: Date
   updatedAt: Date
+  replyToId: string | null
+  pollMovieIds: string[]
+  senderVotes: string[]
+  receiverVotes: string[]
+  senderReaction: string | null
+  receiverReaction: string | null
+  interactionVersion: number
   _count: MessageCountAggregateOutputType | null
+  _avg: MessageAvgAggregateOutputType | null
+  _sum: MessageSumAggregateOutputType | null
   _min: MessageMinAggregateOutputType | null
   _max: MessageMaxAggregateOutputType | null
 }
@@ -198,6 +269,15 @@ export type MessageWhereInput = {
   isRead?: Prisma.BoolFilter<"Message"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Message"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Message"> | Date | string
+  replyToId?: Prisma.StringNullableFilter<"Message"> | string | null
+  pollMovieIds?: Prisma.StringNullableListFilter<"Message">
+  senderVotes?: Prisma.StringNullableListFilter<"Message">
+  receiverVotes?: Prisma.StringNullableListFilter<"Message">
+  senderReaction?: Prisma.StringNullableFilter<"Message"> | string | null
+  receiverReaction?: Prisma.StringNullableFilter<"Message"> | string | null
+  interactionVersion?: Prisma.IntFilter<"Message"> | number
+  replyTo?: Prisma.XOR<Prisma.MessageNullableScalarRelationFilter, Prisma.MessageWhereInput> | null
+  replies?: Prisma.MessageListRelationFilter
   sender?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   receiver?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }
@@ -210,6 +290,15 @@ export type MessageOrderByWithRelationInput = {
   isRead?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  replyToId?: Prisma.SortOrderInput | Prisma.SortOrder
+  pollMovieIds?: Prisma.SortOrder
+  senderVotes?: Prisma.SortOrder
+  receiverVotes?: Prisma.SortOrder
+  senderReaction?: Prisma.SortOrderInput | Prisma.SortOrder
+  receiverReaction?: Prisma.SortOrderInput | Prisma.SortOrder
+  interactionVersion?: Prisma.SortOrder
+  replyTo?: Prisma.MessageOrderByWithRelationInput
+  replies?: Prisma.MessageOrderByRelationAggregateInput
   sender?: Prisma.UserOrderByWithRelationInput
   receiver?: Prisma.UserOrderByWithRelationInput
 }
@@ -225,6 +314,15 @@ export type MessageWhereUniqueInput = Prisma.AtLeast<{
   isRead?: Prisma.BoolFilter<"Message"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Message"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Message"> | Date | string
+  replyToId?: Prisma.StringNullableFilter<"Message"> | string | null
+  pollMovieIds?: Prisma.StringNullableListFilter<"Message">
+  senderVotes?: Prisma.StringNullableListFilter<"Message">
+  receiverVotes?: Prisma.StringNullableListFilter<"Message">
+  senderReaction?: Prisma.StringNullableFilter<"Message"> | string | null
+  receiverReaction?: Prisma.StringNullableFilter<"Message"> | string | null
+  interactionVersion?: Prisma.IntFilter<"Message"> | number
+  replyTo?: Prisma.XOR<Prisma.MessageNullableScalarRelationFilter, Prisma.MessageWhereInput> | null
+  replies?: Prisma.MessageListRelationFilter
   sender?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   receiver?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }, "id">
@@ -237,9 +335,18 @@ export type MessageOrderByWithAggregationInput = {
   isRead?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  replyToId?: Prisma.SortOrderInput | Prisma.SortOrder
+  pollMovieIds?: Prisma.SortOrder
+  senderVotes?: Prisma.SortOrder
+  receiverVotes?: Prisma.SortOrder
+  senderReaction?: Prisma.SortOrderInput | Prisma.SortOrder
+  receiverReaction?: Prisma.SortOrderInput | Prisma.SortOrder
+  interactionVersion?: Prisma.SortOrder
   _count?: Prisma.MessageCountOrderByAggregateInput
+  _avg?: Prisma.MessageAvgOrderByAggregateInput
   _max?: Prisma.MessageMaxOrderByAggregateInput
   _min?: Prisma.MessageMinOrderByAggregateInput
+  _sum?: Prisma.MessageSumOrderByAggregateInput
 }
 
 export type MessageScalarWhereWithAggregatesInput = {
@@ -253,6 +360,13 @@ export type MessageScalarWhereWithAggregatesInput = {
   isRead?: Prisma.BoolWithAggregatesFilter<"Message"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Message"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Message"> | Date | string
+  replyToId?: Prisma.StringNullableWithAggregatesFilter<"Message"> | string | null
+  pollMovieIds?: Prisma.StringNullableListFilter<"Message">
+  senderVotes?: Prisma.StringNullableListFilter<"Message">
+  receiverVotes?: Prisma.StringNullableListFilter<"Message">
+  senderReaction?: Prisma.StringNullableWithAggregatesFilter<"Message"> | string | null
+  receiverReaction?: Prisma.StringNullableWithAggregatesFilter<"Message"> | string | null
+  interactionVersion?: Prisma.IntWithAggregatesFilter<"Message"> | number
 }
 
 export type MessageCreateInput = {
@@ -261,6 +375,14 @@ export type MessageCreateInput = {
   isRead?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+  replyTo?: Prisma.MessageCreateNestedOneWithoutRepliesInput
+  replies?: Prisma.MessageCreateNestedManyWithoutReplyToInput
   sender: Prisma.UserCreateNestedOneWithoutSentMessagesInput
   receiver: Prisma.UserCreateNestedOneWithoutReceivedMessagesInput
 }
@@ -273,6 +395,14 @@ export type MessageUncheckedCreateInput = {
   isRead?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  replyToId?: string | null
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+  replies?: Prisma.MessageUncheckedCreateNestedManyWithoutReplyToInput
 }
 
 export type MessageUpdateInput = {
@@ -281,6 +411,14 @@ export type MessageUpdateInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  replyTo?: Prisma.MessageUpdateOneWithoutRepliesNestedInput
+  replies?: Prisma.MessageUpdateManyWithoutReplyToNestedInput
   sender?: Prisma.UserUpdateOneRequiredWithoutSentMessagesNestedInput
   receiver?: Prisma.UserUpdateOneRequiredWithoutReceivedMessagesNestedInput
 }
@@ -293,6 +431,14 @@ export type MessageUncheckedUpdateInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  replyToId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  replies?: Prisma.MessageUncheckedUpdateManyWithoutReplyToNestedInput
 }
 
 export type MessageCreateManyInput = {
@@ -303,6 +449,13 @@ export type MessageCreateManyInput = {
   isRead?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  replyToId?: string | null
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
 }
 
 export type MessageUpdateManyMutationInput = {
@@ -311,6 +464,12 @@ export type MessageUpdateManyMutationInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type MessageUncheckedUpdateManyInput = {
@@ -321,6 +480,13 @@ export type MessageUncheckedUpdateManyInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  replyToId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type MessageListRelationFilter = {
@@ -333,6 +499,11 @@ export type MessageOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type MessageNullableScalarRelationFilter = {
+  is?: Prisma.MessageWhereInput | null
+  isNot?: Prisma.MessageWhereInput | null
+}
+
 export type MessageCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
@@ -341,6 +512,17 @@ export type MessageCountOrderByAggregateInput = {
   isRead?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  replyToId?: Prisma.SortOrder
+  pollMovieIds?: Prisma.SortOrder
+  senderVotes?: Prisma.SortOrder
+  receiverVotes?: Prisma.SortOrder
+  senderReaction?: Prisma.SortOrder
+  receiverReaction?: Prisma.SortOrder
+  interactionVersion?: Prisma.SortOrder
+}
+
+export type MessageAvgOrderByAggregateInput = {
+  interactionVersion?: Prisma.SortOrder
 }
 
 export type MessageMaxOrderByAggregateInput = {
@@ -351,6 +533,10 @@ export type MessageMaxOrderByAggregateInput = {
   isRead?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  replyToId?: Prisma.SortOrder
+  senderReaction?: Prisma.SortOrder
+  receiverReaction?: Prisma.SortOrder
+  interactionVersion?: Prisma.SortOrder
 }
 
 export type MessageMinOrderByAggregateInput = {
@@ -361,6 +547,14 @@ export type MessageMinOrderByAggregateInput = {
   isRead?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  replyToId?: Prisma.SortOrder
+  senderReaction?: Prisma.SortOrder
+  receiverReaction?: Prisma.SortOrder
+  interactionVersion?: Prisma.SortOrder
+}
+
+export type MessageSumOrderByAggregateInput = {
+  interactionVersion?: Prisma.SortOrder
 }
 
 export type MessageCreateNestedManyWithoutSenderInput = {
@@ -447,12 +641,105 @@ export type MessageUncheckedUpdateManyWithoutReceiverNestedInput = {
   deleteMany?: Prisma.MessageScalarWhereInput | Prisma.MessageScalarWhereInput[]
 }
 
+export type MessageCreatepollMovieIdsInput = {
+  set: string[]
+}
+
+export type MessageCreatesenderVotesInput = {
+  set: string[]
+}
+
+export type MessageCreatereceiverVotesInput = {
+  set: string[]
+}
+
+export type MessageCreateNestedOneWithoutRepliesInput = {
+  create?: Prisma.XOR<Prisma.MessageCreateWithoutRepliesInput, Prisma.MessageUncheckedCreateWithoutRepliesInput>
+  connectOrCreate?: Prisma.MessageCreateOrConnectWithoutRepliesInput
+  connect?: Prisma.MessageWhereUniqueInput
+}
+
+export type MessageCreateNestedManyWithoutReplyToInput = {
+  create?: Prisma.XOR<Prisma.MessageCreateWithoutReplyToInput, Prisma.MessageUncheckedCreateWithoutReplyToInput> | Prisma.MessageCreateWithoutReplyToInput[] | Prisma.MessageUncheckedCreateWithoutReplyToInput[]
+  connectOrCreate?: Prisma.MessageCreateOrConnectWithoutReplyToInput | Prisma.MessageCreateOrConnectWithoutReplyToInput[]
+  createMany?: Prisma.MessageCreateManyReplyToInputEnvelope
+  connect?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+}
+
+export type MessageUncheckedCreateNestedManyWithoutReplyToInput = {
+  create?: Prisma.XOR<Prisma.MessageCreateWithoutReplyToInput, Prisma.MessageUncheckedCreateWithoutReplyToInput> | Prisma.MessageCreateWithoutReplyToInput[] | Prisma.MessageUncheckedCreateWithoutReplyToInput[]
+  connectOrCreate?: Prisma.MessageCreateOrConnectWithoutReplyToInput | Prisma.MessageCreateOrConnectWithoutReplyToInput[]
+  createMany?: Prisma.MessageCreateManyReplyToInputEnvelope
+  connect?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+}
+
+export type MessageUpdatepollMovieIdsInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
+export type MessageUpdatesenderVotesInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
+export type MessageUpdatereceiverVotesInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
+export type MessageUpdateOneWithoutRepliesNestedInput = {
+  create?: Prisma.XOR<Prisma.MessageCreateWithoutRepliesInput, Prisma.MessageUncheckedCreateWithoutRepliesInput>
+  connectOrCreate?: Prisma.MessageCreateOrConnectWithoutRepliesInput
+  upsert?: Prisma.MessageUpsertWithoutRepliesInput
+  disconnect?: Prisma.MessageWhereInput | boolean
+  delete?: Prisma.MessageWhereInput | boolean
+  connect?: Prisma.MessageWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.MessageUpdateToOneWithWhereWithoutRepliesInput, Prisma.MessageUpdateWithoutRepliesInput>, Prisma.MessageUncheckedUpdateWithoutRepliesInput>
+}
+
+export type MessageUpdateManyWithoutReplyToNestedInput = {
+  create?: Prisma.XOR<Prisma.MessageCreateWithoutReplyToInput, Prisma.MessageUncheckedCreateWithoutReplyToInput> | Prisma.MessageCreateWithoutReplyToInput[] | Prisma.MessageUncheckedCreateWithoutReplyToInput[]
+  connectOrCreate?: Prisma.MessageCreateOrConnectWithoutReplyToInput | Prisma.MessageCreateOrConnectWithoutReplyToInput[]
+  upsert?: Prisma.MessageUpsertWithWhereUniqueWithoutReplyToInput | Prisma.MessageUpsertWithWhereUniqueWithoutReplyToInput[]
+  createMany?: Prisma.MessageCreateManyReplyToInputEnvelope
+  set?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+  disconnect?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+  delete?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+  connect?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+  update?: Prisma.MessageUpdateWithWhereUniqueWithoutReplyToInput | Prisma.MessageUpdateWithWhereUniqueWithoutReplyToInput[]
+  updateMany?: Prisma.MessageUpdateManyWithWhereWithoutReplyToInput | Prisma.MessageUpdateManyWithWhereWithoutReplyToInput[]
+  deleteMany?: Prisma.MessageScalarWhereInput | Prisma.MessageScalarWhereInput[]
+}
+
+export type MessageUncheckedUpdateManyWithoutReplyToNestedInput = {
+  create?: Prisma.XOR<Prisma.MessageCreateWithoutReplyToInput, Prisma.MessageUncheckedCreateWithoutReplyToInput> | Prisma.MessageCreateWithoutReplyToInput[] | Prisma.MessageUncheckedCreateWithoutReplyToInput[]
+  connectOrCreate?: Prisma.MessageCreateOrConnectWithoutReplyToInput | Prisma.MessageCreateOrConnectWithoutReplyToInput[]
+  upsert?: Prisma.MessageUpsertWithWhereUniqueWithoutReplyToInput | Prisma.MessageUpsertWithWhereUniqueWithoutReplyToInput[]
+  createMany?: Prisma.MessageCreateManyReplyToInputEnvelope
+  set?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+  disconnect?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+  delete?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+  connect?: Prisma.MessageWhereUniqueInput | Prisma.MessageWhereUniqueInput[]
+  update?: Prisma.MessageUpdateWithWhereUniqueWithoutReplyToInput | Prisma.MessageUpdateWithWhereUniqueWithoutReplyToInput[]
+  updateMany?: Prisma.MessageUpdateManyWithWhereWithoutReplyToInput | Prisma.MessageUpdateManyWithWhereWithoutReplyToInput[]
+  deleteMany?: Prisma.MessageScalarWhereInput | Prisma.MessageScalarWhereInput[]
+}
+
 export type MessageCreateWithoutSenderInput = {
   id?: string
   content: string
   isRead?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+  replyTo?: Prisma.MessageCreateNestedOneWithoutRepliesInput
+  replies?: Prisma.MessageCreateNestedManyWithoutReplyToInput
   receiver: Prisma.UserCreateNestedOneWithoutReceivedMessagesInput
 }
 
@@ -463,6 +750,14 @@ export type MessageUncheckedCreateWithoutSenderInput = {
   isRead?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  replyToId?: string | null
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+  replies?: Prisma.MessageUncheckedCreateNestedManyWithoutReplyToInput
 }
 
 export type MessageCreateOrConnectWithoutSenderInput = {
@@ -481,6 +776,14 @@ export type MessageCreateWithoutReceiverInput = {
   isRead?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+  replyTo?: Prisma.MessageCreateNestedOneWithoutRepliesInput
+  replies?: Prisma.MessageCreateNestedManyWithoutReplyToInput
   sender: Prisma.UserCreateNestedOneWithoutSentMessagesInput
 }
 
@@ -491,6 +794,14 @@ export type MessageUncheckedCreateWithoutReceiverInput = {
   isRead?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  replyToId?: string | null
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+  replies?: Prisma.MessageUncheckedCreateNestedManyWithoutReplyToInput
 }
 
 export type MessageCreateOrConnectWithoutReceiverInput = {
@@ -530,6 +841,13 @@ export type MessageScalarWhereInput = {
   isRead?: Prisma.BoolFilter<"Message"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Message"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Message"> | Date | string
+  replyToId?: Prisma.StringNullableFilter<"Message"> | string | null
+  pollMovieIds?: Prisma.StringNullableListFilter<"Message">
+  senderVotes?: Prisma.StringNullableListFilter<"Message">
+  receiverVotes?: Prisma.StringNullableListFilter<"Message">
+  senderReaction?: Prisma.StringNullableFilter<"Message"> | string | null
+  receiverReaction?: Prisma.StringNullableFilter<"Message"> | string | null
+  interactionVersion?: Prisma.IntFilter<"Message"> | number
 }
 
 export type MessageUpsertWithWhereUniqueWithoutReceiverInput = {
@@ -548,6 +866,150 @@ export type MessageUpdateManyWithWhereWithoutReceiverInput = {
   data: Prisma.XOR<Prisma.MessageUpdateManyMutationInput, Prisma.MessageUncheckedUpdateManyWithoutReceiverInput>
 }
 
+export type MessageCreateWithoutRepliesInput = {
+  id?: string
+  content: string
+  isRead?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+  replyTo?: Prisma.MessageCreateNestedOneWithoutRepliesInput
+  sender: Prisma.UserCreateNestedOneWithoutSentMessagesInput
+  receiver: Prisma.UserCreateNestedOneWithoutReceivedMessagesInput
+}
+
+export type MessageUncheckedCreateWithoutRepliesInput = {
+  id?: string
+  senderId: string
+  receiverId: string
+  content: string
+  isRead?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  replyToId?: string | null
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+}
+
+export type MessageCreateOrConnectWithoutRepliesInput = {
+  where: Prisma.MessageWhereUniqueInput
+  create: Prisma.XOR<Prisma.MessageCreateWithoutRepliesInput, Prisma.MessageUncheckedCreateWithoutRepliesInput>
+}
+
+export type MessageCreateWithoutReplyToInput = {
+  id?: string
+  content: string
+  isRead?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+  replies?: Prisma.MessageCreateNestedManyWithoutReplyToInput
+  sender: Prisma.UserCreateNestedOneWithoutSentMessagesInput
+  receiver: Prisma.UserCreateNestedOneWithoutReceivedMessagesInput
+}
+
+export type MessageUncheckedCreateWithoutReplyToInput = {
+  id?: string
+  senderId: string
+  receiverId: string
+  content: string
+  isRead?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+  replies?: Prisma.MessageUncheckedCreateNestedManyWithoutReplyToInput
+}
+
+export type MessageCreateOrConnectWithoutReplyToInput = {
+  where: Prisma.MessageWhereUniqueInput
+  create: Prisma.XOR<Prisma.MessageCreateWithoutReplyToInput, Prisma.MessageUncheckedCreateWithoutReplyToInput>
+}
+
+export type MessageCreateManyReplyToInputEnvelope = {
+  data: Prisma.MessageCreateManyReplyToInput | Prisma.MessageCreateManyReplyToInput[]
+  skipDuplicates?: boolean
+}
+
+export type MessageUpsertWithoutRepliesInput = {
+  update: Prisma.XOR<Prisma.MessageUpdateWithoutRepliesInput, Prisma.MessageUncheckedUpdateWithoutRepliesInput>
+  create: Prisma.XOR<Prisma.MessageCreateWithoutRepliesInput, Prisma.MessageUncheckedCreateWithoutRepliesInput>
+  where?: Prisma.MessageWhereInput
+}
+
+export type MessageUpdateToOneWithWhereWithoutRepliesInput = {
+  where?: Prisma.MessageWhereInput
+  data: Prisma.XOR<Prisma.MessageUpdateWithoutRepliesInput, Prisma.MessageUncheckedUpdateWithoutRepliesInput>
+}
+
+export type MessageUpdateWithoutRepliesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  replyTo?: Prisma.MessageUpdateOneWithoutRepliesNestedInput
+  sender?: Prisma.UserUpdateOneRequiredWithoutSentMessagesNestedInput
+  receiver?: Prisma.UserUpdateOneRequiredWithoutReceivedMessagesNestedInput
+}
+
+export type MessageUncheckedUpdateWithoutRepliesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  senderId?: Prisma.StringFieldUpdateOperationsInput | string
+  receiverId?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  replyToId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+}
+
+export type MessageUpsertWithWhereUniqueWithoutReplyToInput = {
+  where: Prisma.MessageWhereUniqueInput
+  update: Prisma.XOR<Prisma.MessageUpdateWithoutReplyToInput, Prisma.MessageUncheckedUpdateWithoutReplyToInput>
+  create: Prisma.XOR<Prisma.MessageCreateWithoutReplyToInput, Prisma.MessageUncheckedCreateWithoutReplyToInput>
+}
+
+export type MessageUpdateWithWhereUniqueWithoutReplyToInput = {
+  where: Prisma.MessageWhereUniqueInput
+  data: Prisma.XOR<Prisma.MessageUpdateWithoutReplyToInput, Prisma.MessageUncheckedUpdateWithoutReplyToInput>
+}
+
+export type MessageUpdateManyWithWhereWithoutReplyToInput = {
+  where: Prisma.MessageScalarWhereInput
+  data: Prisma.XOR<Prisma.MessageUpdateManyMutationInput, Prisma.MessageUncheckedUpdateManyWithoutReplyToInput>
+}
+
 export type MessageCreateManySenderInput = {
   id?: string
   receiverId: string
@@ -555,6 +1017,13 @@ export type MessageCreateManySenderInput = {
   isRead?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  replyToId?: string | null
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
 }
 
 export type MessageCreateManyReceiverInput = {
@@ -564,6 +1033,13 @@ export type MessageCreateManyReceiverInput = {
   isRead?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  replyToId?: string | null
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
 }
 
 export type MessageUpdateWithoutSenderInput = {
@@ -572,6 +1048,14 @@ export type MessageUpdateWithoutSenderInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  replyTo?: Prisma.MessageUpdateOneWithoutRepliesNestedInput
+  replies?: Prisma.MessageUpdateManyWithoutReplyToNestedInput
   receiver?: Prisma.UserUpdateOneRequiredWithoutReceivedMessagesNestedInput
 }
 
@@ -582,6 +1066,14 @@ export type MessageUncheckedUpdateWithoutSenderInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  replyToId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  replies?: Prisma.MessageUncheckedUpdateManyWithoutReplyToNestedInput
 }
 
 export type MessageUncheckedUpdateManyWithoutSenderInput = {
@@ -591,6 +1083,13 @@ export type MessageUncheckedUpdateManyWithoutSenderInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  replyToId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type MessageUpdateWithoutReceiverInput = {
@@ -599,6 +1098,14 @@ export type MessageUpdateWithoutReceiverInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  replyTo?: Prisma.MessageUpdateOneWithoutRepliesNestedInput
+  replies?: Prisma.MessageUpdateManyWithoutReplyToNestedInput
   sender?: Prisma.UserUpdateOneRequiredWithoutSentMessagesNestedInput
 }
 
@@ -609,6 +1116,14 @@ export type MessageUncheckedUpdateWithoutReceiverInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  replyToId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  replies?: Prisma.MessageUncheckedUpdateManyWithoutReplyToNestedInput
 }
 
 export type MessageUncheckedUpdateManyWithoutReceiverInput = {
@@ -618,8 +1133,110 @@ export type MessageUncheckedUpdateManyWithoutReceiverInput = {
   isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  replyToId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
+export type MessageCreateManyReplyToInput = {
+  id?: string
+  senderId: string
+  receiverId: string
+  content: string
+  isRead?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  pollMovieIds?: Prisma.MessageCreatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageCreatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageCreatereceiverVotesInput | string[]
+  senderReaction?: string | null
+  receiverReaction?: string | null
+  interactionVersion?: number
+}
+
+export type MessageUpdateWithoutReplyToInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  replies?: Prisma.MessageUpdateManyWithoutReplyToNestedInput
+  sender?: Prisma.UserUpdateOneRequiredWithoutSentMessagesNestedInput
+  receiver?: Prisma.UserUpdateOneRequiredWithoutReceivedMessagesNestedInput
+}
+
+export type MessageUncheckedUpdateWithoutReplyToInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  senderId?: Prisma.StringFieldUpdateOperationsInput | string
+  receiverId?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  replies?: Prisma.MessageUncheckedUpdateManyWithoutReplyToNestedInput
+}
+
+export type MessageUncheckedUpdateManyWithoutReplyToInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  senderId?: Prisma.StringFieldUpdateOperationsInput | string
+  receiverId?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  isRead?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pollMovieIds?: Prisma.MessageUpdatepollMovieIdsInput | string[]
+  senderVotes?: Prisma.MessageUpdatesenderVotesInput | string[]
+  receiverVotes?: Prisma.MessageUpdatereceiverVotesInput | string[]
+  senderReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receiverReaction?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  interactionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+}
+
+
+/**
+ * Count Type MessageCountOutputType
+ */
+
+export type MessageCountOutputType = {
+  replies: number
+}
+
+export type MessageCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  replies?: boolean | MessageCountOutputTypeCountRepliesArgs
+}
+
+/**
+ * MessageCountOutputType without action
+ */
+export type MessageCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the MessageCountOutputType
+   */
+  select?: Prisma.MessageCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * MessageCountOutputType without action
+ */
+export type MessageCountOutputTypeCountRepliesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.MessageWhereInput
+}
 
 
 export type MessageSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -630,8 +1247,18 @@ export type MessageSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   isRead?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  replyToId?: boolean
+  pollMovieIds?: boolean
+  senderVotes?: boolean
+  receiverVotes?: boolean
+  senderReaction?: boolean
+  receiverReaction?: boolean
+  interactionVersion?: boolean
+  replyTo?: boolean | Prisma.Message$replyToArgs<ExtArgs>
+  replies?: boolean | Prisma.Message$repliesArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   receiver?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  _count?: boolean | Prisma.MessageCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["message"]>
 
 export type MessageSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -642,6 +1269,14 @@ export type MessageSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   isRead?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  replyToId?: boolean
+  pollMovieIds?: boolean
+  senderVotes?: boolean
+  receiverVotes?: boolean
+  senderReaction?: boolean
+  receiverReaction?: boolean
+  interactionVersion?: boolean
+  replyTo?: boolean | Prisma.Message$replyToArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   receiver?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["message"]>
@@ -654,6 +1289,14 @@ export type MessageSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   isRead?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  replyToId?: boolean
+  pollMovieIds?: boolean
+  senderVotes?: boolean
+  receiverVotes?: boolean
+  senderReaction?: boolean
+  receiverReaction?: boolean
+  interactionVersion?: boolean
+  replyTo?: boolean | Prisma.Message$replyToArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   receiver?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["message"]>
@@ -666,18 +1309,30 @@ export type MessageSelectScalar = {
   isRead?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  replyToId?: boolean
+  pollMovieIds?: boolean
+  senderVotes?: boolean
+  receiverVotes?: boolean
+  senderReaction?: boolean
+  receiverReaction?: boolean
+  interactionVersion?: boolean
 }
 
-export type MessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "senderId" | "receiverId" | "content" | "isRead" | "createdAt" | "updatedAt", ExtArgs["result"]["message"]>
+export type MessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "senderId" | "receiverId" | "content" | "isRead" | "createdAt" | "updatedAt" | "replyToId" | "pollMovieIds" | "senderVotes" | "receiverVotes" | "senderReaction" | "receiverReaction" | "interactionVersion", ExtArgs["result"]["message"]>
 export type MessageInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  replyTo?: boolean | Prisma.Message$replyToArgs<ExtArgs>
+  replies?: boolean | Prisma.Message$repliesArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   receiver?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  _count?: boolean | Prisma.MessageCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type MessageIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  replyTo?: boolean | Prisma.Message$replyToArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   receiver?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
 export type MessageIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  replyTo?: boolean | Prisma.Message$replyToArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   receiver?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -685,6 +1340,8 @@ export type MessageIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
 export type $MessagePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Message"
   objects: {
+    replyTo: Prisma.$MessagePayload<ExtArgs> | null
+    replies: Prisma.$MessagePayload<ExtArgs>[]
     sender: Prisma.$UserPayload<ExtArgs>
     receiver: Prisma.$UserPayload<ExtArgs>
   }
@@ -696,6 +1353,13 @@ export type $MessagePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     isRead: boolean
     createdAt: Date
     updatedAt: Date
+    replyToId: string | null
+    pollMovieIds: string[]
+    senderVotes: string[]
+    receiverVotes: string[]
+    senderReaction: string | null
+    receiverReaction: string | null
+    interactionVersion: number
   }, ExtArgs["result"]["message"]>
   composites: {}
 }
@@ -1090,6 +1754,8 @@ readonly fields: MessageFieldRefs;
  */
 export interface Prisma__MessageClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  replyTo<T extends Prisma.Message$replyToArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Message$replyToArgs<ExtArgs>>): Prisma.Prisma__MessageClient<runtime.Types.Result.GetResult<Prisma.$MessagePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  replies<T extends Prisma.Message$repliesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Message$repliesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$MessagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   sender<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   receiver<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   /**
@@ -1128,6 +1794,13 @@ export interface MessageFieldRefs {
   readonly isRead: Prisma.FieldRef<"Message", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"Message", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Message", 'DateTime'>
+  readonly replyToId: Prisma.FieldRef<"Message", 'String'>
+  readonly pollMovieIds: Prisma.FieldRef<"Message", 'String[]'>
+  readonly senderVotes: Prisma.FieldRef<"Message", 'String[]'>
+  readonly receiverVotes: Prisma.FieldRef<"Message", 'String[]'>
+  readonly senderReaction: Prisma.FieldRef<"Message", 'String'>
+  readonly receiverReaction: Prisma.FieldRef<"Message", 'String'>
+  readonly interactionVersion: Prisma.FieldRef<"Message", 'Int'>
 }
     
 
@@ -1526,6 +2199,49 @@ export type MessageDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Inter
    * Limit how many Messages to delete.
    */
   limit?: number
+}
+
+/**
+ * Message.replyTo
+ */
+export type Message$replyToArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Message
+   */
+  select?: Prisma.MessageSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Message
+   */
+  omit?: Prisma.MessageOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.MessageInclude<ExtArgs> | null
+  where?: Prisma.MessageWhereInput
+}
+
+/**
+ * Message.replies
+ */
+export type Message$repliesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Message
+   */
+  select?: Prisma.MessageSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Message
+   */
+  omit?: Prisma.MessageOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.MessageInclude<ExtArgs> | null
+  where?: Prisma.MessageWhereInput
+  orderBy?: Prisma.MessageOrderByWithRelationInput | Prisma.MessageOrderByWithRelationInput[]
+  cursor?: Prisma.MessageWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.MessageScalarFieldEnum | Prisma.MessageScalarFieldEnum[]
 }
 
 /**

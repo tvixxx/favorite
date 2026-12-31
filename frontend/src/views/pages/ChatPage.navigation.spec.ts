@@ -161,6 +161,14 @@ describe("Переходы в общение", () => {
     expect(chat.openChat).toHaveBeenCalledTimes(opened);
   });
 
+  it("после ухода со страницы собеседник больше не считается открытым", async () => {
+    const { wrapper, chat } = await setup("/chat/second", false);
+
+    expect(chat.currentChatUserId).toBe("second");
+    wrapper.unmount();
+    expect(chat.currentChatUserId).toBeNull();
+  });
+
   it("завершение запроса уничтоженной страницы не открывает чат заново", async () => {
     let finish!: () => void;
     const { wrapper, chat } = await setup("/chat", false, false, (state) => {
