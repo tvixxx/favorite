@@ -18,12 +18,14 @@ describe('История сообщений', () => {
       createdAt: new Date(2),
     };
     const prisma = {
-      $queryRaw: jest.fn().mockResolvedValue([{ id: 'latest' }]),
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValueOnce([{ id: 'latest' }])
+        .mockResolvedValueOnce([
+          { senderId: 'peer', unreadCount: 3, firstUnreadId: 'first' },
+        ]),
       message: {
         findMany: jest.fn().mockResolvedValue([latest]),
-        groupBy: jest
-          .fn()
-          .mockResolvedValue([{ senderId: 'peer', _count: { _all: 3 } }]),
       },
     };
     const result = await new MessageService(prisma as never).getConversations(
@@ -31,7 +33,12 @@ describe('История сообщений', () => {
     );
 
     expect(result).toEqual([
-      { otherUser: people.peer, lastMessage: latest, unreadCount: 3 },
+      {
+        otherUser: people.peer,
+        lastMessage: latest,
+        unreadCount: 3,
+        firstUnreadId: 'first',
+      },
     ]);
     expect(prisma.message.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: { in: ['latest'] } } }),
@@ -85,9 +92,9 @@ describe('История сообщений', () => {
     const prisma = {
       message: {
         findMany: jest.fn(
-          (query: { orderBy: { createdAt: string }; take: number }) => {
+          (query: { orderBy: Array<{ createdAt?: string }>; take: number }) => {
             const rows =
-              query.orderBy.createdAt === 'desc'
+              query.orderBy[0].createdAt === 'desc'
                 ? [...history].reverse()
                 : [...history];
             return Promise.resolve(rows.slice(0, query.take));

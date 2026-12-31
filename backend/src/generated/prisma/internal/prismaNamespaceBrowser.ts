@@ -327,7 +327,14 @@ export const MessageScalarFieldEnum = {
   content: 'content',
   isRead: 'isRead',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  replyToId: 'replyToId',
+  pollMovieIds: 'pollMovieIds',
+  senderVotes: 'senderVotes',
+  receiverVotes: 'receiverVotes',
+  senderReaction: 'senderReaction',
+  receiverReaction: 'receiverReaction',
+  interactionVersion: 'interactionVersion'
 } as const
 
 export type MessageScalarFieldEnum = (typeof MessageScalarFieldEnum)[keyof typeof MessageScalarFieldEnum]

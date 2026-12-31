@@ -437,9 +437,20 @@ model Message {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
+  replyToId    String?  @map("reply_to_id")
+  replyTo      Message? @relation("chat_replies", fields: [replyToId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  replies      Message[] @relation("chat_replies")
+  pollMovieIds String[] @default([]) @map("poll_movie_ids")
+  senderVotes  String[] @default([]) @map("sender_votes")
+  receiverVotes String[] @default([]) @map("receiver_votes")
+  senderReaction String? @map("sender_reaction")
+  receiverReaction String? @map("receiver_reaction")
+  interactionVersion Int @default(0) @map("interaction_version")
+
   sender   User @relation("sent_messages", fields: [senderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   receiver User @relation("received_messages", fields: [receiverId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
+  @@index([replyToId])
   @@index([senderId])
   @@index([receiverId])
   @@index([createdAt])

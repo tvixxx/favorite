@@ -9,7 +9,22 @@ import type { NotificationDto } from "../notifications/types";
 import { createRequestGuard } from "@/utils/requestGuard";
 import { useFriendsStore } from "../friends/friendsStore";
 
+export interface ChatExtras {
+  replyToId?: string;
+  pollMovieIds?: string[];
+}
+export type ChatChange = { vote: string[] } | { reaction: string | null };
+
 export interface Message {
+  replyToId?: string | null;
+  replyTo?: { id: string; senderId: string; content: string } | null;
+  pollMovieIds?: string[];
+  myVotes?: string[];
+  peerVotes?: string[];
+  peerVoted?: boolean;
+  myReaction?: string | null;
+  peerReaction?: string | null;
+  interactionVersion?: number;
   id: string;
   senderId: string;
   receiverId: string;
@@ -31,12 +46,21 @@ export interface Message {
 export interface Conversation {
   otherUser: {
     id: string;
+    avatarThumbnailUrl?: string | null;
     email?: string;
     fullName?: string;
     username?: string;
   };
   lastMessage: Message;
   unreadCount: number;
+  firstUnreadId?: string | null;
+}
+
+function compareMessageOrder(a: Message, b: Message): number {
+  return (
+    Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+    a.id.localeCompare(b.id)
+  );
 }
 
 export const useChatStore = defineStore("chat", () => {
@@ -44,6 +68,7 @@ export const useChatStore = defineStore("chat", () => {
   const conversations = ref<Conversation[]>([]);
   const messages = ref<Map<string, Message[]>>(new Map());
   const currentChatUserId = ref<string | null>(null);
+  const rememberedChatUserId = shallowRef<string | null>(null);
   const currentUserId = ref<string | null>(null);
   const connectionState = shallowRef<
     "disconnected" | "connecting" | "connected" | "reconnecting"
@@ -66,6 +91,7 @@ export const useChatStore = defineStore("chat", () => {
   let notificationSyncAgain = false;
   const conversationRequests = createRequestGuard();
   const messageRequests = createRequestGuard();
+  const pendingChanges = new Map<string, Message>();
 
   const userStatusStore = useUserStatusStore();
   const accessToken = useAuthToken();
@@ -83,6 +109,76 @@ export const useChatStore = defineStore("chat", () => {
     }
   });
 
+  const isPeerTyping = shallowRef(false);
+  let typingTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearTyping = (): void => {
+    clearTimeout(typingTimer);
+    isPeerTyping.value = false;
+  };
+
+  watch(currentChatUserId, clearTyping, { flush: "sync" });
+
+  function setTyping(receiverId: string, active: boolean): void {
+    if (socket.value?.connected)
+      socket.value.emit("message:typing", { receiverId, active });
+  }
+
+  function mergeMessage(row: Message, other?: Message): Message {
+    if (!other) return row;
+
+    const newest =
+      (row.interactionVersion ?? 0) >= (other.interactionVersion ?? 0)
+        ? row
+        : other;
+
+    return { ...newest, isRead: row.isRead || other.isRead };
+  }
+
+  function historyRow(row: Message): Message {
+    return mergeMessage(row, pendingChanges.get(row.id));
+  }
+
+  function applyChange(row: Message): void {
+    const me = currentUserId.value;
+
+    if (!me || ![row.senderId, row.receiverId].includes(me)) return;
+
+    const peer = row.senderId === me ? row.receiverId : row.senderId;
+    const thread = messages.value.get(peer);
+    const previous = thread?.find((item) => item.id === row.id);
+
+    if (previous) {
+      if ((previous.interactionVersion ?? 0) >= (row.interactionVersion ?? 0))
+        return;
+      Object.assign(previous, row, { isRead: previous.isRead || row.isRead });
+    } else if (
+      currentChatUserId.value === peer &&
+      (isMessagesLoading.value || olderLoading.value)
+    ) {
+      // Реакция может относиться к другой странице и не должна сдвигать границу истории.
+      pendingChanges.set(row.id, historyRow(row));
+    }
+  }
+
+  async function changeMessage(
+    messageId: string,
+    change: ChatChange
+  ): Promise<void> {
+    const connection = socket.value;
+    const revision = sessionRevision;
+
+    if (!connection?.connected) throw new Error("Нет соединения с чатом");
+
+    const result: Message | undefined = await connection
+      .timeout(10000)
+      .emitWithAck("message:change", { messageId, ...change });
+
+    if (revision !== sessionRevision || connection !== socket.value) return;
+    if (result?.id !== messageId)
+      throw new Error("Не удалось обновить сообщение");
+    applyChange(result);
+  }
+
   const markAsRead = (otherUserId: string) => {
     const me = currentUserId.value;
 
@@ -96,6 +192,7 @@ export const useChatStore = defineStore("chat", () => {
 
     if (conversation) {
       conversation.unreadCount = 0;
+      conversation.firstUnreadId = null;
     }
 
     const thread = messages.value.get(otherUserId);
@@ -138,6 +235,7 @@ export const useChatStore = defineStore("chat", () => {
       (currentChatUserId.value !== peerId ||
         document.visibilityState === "hidden")
     ) {
+      if (!existing.unreadCount) existing.firstUnreadId = message.id;
       existing.unreadCount += 1;
     }
 
@@ -213,6 +311,7 @@ export const useChatStore = defineStore("chat", () => {
     });
 
     socket.value.on("disconnect", (reason) => {
+      clearTyping();
       connectionState.value = "reconnecting";
       syncing = false;
       syncGeneration++;
@@ -236,6 +335,23 @@ export const useChatStore = defineStore("chat", () => {
       }
     });
 
+    socket.value.on("message:changed", applyChange);
+    socket.value.on(
+      "message:typing",
+      ({ senderId, active }: { senderId: string; active: boolean }) => {
+        if (
+          senderId !== currentChatUserId.value ||
+          currentUserId.value !== userId
+        )
+          return;
+        clearTyping();
+        if (active) {
+          isPeerTyping.value = true;
+          typingTimer = setTimeout(clearTyping, 4500);
+        }
+      }
+    );
+
     socket.value.on("message:received", async (message: Message) => {
       const me = userId;
       const peerId =
@@ -245,6 +361,7 @@ export const useChatStore = defineStore("chat", () => {
         return;
       }
 
+      if (message.senderId === currentChatUserId.value) clearTyping();
       if (!messages.value.has(peerId)) {
         messages.value.set(peerId, []);
       }
@@ -454,6 +571,7 @@ export const useChatStore = defineStore("chat", () => {
   }
 
   const disconnect = () => {
+    clearTyping();
     sessionRevision++;
     syncGeneration++;
     clearTimeout(startFallback);
@@ -480,6 +598,7 @@ export const useChatStore = defineStore("chat", () => {
     hasLoadedConversations.value = false;
     messages.value = new Map();
     currentChatUserId.value = null;
+    rememberedChatUserId.value = null;
     currentUserId.value = null;
     isLoading.value = false;
     isMessagesLoading.value = false;
@@ -554,22 +673,35 @@ export const useChatStore = defineStore("chat", () => {
 
       if (isSuccessStatus(response.status)) {
         const combined = new Map<string, Message>();
+        const cached = messages.value.get(otherUserId) ?? [];
+        const first = response.data[0];
+        // После долгого отключения между последней страницей и кешем возможен пропуск.
+        const gap =
+          response.data.length >= limit &&
+          !cached.some((row) => row.id === first.id);
 
-        for (const message of response.data) combined.set(message.id, message);
-        for (const message of messages.value.get(otherUserId) ?? []) {
-          const saved = combined.get(message.id);
+        for (const row of response.data) combined.set(row.id, historyRow(row));
+        for (const row of cached) {
+          if (gap && compareMessageOrder(row, first) < 0) continue;
 
-          combined.set(message.id, {
-            ...message,
-            ...saved,
-            isRead: message.isRead || saved?.isRead || false,
-          });
+          const saved = combined.get(row.id);
+
+          combined.set(row.id, saved ? mergeMessage(saved, row) : row);
         }
 
-        const history = [...combined.values()].sort(
-          (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
-        );
+        const history = [...combined.values()].sort(compareMessageOrder);
 
+        if (
+          currentChatUserId.value === otherUserId &&
+          history.length === response.data.length
+        )
+          hasOlder.value = response.data.length >= limit;
+        else if (
+          currentChatUserId.value === otherUserId &&
+          history.length >= limit &&
+          !olderLoading.value
+        )
+          hasOlder.value = true;
         messages.value.set(otherUserId, history);
 
         return history;
@@ -580,14 +712,17 @@ export const useChatStore = defineStore("chat", () => {
       if (requestRevision !== sessionRevision || !isCurrent()) return;
       isMessagesError.value = true;
     } finally {
-      if (requestRevision === sessionRevision && isCurrent())
+      if (requestRevision === sessionRevision && isCurrent()) {
         isMessagesLoading.value = false;
+        if (!olderLoading.value) pendingChanges.clear();
+      }
     }
   };
 
   const sendMessage = async (
     receiverId: string,
-    content: string
+    content: string,
+    extras: ChatExtras = {}
   ): Promise<Message> => {
     if (!socket.value?.connected) {
       throw new Error("WebSocket not connected");
@@ -604,7 +739,7 @@ export const useChatStore = defineStore("chat", () => {
         .timeout(10000)
         .emit(
           "message:send",
-          { receiverId, content },
+          { receiverId, content, ...extras },
           (error: Error | null, result: Message | undefined) => {
             if (error || !result?.id)
               reject(
@@ -624,6 +759,8 @@ export const useChatStore = defineStore("chat", () => {
       messages.value.set(receiverId, []);
     }
 
+    if (receiverId === currentChatUserId.value) firstUnreadId.value = null;
+
     const thread = messages.value.get(receiverId)!;
 
     if (!thread.some((item) => item.id === saved.id)) thread.push(saved);
@@ -633,22 +770,97 @@ export const useChatStore = defineStore("chat", () => {
     return saved;
   };
 
+  const firstUnreadId = shallowRef<string | null>(null);
+  const olderLoading = shallowRef(false);
+  const hasOlder = shallowRef(false);
+  const olderRequests = createRequestGuard();
+
+  watch(
+    currentChatUserId,
+    () => {
+      pendingChanges.clear();
+      firstUnreadId.value = null;
+      olderRequests.invalidate();
+      olderLoading.value = false;
+      hasOlder.value = false;
+    },
+    { flush: "sync" }
+  );
+
+  async function loadOlder(): Promise<boolean> {
+    const peer = currentChatUserId.value,
+      owner = currentUserId.value;
+    const before = peer && messages.value.get(peer)?.[0]?.id;
+
+    if (!owner || !peer || !before || olderLoading.value || !hasOlder.value)
+      return false;
+
+    const valid = olderRequests.begin();
+
+    olderLoading.value = true;
+    try {
+      const response = await useFetch<Message[]>(
+        `/users/${owner}/messages/${peer}?limit=50&before=${encodeURIComponent(
+          before
+        )}`,
+        { method: FETCH_METHOD.get }
+      );
+
+      if (!valid()) return false;
+      if (!isSuccessStatus(response.status))
+        throw new Error("История не загрузилась");
+
+      const thread = messages.value.get(peer) ?? [];
+
+      if (thread[0]?.id !== before) return false;
+
+      const seen = new Set(thread.map((row) => row.id));
+      const rows = response.data
+        .filter((row) => !seen.has(row.id))
+        .map(historyRow);
+
+      hasOlder.value = response.data.length === 50 && !!rows.length;
+      messages.value.set(peer, [...rows, ...thread]);
+
+      return rows.length > 0;
+    } finally {
+      if (valid()) {
+        olderLoading.value = false;
+        if (!isMessagesLoading.value) pendingChanges.clear();
+      }
+    }
+  }
+
   const openChat = async (userId: string, otherUserId: string) => {
     const requestRevision = sessionRevision;
 
     currentChatUserId.value = otherUserId;
-    await fetchMessages(userId, otherUserId);
+
+    const firstUnread = conversations.value.find(
+      (item) => item.otherUser.id === otherUserId
+    )?.firstUnreadId;
+    const history = await fetchMessages(userId, otherUserId);
+
     if (
       requestRevision === sessionRevision &&
       currentChatUserId.value === otherUserId &&
+      history &&
       !isMessagesError.value
-    )
+    ) {
+      firstUnreadId.value =
+        firstUnread ??
+        history.find((row) => row.senderId === otherUserId && !row.isRead)
+          ?.id ??
+        null;
+
       markAsRead(otherUserId);
+    }
   };
 
-  const closeChat = () => {
+  const closeChat = (remember = false): void => {
     messageRequests.invalidate();
     isMessagesLoading.value = false;
+    rememberedChatUserId.value = remember ? currentChatUserId.value : null;
     currentChatUserId.value = null;
   };
 
@@ -671,6 +883,7 @@ export const useChatStore = defineStore("chat", () => {
     conversations,
     messages,
     currentChatUserId,
+    rememberedChatUserId,
     currentUserId,
     isConnected,
     isLoading,
@@ -684,7 +897,14 @@ export const useChatStore = defineStore("chat", () => {
     disconnect,
     fetchConversations,
     fetchMessages,
+    loadOlder,
+    hasOlder,
+    olderLoading,
+    firstUnreadId,
     sendMessage,
+    changeMessage,
+    setTyping,
+    isPeerTyping,
     markAsRead,
     openChat,
     closeChat,

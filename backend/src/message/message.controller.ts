@@ -49,6 +49,18 @@ export class MessageController {
     return this.messageService.getUnreadCount(userId);
   }
 
+  @Get(':otherUserId/films')
+  @AuthProtected()
+  @ApiOperation({ summary: 'Фильмы из переписки' })
+  public getFilms(
+    @Param('userId') userId: string,
+    @Param('otherUserId') peerId: string,
+    @Request() req: RequestWithUser,
+  ) {
+    if (req.user.id !== userId) throw new BadRequestException('Unauthorized');
+    return this.messageService.getFilms(userId, peerId);
+  }
+
   @Get(':otherUserId')
   @AuthProtected()
   @ApiOperation({ summary: 'Get messages with specific user' })
@@ -58,6 +70,7 @@ export class MessageController {
     @Param('otherUserId') otherUserId: string,
     @Request() req: RequestWithUser,
     @Query('limit') limit?: unknown,
+    @Query('before') before?: string,
   ) {
     if (req.user.id !== userId) {
       throw new BadRequestException('Unauthorized');
@@ -67,6 +80,7 @@ export class MessageController {
       userId,
       otherUserId,
       queryInteger(limit, 'limit', 50, 1, 100),
+      before,
     );
   }
 }
