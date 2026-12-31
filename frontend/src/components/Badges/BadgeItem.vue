@@ -8,6 +8,22 @@ const props = defineProps<{
   badge: Badge;
 }>();
 
+const icons: Record<Badge["category"], string> = {
+  movies: "ph:film-reel",
+  favorites: "ph:heart",
+  completed: "ph:flag-checkered",
+  serials: "ph:monitor-play",
+  ratings: "ph:star",
+  time: "ph:clock",
+};
+
+const icon = computed(() => {
+  if (!props.badge.isUnlocked) return "ph:lock-simple";
+  if (props.badge.id === "first-steps") return "ph:film-slate";
+
+  return icons[props.badge.category] ?? "ph:trophy";
+});
+
 const progressPercent = computed(() => {
   const { currentValue, requirement } = props.badge;
 
@@ -35,20 +51,16 @@ const hasProgress = computed(
       :class="{ 'badge-item--locked': !badge.isUnlocked }"
     >
       <span class="badge-item__icon">
-        <BaseIcon
-          :name="badge.isUnlocked ? 'ph:trophy' : 'ph:lock-simple'"
-          :width="18"
-          :height="18"
-        />
+        <BaseIcon :name="icon" :width="20" :height="20" />
       </span>
 
       <div class="badge-item__info">
         <div class="badge-item__title">{{ badge.title }}</div>
         <div v-if="badge.description" class="badge-item__desc">
           {{ badge.description }}
-          <template v-if="hasProgress">
-            · {{ badge.currentValue }} из {{ badge.requirement }}
-          </template>
+          <span v-if="hasProgress" class="badge-item__status">
+            {{ badge.currentValue }} из {{ badge.requirement }}
+          </span>
         </div>
 
         <div v-if="hasProgress" class="badge-item__bar">
@@ -57,9 +69,6 @@ const hasProgress = computed(
             :style="{ width: `${progressPercent}%` }"
           ></span>
         </div>
-        <span class="badge-item__status">
-          {{ badge.isUnlocked ? "✓ Получено" : "Закрыто" }}
-        </span>
       </div>
     </div>
   </a-tooltip>
@@ -69,10 +78,11 @@ const hasProgress = computed(
 .badge-item {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
+  font: 400 14px/18px var(--fv-font-ui);
   min-width: 0;
-  padding: 10px;
-  border-radius: var(--fv-radius-sm);
+  padding: 10px 12px;
+  border-radius: var(--fv-radius-md);
   background: var(--fv-color-bg-secondary);
 
   &--locked {
@@ -91,13 +101,13 @@ const hasProgress = computed(
     box-sizing: border-box;
     width: 34px;
     height: 34px;
-    border-radius: var(--fv-radius-control);
-    background: color-mix(
+    border-radius: var(--fv-radius-sm);
+    background: var(--fv-color-bg-primary);
+    color: color-mix(
       in srgb,
-      var(--fv-color-accent) 12%,
-      var(--fv-color-bg-primary)
+      var(--fv-color-brand) 64%,
+      var(--fv-color-text-primary)
     );
-    color: var(--fv-color-accent);
   }
 
   &__info {
@@ -108,20 +118,20 @@ const hasProgress = computed(
   }
 
   &__title {
-    font-weight: 500;
+    font-weight: 700;
     color: var(--fv-color-text-primary);
   }
 
   &__desc {
     margin-top: 2px;
-    font-size: 0.75rem;
-    line-height: 1.45;
+    font-size: 12px;
+    line-height: 16px;
     color: var(--fv-color-text-secondary);
   }
 
   &__status {
     color: var(--fv-color-text-secondary);
-    font-size: 0.6875rem;
+    display: block;
   }
 
   &__bar {
@@ -136,7 +146,7 @@ const hasProgress = computed(
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: var(--fv-color-accent);
+    background: var(--fv-color-brand);
   }
 }
 </style>

@@ -68,6 +68,9 @@ watch(
 );
 
 const fullName = computed(() => store.userData?.fullName || "");
+const profileName = computed(
+  () => fullName.value || user.value?.username || "Профиль"
+);
 const showCard = computed(() => store.isLoggedIn);
 const showContent = computed(() => showCard.value && user.value);
 const userId = computed(() => store.userData?.id || "");
@@ -250,46 +253,45 @@ onMounted(async () => {
             <template v-else>{{ initials }}</template>
           </div>
           <div class="profile-hero__info">
-            <p class="profile-hero__eyebrow">Ваш кинопрофиль</p>
-            <h1 class="profile-hero__name">
-              {{ fullName || user?.username || "Профиль" }}
+            <h1 class="profile-hero__name" :title="profileName">
+              {{ profileName }}
             </h1>
             <div v-if="user" class="profile-hero__meta">
               <span v-if="user.username" class="profile-hero__meta-item">{{
                 `@${user.username}`
               }}</span>
               <span class="profile-hero__meta-item">
-                <BaseIcon
-                  name="ph:envelope-simple"
-                  class="profile-hero__meta-icon"
-                />
-                <span>{{ user.email }}</span>
+                <BaseIcon name="ph:envelope-simple" :width="16" :height="16" />
+                <span class="profile-hero__email" :title="user.email">{{
+                  user.email
+                }}</span>
               </span>
-              <span class="profile-hero__meta-item"
-                >Часовой пояс: {{ timezoneLabel(user.timezone ?? "UTC") }}</span
-              >
+              <span class="profile-hero__meta-item" title="Часовой пояс">
+                <BaseIcon name="ph:clock" :width="16" :height="16" />
+                {{ timezoneLabel(user.timezone ?? "UTC") }}
+              </span>
             </div>
           </div>
           <div class="profile-hero__actions">
             <button
               type="button"
-              class="profile-hero__settings"
+              class="profile-action"
               data-tour="profile-settings"
               aria-label="Настройки"
               title="Настройки профиля"
               @click="showEditDisplayNameModal"
             >
-              <BaseIcon name="ph:gear" :width="16" :height="16" />
+              <BaseIcon name="ph:gear" :width="18" :height="18" />
               Настройки
             </button>
             <button
               type="button"
-              class="profile-hero__settings"
+              class="profile-action"
               aria-label="Цветовая тема"
               @click="isThemeModalVisible = true"
             >
-              <BaseIcon name="ph:palette" :width="16" :height="16" />
-              Тема · {{ PROFILE_THEME_META[currentTheme]?.label ?? "Светлая" }}
+              <BaseIcon name="ph:palette" :width="18" :height="18" />
+              {{ PROFILE_THEME_META[currentTheme]?.label ?? "Светлая" }}
             </button>
           </div>
         </section>
@@ -305,10 +307,6 @@ onMounted(async () => {
             :item="continueWatchingItem"
             :loading="showAnalyticsSkeleton"
             @open="openContinueWatching"
-          />
-          <ProfileSettings
-            class="profile-page__sidebar"
-            :types="['stats', 'friends']"
           />
 
           <article v-if="showAchievements" class="badges-card">
@@ -344,6 +342,8 @@ onMounted(async () => {
             </ProfileAchievements>
           </article>
 
+          <ProfileSettings :types="['stats', 'friends']" />
+
           <article v-if="showDetailedAnalytics" class="analytics-card">
             <SectionHeading
               class="analytics-card__header"
@@ -358,12 +358,12 @@ onMounted(async () => {
                 <SkeletonBar
                   width="176px"
                   height="var(--profile-action-height)"
-                  radius="var(--fv-radius-control)"
+                  radius="999px"
                 />
                 <SkeletonBar
                   width="168px"
                   height="var(--profile-action-height)"
-                  radius="var(--fv-radius-control)"
+                  radius="999px"
                 />
               </div>
             </div>
@@ -388,24 +388,30 @@ onMounted(async () => {
               <ProfileAnalyticsTiles :analytics="analytics" />
 
               <div v-if="hasQuickActions" class="analytics-card__quick-actions">
-                <a-button
+                <button
+                  type="button"
+                  class="profile-action"
                   v-if="analytics.watchingSerialsCount > 0"
                   @click="openWatchingSerials"
                 >
                   Сериалы в процессе ({{ analytics.watchingSerialsCount }})
-                </a-button>
-                <a-button
+                </button>
+                <button
+                  type="button"
+                  class="profile-action"
                   v-if="analytics.statusBreakdown.dropped > 0"
                   @click="openDroppedTitles"
                 >
                   Брошено ({{ analytics.statusBreakdown.dropped }})
-                </a-button>
-                <a-button
+                </button>
+                <button
+                  type="button"
+                  class="profile-action"
                   v-if="analytics.seeLaterCount > 0"
                   @click="openSeeLaterTitles"
                 >
                   Досмотреть позже ({{ analytics.seeLaterCount }})
-                </a-button>
+                </button>
               </div>
             </div>
           </article>
@@ -677,35 +683,97 @@ onMounted(async () => {
 }
 
 .profile-page {
-  --profile-action-height: 40px;
   @include pageShell(0);
+  --profile-action-height: 44px;
+  --profile-card-padding: 16px;
+  --profile-gap: 12px;
   display: flex;
   flex-direction: column;
 
-  &__content {
-    width: 100%;
-    min-width: 0;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 1rem;
+  @include mediaTablet {
+    --profile-action-height: 40px;
+    --profile-card-padding: 22px 24px;
+    --profile-gap: 16px;
   }
 
+  &__content {
+    @include pageContentContainer;
+    align-items: stretch;
+    min-width: 0;
+  }
   &__grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--profile-gap);
     margin: 16px 0 32px;
-    align-items: start;
 
-    @include mediaDesktopXS {
-      &:has(.profile-page__watching) {
-        grid-template-columns: minmax(0, 2.55fr) minmax(0, 1fr);
+    @include mediaTablet {
+      margin-top: 24px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @include mediaMin(1060px) {
+      &:has(.profile-page__watching):has(.badges-card) {
+        grid-template-columns: minmax(0, 1fr) minmax(336px, 31%);
+        .profile-page__watching {
+          grid-area: 1/1;
+        }
+        .badges-card {
+          grid-area: 2/1;
+        }
       }
     }
   }
+  &__watching {
+    grid-column: 1 / -1;
+  }
 
-  &__sidebar {
+  :deep(.section-heading__title) {
+    font: 500 18px/24px var(--fv-font-display);
+    letter-spacing: -0.35px;
+    gap: 9px;
+    svg {
+      width: 20px;
+      height: 20px;
+      color: inherit;
+    }
+    @include mediaMax($tablet - 0.02px) {
+      font-size: 17px;
+    }
+  }
+
+  :deep(.profile-action) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     min-width: 0;
+    max-width: 100%;
+    min-height: var(--profile-action-height);
+    padding: 6px 15px;
+    border-radius: 999px;
+    border: 1px solid var(--fv-color-border);
+    background: var(--fv-color-bg-primary);
+    color: var(--fv-color-text-primary);
+    font: 500 14px/20px var(--fv-font-ui);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    svg {
+      display: block;
+      flex: none;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--fv-color-accent);
+      outline-offset: 2px;
+    }
+    @include mediaHover {
+      &:hover:not(:disabled) {
+        border-color: var(--fv-color-brand);
+      }
+    }
+    @include mediaMax($tablet - 0.02px) {
+      padding-inline: 6px;
+      gap: 6px;
+    }
   }
 }
 
@@ -714,105 +782,108 @@ onMounted(async () => {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: 18px;
 
   @include mediaTablet {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 16px;
-    margin-top: 32px;
+    gap: 18px;
+    margin-top: 28px;
   }
 
   &__avatar {
     display: grid;
     place-items: center;
-    width: clamp(44px, 6vw, 58px);
+    width: clamp(44px, 14vw, 54px);
     aspect-ratio: 1;
     border-radius: 50%;
-    color: #fff;
-    font-size: 1.25rem;
-    font-weight: 700;
+    color: white;
+    font: 500 18px/1 var(--fv-font-ui);
+    @include mediaTablet {
+      width: 70px;
+      font-size: 24px;
+    }
   }
-
   &__info {
     min-width: 0;
   }
-
-  &__eyebrow {
-    margin: 0 0 4px;
-    font-size: 0.75rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--fv-color-text-secondary);
-  }
-
   &__name {
     margin: 0;
-    font-family: var(--fv-font-display);
-    font-size: clamp(1.4rem, 3.5vw, 2.25rem);
-    line-height: 1.12;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font: 500 clamp(20px, 5.6vw, 27px) / 1.15 var(--fv-font-display);
+    letter-spacing: -0.6px;
     overflow-wrap: anywhere;
+    @include mediaTablet {
+      font-size: clamp(28px, 3vw, 36px);
+      letter-spacing: -1.3px;
+    }
   }
-
   &__meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 12px;
-    margin-top: 5px;
+    gap: 2px 8px;
+    margin-top: 4px;
+    font: 400 12px/16px var(--fv-font-ui);
+    color: var(--fv-color-text-secondary);
+    @include mediaTablet {
+      gap: 4px 14px;
+      margin-top: 7px;
+      font-size: 14px;
+      line-height: 20px;
+    }
+  }
+  &__email {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   &__meta-item {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
     min-width: 0;
     max-width: 100%;
-    font-size: 0.85rem;
-    color: var(--fv-color-text-secondary);
     overflow-wrap: anywhere;
-  }
-
-  &__actions {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-
-    @include mediaTablet {
-      grid-column: auto;
-      justify-content: flex-end;
-    }
-  }
-
-  &__settings {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: var(--profile-action-height);
-    max-width: 100%;
-    padding: 6px 10px;
-    border: 1px solid var(--fv-color-border);
-    border-radius: var(--fv-radius-control);
-    background: var(--fv-color-bg-primary);
-    color: var(--fv-color-text-primary);
-    font: inherit;
-    font-size: 0.875rem;
-    font-weight: 500;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-
-    &:hover {
-      background: var(--fv-color-bg-hover);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--fv-color-accent);
-      outline-offset: 2px;
-    }
-
+    gap: 5px;
     svg {
       flex: none;
+      @include mediaMax($tablet - 0.02px) {
+        display: none;
+      }
     }
+  }
+  &__actions {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 8px;
+    @include mediaTablet {
+      grid-column: auto;
+    }
+    @include mediaMax($tablet - 0.02px) {
+      button {
+        flex: 1;
+      }
+    }
+  }
+}
+
+.badges-card,
+.analytics-card {
+  grid-column: 1/-1;
+  min-width: 0;
+  background: var(--fv-color-bg-primary);
+  border-radius: var(--fv-radius-lg);
+  padding: var(--profile-card-padding);
+}
+
+.badges-card {
+  @include mediaTablet {
+    padding-block: 16px 12px;
+  }
+  &__header {
+    margin-bottom: 12px;
   }
 }
 
@@ -878,50 +949,25 @@ onMounted(async () => {
   }
 }
 
-.badges-card {
-  grid-column: 1 / -1;
-  min-width: 0;
-  background: var(--fv-color-bg-primary);
-  border-radius: var(--fv-radius-lg);
-  box-shadow: var(--fv-shadow-card);
-  border: 1px solid var(--fv-color-border);
-  padding: clamp(16px, 3vw, 24px);
-
-  &__header {
-    margin-bottom: 12px;
-  }
-}
-
 .analytics-card {
-  grid-column: 1 / -1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding-top: 4px;
-
+  &,
   &__content {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 18px;
   }
-
   &__quick-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
-
-    :deep(.ant-btn) {
-      max-width: 100%;
-      min-height: var(--profile-action-height);
-      height: auto;
-      padding: 6px 10px;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      border-radius: var(--fv-radius-control);
-      border-color: var(--fv-color-border);
-      font-size: 0.875rem;
-      font-weight: 500;
+    gap: 8px;
+    .profile-action {
+      background: var(--fv-color-bg-secondary);
+      border-color: transparent;
+      @include mediaMax($tablet - 0.02px) {
+        width: 100%;
+        justify-content: flex-start;
+        padding-inline: 16px;
+      }
     }
   }
 }

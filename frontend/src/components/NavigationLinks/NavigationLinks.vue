@@ -3,19 +3,14 @@ import { computed, onScopeDispose, ref, watch } from "vue";
 import { useMainStore } from "@/state/state";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
-import { BellOutlined } from "@ant-design/icons-vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
-import StateBlock from "@/components/StateBlock/StateBlock.vue";
-import { STATE_PRESETS } from "@/components/StateBlock/stateBlockPresets";
-import SkeletonBar from "@/components/Skeleton/SkeletonBar.vue";
 import { INFO_LOGOUT_TEXT } from "@/state/constants";
 import { useNotificationsStore } from "@/stores/notifications/notificationsStore";
 import { useChatStore } from "@/stores/chat/chatStore";
-import type { NotificationDto } from "@/stores/notifications/types";
 import type { createOnboardingDriver } from "@/onboarding/createOnboardingDriver";
 import { setOnboardingDone } from "@/composable/useOnboarding";
-import NotificationList from "@/components/Notifications/NotificationList.vue";
-import { notificationTarget } from "@/utils/notificationText";
+import NotificationPanel from "@/components/Notifications/NotificationPanel.vue";
+import { avatarGradient } from "@/composable/useAvatarGradient";
 import { useFeedbackAvailability } from "@/composable/useFeedbackAvailability";
 import { getUserPreference } from "@/utils/userPreferences";
 
@@ -177,57 +172,9 @@ const startOnboarding = async (): Promise<void> => {
   tourDriver.drive();
 };
 
-const onDropdownOpenChange = async (open: boolean) => {
-  if (!open || !userId.value) {
-    return;
-  }
-
-  try {
-    await notificationsStore.fetchNotifications(userId.value);
-    await notificationsStore.fetchUnreadCount(userId.value);
-  } catch {
-    // ignore
-  }
-};
-
-const retryNotifications = (): void => {
-  if (userId.value) {
-    void notificationsStore.fetchNotifications(userId.value);
-  }
-};
-
-const handleNotificationClick = async (n: NotificationDto) => {
-  const uid = userId.value;
-
-  if (!uid) {
-    return;
-  }
-
-  try {
-    if (n.readAt === null) {
-      await notificationsStore.markRead(uid, n.id);
-    }
-  } catch {
-    // ignore
-  }
-
+watch([userId, () => store.sessionRevision, () => route.fullPath], () => {
   notificationsOpen.value = false;
-  router.push(notificationTarget(n));
-};
-
-const handleMarkAllRead = async () => {
-  const uid = userId.value;
-
-  if (!uid) {
-    return;
-  }
-
-  try {
-    await notificationsStore.markAllRead(uid);
-  } catch {
-    // ignore
-  }
-};
+});
 </script>
 
 <template>
@@ -272,99 +219,29 @@ const handleMarkAllRead = async () => {
             >Кинозал</span
           >
         </button>
-        <!-- Колокольчик уведомлений — логика notificationsStore без изменений -->
-        <a-dropdown
-          v-model:open="notificationsOpen"
-          trigger="click"
-          placement="bottomRight"
-          overlay-class-name="fv-notification-dropdown"
-          @open-change="onDropdownOpenChange"
+        <button
+          type="button"
+          class="topbar__icon-btn topbar__bell"
+          data-tour="nav-notifications"
+          aria-label="Уведомления"
+          aria-haspopup="dialog"
+          :aria-expanded="notificationsOpen"
+          @click="notificationsOpen = true"
         >
+          <BaseIcon name="ph:bell" :width="22" :height="22" />
           <span
-            class="topbar__icon-btn topbar__bell"
-            data-tour="nav-notifications"
-            role="button"
-            tabindex="0"
-            aria-label="Уведомления"
+            v-if="notificationsStore.unreadCount"
+            class="topbar__bell-count"
+            aria-hidden="true"
           >
-            <BellOutlined class="topbar__bell-icon" />
-            <span
-              v-if="notificationsStore.unreadCount > 0"
-              class="topbar__bell-dot"
-              aria-hidden="true"
-            ></span>
+            {{
+              notificationsStore.unreadCount > 99
+                ? "99+"
+                : notificationsStore.unreadCount
+            }}
           </span>
-
-          <template #overlay>
-            <div class="notif-panel">
-              <div class="notif-panel__head">
-                <span class="notif-panel__title">Уведомления</span>
-                <a-button
-                  v-if="notificationsStore.items.some((i) => i.readAt === null)"
-                  type="link"
-                  size="small"
-                  @click="handleMarkAllRead"
-                >
-                  Прочитать все
-                </a-button>
-              </div>
-
-              <div
-                v-if="notificationsStore.isLoading"
-                class="notif-panel__loading"
-              >
-                <div
-                  v-for="n in 4"
-                  :key="`notif-skel-${n}`"
-                  class="notif-panel__skel-row"
-                >
-                  <SkeletonBar height="12px" width="80%" radius="6px" />
-                  <SkeletonBar height="10px" width="45%" radius="6px" />
-                </div>
-              </div>
-
-              <StateBlock
-                v-else-if="notificationsStore.isError"
-                class="notif-panel__empty"
-                compact
-                variant="error"
-                icon="ph:warning-circle"
-                title="Не удалось загрузить"
-                :actions="[
-                  {
-                    label: 'Повторить',
-                    icon: 'ph:arrow-clockwise',
-                    kind: 'primary',
-                    onClick: retryNotifications,
-                  },
-                ]"
-              />
-
-              <StateBlock
-                v-else-if="notificationsStore.items.length === 0"
-                class="notif-panel__empty"
-                compact
-                v-bind="STATE_PRESETS.notificationsEmpty"
-              />
-
-              <NotificationList
-                v-else
-                :items="notificationsStore.items"
-                @open="handleNotificationClick"
-              />
-              <button
-                type="button"
-                class="notif-panel__history"
-                @click="
-                  notificationsOpen = false;
-                  goTo('/notifications');
-                "
-              >
-                Вся история уведомлений
-              </button>
-            </div>
-          </template>
-        </a-dropdown>
+        </button>
+        <NotificationPanel v-model="notificationsOpen" :user-id="userId" />
 
         <a-dropdown
           v-model:open="accountMenuOpen"
@@ -383,9 +260,7 @@ const handleMarkAllRead = async () => {
                 store.userData?.avatarUrl ||
                 undefined
               "
-              :style="{
-                background: 'linear-gradient(135deg, #3a6ff0, #1b2a6b)',
-              }"
+              :style="{ background: avatarGradient(userId) }"
             >
               {{ initials }}
             </a-avatar>
@@ -401,9 +276,7 @@ const handleMarkAllRead = async () => {
                     store.userData?.avatarUrl ||
                     undefined
                   "
-                  :style="{
-                    background: 'linear-gradient(135deg, #3a6ff0, #1b2a6b)',
-                  }"
+                  :style="{ background: avatarGradient(userId) }"
                 >
                   {{ initials }}
                 </a-avatar>
@@ -529,7 +402,6 @@ const handleMarkAllRead = async () => {
 
 <style lang="scss">
 @use "../../styles/media" as *;
-@use "@/styles/scrollbar" as *;
 
 @mixin compact-cinema {
   width: 40px;
@@ -697,25 +569,17 @@ const handleMarkAllRead = async () => {
     }
   }
 
-  // Эталон: не число, а точка с обводкой под цвет шапки
-  &__bell-dot {
+  &__bell-count {
     position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 9px;
-    height: 9px;
-    border: 2px solid var(--fv-color-bg-primary);
-    border-radius: 50%;
-    background: var(--fv-color-brand);
-  }
-
-  &__bell-icon {
-    font-size: 21px;
-    color: inherit;
-
-    :deep(svg) {
-      fill: currentColor;
-    }
+    top: 0;
+    right: 0;
+    min-width: 18px;
+    padding: 0 4px;
+    border-radius: 12px;
+    color: white;
+    background: var(--fv-color-brand-button);
+    font: 700 11px/18px var(--fv-font-ui);
+    pointer-events: none;
   }
 
   &__avatar-btn {
@@ -889,106 +753,6 @@ const handleMarkAllRead = async () => {
 
   &__check {
     color: var(--fv-color-link);
-  }
-}
-
-/* Панель уведомлений (телепортируется в body — стили глобальные) */
-.fv-notification-dropdown {
-  max-width: calc(100vw - 24px);
-}
-
-.notif-panel {
-  width: min(344px, calc(100vw - 24px));
-  max-height: 70dvh;
-  padding: 8px;
-  box-sizing: border-box;
-  overflow-y: auto;
-  overflow-x: hidden;
-
-  @include customScrollbar();
-  background: var(--fv-color-bg-primary);
-  color: var(--fv-color-text-primary);
-  border: 1px solid var(--fv-color-border);
-  border-radius: 14px;
-  box-shadow: var(--fv-shadow-modal);
-
-  &__history {
-    display: block;
-    width: 100%;
-    padding: 12px 8px;
-    border: 0;
-    background: transparent;
-    color: var(--fv-color-brand);
-    font: inherit;
-    font-size: 14px;
-    cursor: pointer;
-  }
-
-  &__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-
-  &__title {
-    font-weight: 700;
-    font-size: 16px;
-  }
-
-  &__empty {
-    margin: 16px 0;
-  }
-
-  &__loading {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 12px 4px;
-  }
-
-  &__skel-row {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-
-  &__list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  &__item {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    padding: 10px 8px;
-    border-radius: 8px;
-    text-align: left;
-    cursor: pointer;
-
-    &:hover {
-      background: var(--fv-color-bg-secondary);
-    }
-
-    &--unread {
-      background: color-mix(in srgb, var(--fv-color-accent) 10%, transparent);
-    }
-  }
-
-  &__text {
-    font-size: 13px;
-    line-height: 1.35;
-    word-break: break-word;
-  }
-
-  &__time {
-    font-size: 11px;
-    opacity: 0.55;
   }
 }
 

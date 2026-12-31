@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { PLURAL, pluralForm } from "@/utils/plural.utils";
 import { GenreLabels } from "@/components/Genres/constants/genres.constants";
 import SkeletonBar from "@/components/Skeleton/SkeletonBar.vue";
 import type { UserMoviesAnalytics } from "@/stores/movies/types";
@@ -22,10 +23,12 @@ const maxGenreCount = computed(() =>
       <h4>Коллекция</h4>
       <div v-if="analytics" class="profile-analytics-tiles__ratio">
         <span
-          ><strong>{{ analytics.totalMovies }}</strong> Фильмы</span
+          ><strong>{{ analytics.totalMovies }}</strong>
+          {{ pluralForm(analytics.totalMovies, PLURAL.movie) }}</span
         >
         <span
-          ><strong>{{ analytics.totalSerials }}</strong> Сериалы</span
+          ><strong>{{ analytics.totalSerials }}</strong>
+          {{ pluralForm(analytics.totalSerials, PLURAL.serial) }}</span
         >
       </div>
       <div
@@ -134,22 +137,33 @@ const maxGenreCount = computed(() =>
   &__tile {
     min-width: 0;
     container-type: inline-size;
-    padding: clamp(14px, 2vw, 20px);
-    background: var(--fv-color-bg-primary);
-    border: 1px solid var(--fv-color-border);
-    border-radius: var(--fv-radius-md);
+    font: 400 14px/20px var(--fv-font-ui);
+    & + & {
+      padding-top: 12px;
+      border-top: 1px solid var(--fv-color-border);
+    }
+    @include mediaTablet {
+      &:not(:last-child) {
+        padding-right: clamp(10px, 1.5vw, 24px);
+      }
+      & + & {
+        padding: 0 0 0 clamp(10px, 1.5vw, 24px);
+        border-top: 0;
+        border-left: 1px solid var(--fv-color-border);
+      }
+    }
 
     h4 {
       margin: 0 0 10px;
-      font-size: 1.0625rem;
+      font-size: 16px;
       line-height: 1.3;
     }
 
     strong {
       font-family: var(--fv-font-display);
-      font-size: 1.6875rem;
-      font-weight: 700;
-      line-height: 1;
+      font-size: 20px;
+      font-weight: 500;
+      line-height: 24px;
       letter-spacing: -0.04em;
     }
   }
@@ -164,6 +178,9 @@ const maxGenreCount = computed(() =>
     > span {
       min-width: 0;
       overflow-wrap: anywhere;
+      strong {
+        margin-right: 4px;
+      }
     }
   }
 
@@ -194,8 +211,8 @@ const maxGenreCount = computed(() =>
     align-items: center;
     flex-wrap: wrap;
     gap: 4px 8px;
-    padding: 9px 0;
-    min-height: 45px;
+    padding: 4px 0;
+    min-height: 32px;
 
     > strong,
     > .skel {
@@ -203,11 +220,6 @@ const maxGenreCount = computed(() =>
       min-width: 0;
       text-align: end;
       overflow-wrap: anywhere;
-    }
-
-    & + li {
-      min-height: 46px;
-      border-top: 1px solid var(--fv-color-border);
     }
   }
 
@@ -217,7 +229,10 @@ const maxGenreCount = computed(() =>
 
     li {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(
+          20px,
+          max-content
+        );
       align-items: center;
       gap: 8px;
       font-size: 0.8125rem;
@@ -226,6 +241,10 @@ const maxGenreCount = computed(() =>
       overflow-wrap: anywhere;
     }
 
+    b {
+      text-align: right;
+      max-width: 9ch;
+    }
     @container (max-width: 220px) {
       li {
         grid-template-columns: minmax(0, 1fr) auto;
@@ -254,7 +273,7 @@ const maxGenreCount = computed(() =>
       display: block;
       height: 100%;
       border-radius: inherit;
-      background: var(--fv-color-accent);
+      background: var(--fv-color-brand);
     }
   }
 }

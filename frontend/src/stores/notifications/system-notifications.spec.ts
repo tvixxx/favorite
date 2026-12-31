@@ -41,6 +41,30 @@ describe("Системные уведомления в общем колокол
     expect(mocks.toast).not.toHaveBeenCalled();
   });
 
+  it("снимает ошибку после успешной повторной загрузки только системных событий", async () => {
+    const store = useNotificationsStore();
+
+    mocks.fetch.mockRejectedValueOnce(new Error("Нет сети"));
+    await store.hydrate("owner");
+    expect(store.isError).toBeTruthy();
+
+    await store.hydrate("owner");
+    expect(store.isError).toBeNull();
+    expect(store.items.map(item => item.id)).toEqual(["system-1"]);
+  });
+
+  it("не дублирует тостом новость, полученную при открытии колокольчика", async () => {
+    const store = useNotificationsStore();
+
+    await store.hydrate("owner");
+    systemRows.unshift({ ...systemRows[0], id: "fresh", title: "Новая версия" });
+    await store.hydrate("owner", { silent: true });
+    await store.hydrate("owner");
+    expect(store.items.map(item => item.id)).toContain("fresh");
+    expect(store.unreadCount).toBe(2);
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
   it("показывает одну новую публикацию один раз и учитывает полный счётчик", async () => {
     const store = useNotificationsStore();
 

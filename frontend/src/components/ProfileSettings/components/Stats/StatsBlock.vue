@@ -41,8 +41,8 @@ const props = defineProps<StatsBlock & { loading?: boolean }>();
     align-items: center;
     flex-wrap: wrap;
     gap: 4px 0.75rem;
-    padding: 9px 0;
-    min-height: 43px;
+    padding: 6px 0;
+    min-height: 38px;
     border-bottom: 1px solid var(--fv-color-border);
 
     &:last-child {
@@ -52,7 +52,7 @@ const props = defineProps<StatsBlock & { loading?: boolean }>();
 
   &__item-title {
     color: var(--fv-color-text-secondary);
-    font-size: 0.875rem;
+    font-size: 14px;
     overflow-wrap: anywhere;
   }
 
@@ -63,10 +63,10 @@ const props = defineProps<StatsBlock & { loading?: boolean }>();
     overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
     font-family: var(--fv-font-display);
-    font-weight: 700;
-    font-size: 1.5rem;
-    line-height: 1;
-    letter-spacing: -0.04em;
+    font-weight: 500;
+    font-size: 20px;
+    line-height: 24px;
+    letter-spacing: -0.5px;
     color: var(--fv-color-text-primary);
   }
 }

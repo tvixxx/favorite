@@ -36,108 +36,17 @@ const episodeProgress = computed(() => {
     ? { episode, total }
     : null;
 });
-
-const progress = computed(() => {
-  const season = props.item?.currentSeason;
-  const episode = props.item?.currentEpisode;
-
-  const total = episodeProgress.value?.total;
-
-  return [
-    season && season > 0 ? `Сезон ${season}` : "",
-    episode && episode > 0
-      ? `серия ${episode}${total ? ` из ${total}` : ""}`
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-});
 </script>
 
 <template>
   <section
     class="profile-watching"
-    :class="{ 'profile-watching--empty': !item && !loading }"
     aria-label="Продолжить смотреть"
     :aria-busy="loading || undefined"
   >
-    <div class="profile-watching__content">
-      <p class="profile-watching__label">Продолжить смотреть</p>
-      <template v-if="loading">
-        <h2 aria-hidden="true">
-          <SkeletonBar width="78%" height="0.82em" radius="6px" />
-        </h2>
-        <div
-          class="profile-watching__meta profile-watching__line"
-          aria-hidden="true"
-        >
-          <SkeletonBar width="56%" height="12px" radius="6px" />
-        </div>
-        <div class="profile-watching__progress" aria-hidden="true">
-          <SkeletonBar class="profile-watching__track" height="5px" />
-          <SkeletonBar width="34px" height="9px" radius="5px" />
-        </div>
-        <div class="profile-watching__action-skeleton" aria-hidden="true">
-          <SkeletonBar
-            height="var(--profile-watch-action-height)"
-            radius="var(--fv-radius-control)"
-          />
-        </div>
-      </template>
-      <template v-else-if="item">
-        <h2>{{ item.title }}</h2>
-        <p v-if="progress" class="profile-watching__meta">{{ progress }}</p>
-        <div
-          v-if="episodeProgress"
-          class="profile-watching__progress"
-          role="progressbar"
-          aria-label="Прогресс просмотра сериала"
-          :aria-valuenow="episodeProgress.episode"
-          :aria-valuemax="episodeProgress.total"
-        >
-          <span class="profile-watching__track" aria-hidden="true">
-            <span
-              :style="{
-                width: `${
-                  (episodeProgress.episode / episodeProgress.total) * 100
-                }%`,
-              }"
-            />
-          </span>
-          <span aria-hidden="true"
-            >{{ episodeProgress.episode }} из {{ episodeProgress.total }}</span
-          >
-        </div>
-        <p
-          v-else-if="item.episodeCount && item.episodeCount > 0"
-          class="profile-watching__meta"
-        >
-          Всего серий: {{ item.episodeCount }}
-        </p>
-        <button
-          type="button"
-          class="profile-watching__action"
-          @click="$emit('open')"
-        >
-          <BaseIcon name="ph:arrow-right" :width="16" :height="16" />
-          Открыть карточку
-        </button>
-      </template>
-      <p v-else class="profile-watching__meta">Нет сериалов в процессе</p>
-    </div>
-    <div
-      v-if="item || loading"
-      class="profile-watching__art"
-      aria-hidden="true"
-    >
-      <SkeletonBar
-        v-if="loading"
-        class="profile-watching__art-skeleton"
-        height="100%"
-        radius="0"
-      />
+    <div class="profile-watching__art" aria-hidden="true">
       <MoviePoster
-        v-else-if="item && posterUrl"
+        v-if="item && posterUrl && !loading"
         :key="item.movieId"
         :src="posterUrl"
         :seed="item.movieId"
@@ -145,14 +54,70 @@ const progress = computed(() => {
         loading="eager"
         @error="posterFailed = true"
       />
-      <BaseIcon
-        v-else
-        class="profile-watching__placeholder"
-        name="ph:film-slate"
-        :width="56"
-        :height="56"
-      />
     </div>
+    <p class="profile-watching__label">
+      <BaseIcon name="ph:monitor-play" />Продолжить смотреть
+    </p>
+    <template v-if="loading">
+      <h2 aria-hidden="true"><SkeletonBar width="72%" height="0.82em" /></h2>
+      <div class="profile-watching__meta" aria-hidden="true">
+        <SkeletonBar width="160px" height="12px" />
+      </div>
+      <SkeletonBar class="profile-watching__track" height="6px" />
+      <SkeletonBar
+        width="min(184px,100%)"
+        height="var(--profile-action-height)"
+        radius="999px"
+      />
+    </template>
+    <template v-else-if="item">
+      <h2 :title="item.title">{{ item.title }}</h2>
+      <div
+        v-if="item.currentSeason || item.currentEpisode || item.episodeCount"
+        class="profile-watching__meta"
+      >
+        <span v-if="item.currentSeason && item.currentSeason > 0"
+          >Сезон {{ item.currentSeason }}</span
+        >
+        <span v-if="item.currentEpisode && item.currentEpisode > 0"
+          >Серия {{ item.currentEpisode
+          }}<template v-if="episodeProgress">
+            из {{ episodeProgress.total }}</template
+          ></span
+        >
+        <span
+          v-if="!episodeProgress && item.episodeCount && item.episodeCount > 0"
+          >Всего серий {{ item.episodeCount }}</span
+        >
+      </div>
+      <div
+        v-if="episodeProgress"
+        class="profile-watching__track"
+        role="progressbar"
+        aria-label="Прогресс просмотра сериала"
+        :aria-valuenow="episodeProgress.episode"
+        :aria-valuemax="episodeProgress.total"
+      >
+        <span
+          :style="{
+            width:
+              (episodeProgress.episode / episodeProgress.total) * 100 + '%',
+          }"
+        ></span>
+      </div>
+      <button
+        type="button"
+        class="profile-action profile-watching__action"
+        @click="$emit('open')"
+      >
+        Открыть карточку<BaseIcon
+          name="ph:arrow-right"
+          :width="18"
+          :height="18"
+        />
+      </button>
+    </template>
+    <h2 v-else>Нет сериалов в процессе</h2>
   </section>
 </template>
 
@@ -160,175 +125,145 @@ const progress = computed(() => {
 @use "@/styles/media" as *;
 
 .profile-watching {
-  --profile-watch-action-height: 40px;
-  display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  isolation: isolate;
   overflow: hidden;
-  border: 1px solid var(--fv-color-border);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  min-height: 242px;
+  padding: 22px;
+  color: white;
+  background: #101115;
   border-radius: var(--fv-radius-lg);
-  background: var(--fv-color-bg-primary);
-  box-shadow: var(--fv-shadow-card);
-
+  font: 400 14px/20px var(--fv-font-ui);
+  --fv-skeleton-base: rgba(255, 255, 255, 0.2);
+  --fv-skeleton-sweep: rgba(255, 255, 255, 0.26);
   @include mediaTablet {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    min-height: 260px;
+    min-height: 270px;
+    padding: 26px 30px;
   }
 
-  @include mediaDesktopXS {
-    &:not(&--empty) {
-      align-self: stretch;
+  &__art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    container-type: size;
+    overflow: hidden;
+    &::before {
+      content: "";
+      position: absolute;
+      width: max(100%, 620cqh);
+      aspect-ratio: 3/2;
+      top: 50%;
+      left: calc(82% - 44cqh);
+      translate: -62% -12.5%;
+      background: url("@/assets/cinema-scenes.jpg") center/100% 100%;
+    }
+    :deep(.movie-poster) {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 58%;
+      mask-image: linear-gradient(90deg, transparent, #000 36%);
+      img {
+        object-position: center 32%;
+      }
+    }
+    &:has(.movie-poster)::after {
+      background: linear-gradient(
+        90deg,
+        #090a10e8,
+        #090a10a6 56%,
+        #090a1080 72%,
+        transparent 94%
+      );
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+          90deg,
+          #090a10e8,
+          #090a1099 47%,
+          transparent 84%
+        ),
+        linear-gradient(0deg, #07070a77, transparent 70%);
     }
   }
 
-  &--empty {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
-  }
-
-  &__content {
-    min-width: 0;
-    display: grid;
-    align-content: center;
-    justify-items: start;
-    gap: 12px;
-    padding: clamp(18px, 3vw, 36px);
-  }
-
-  &__label {
-    margin: 0;
-    color: var(--fv-color-accent);
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  h2 {
-    margin: 0;
-    font-family: var(--fv-font-display);
-    font-size: clamp(1.65rem, 4vw, 3rem);
-    line-height: 1.08;
-    width: 100%;
-    min-height: 1.08em;
-    overflow-wrap: anywhere;
-  }
-
+  &__label,
   &__meta {
+    display: flex;
+    align-items: center;
     margin: 0;
-    color: var(--fv-color-text-secondary);
-    line-height: 1.15;
-  }
-
-  &__line {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    min-height: 1.15em;
-  }
-
-  &__progress {
-    width: min(100%, 230px);
-    display: flex;
-    align-items: center;
-    min-height: 18px;
     gap: 8px;
-    color: var(--fv-color-text-secondary);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
+    max-width: 100%;
   }
-
+  &__label {
+    font-weight: 500;
+    svg {
+      flex: none;
+    }
+  }
+  h2 {
+    width: 100%;
+    max-width: 72%;
+    margin: 20px 0 8px;
+    min-height: 1.15em;
+    font: 700 clamp(28px, 6.6vw, 34px) / 1.15 var(--fv-font-display);
+    text-shadow: 0 1px 5px #090a1066;
+    letter-spacing: -0.04em;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    @include mediaTablet {
+      font-size: clamp(34px, 4vw, 48px);
+    }
+  }
+  &__meta {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    min-height: 20px;
+    span + span {
+      border-left: 1px solid #fff8;
+      padding-left: 12px;
+    }
+  }
   &__track {
-    flex: 1;
-    height: 5px;
+    height: 6px;
+    max-width: 224px;
+    width: 62%;
+    margin-top: 12px;
     border-radius: 999px;
     overflow: hidden;
-    background: var(--fv-color-border);
-
-    > span:not(.skel) {
+    background: #ffffff4a;
+    > span {
       display: block;
       height: 100%;
       border-radius: inherit;
       background: var(--fv-color-brand);
     }
   }
-
-  &__art {
-    position: relative;
-    display: grid;
-    place-items: center;
-    order: -1;
-    min-width: 0;
-    height: clamp(128px, 42vw, 200px);
-    background: radial-gradient(
-        ellipse at 64% 24%,
-        color-mix(in srgb, var(--fv-color-accent) 20%, transparent),
-        transparent 75%
-      ),
-      var(--fv-color-bg-secondary);
-
-    @include mediaTablet {
-      order: 0;
-      height: auto;
-    }
-
-    :deep(.movie-poster) {
-      position: absolute;
-      inset: 0;
-    }
+  &__track + .skel {
+    margin-top: 22px;
   }
-
-  &__art-skeleton {
-    position: absolute;
-    inset: 0;
-  }
-
-  &__placeholder {
-    color: var(--fv-color-text-tertiary);
-  }
-
-  &__action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    max-width: 100%;
-    min-height: var(--profile-watch-action-height);
-    padding: 6px 12px;
-    border: 1px solid transparent;
-    border-radius: var(--fv-radius-control);
-    background: var(--fv-color-brand);
-    color: #fff;
-    font: inherit;
-    font-size: 0.875rem;
+  .profile-action.profile-watching__action {
+    margin-top: 22px;
+    padding-inline: 18px;
+    border: none;
+    color: white;
+    background: var(--fv-color-brand-button);
     font-weight: 700;
-    white-space: normal;
-    cursor: pointer;
-
-    &:hover {
-      background: var(--fv-color-brand-hover);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--fv-color-accent);
-      outline-offset: 2px;
-    }
-
-    svg {
-      flex: none;
-    }
-
-    @include mediaTablet {
-      width: auto;
-    }
-  }
-
-  &__action-skeleton {
-    width: 100%;
-
-    @include mediaTablet {
-      width: min(180px, 100%);
+    @include mediaHover {
+      &:hover {
+        box-shadow: var(--fv-shadow-brand-sm);
+        filter: brightness(0.93);
+      }
     }
   }
 }
