@@ -57,8 +57,8 @@ const feedback = computed(() => {
             ? 'ph:check-circle'
             : 'ph:circle-dashed'
         "
-        :width="19"
-        :height="19"
+        :width="18"
+        :height="18"
         :class="{ spin: membership === 'checking' || membership === 'adding' }"
       />
       <span>{{ feedback }}</span>
@@ -109,8 +109,8 @@ const feedback = computed(() => {
     >
       <BaseIcon
         :name="addFailed ? 'ph:arrow-clockwise' : 'ph:plus'"
-        :width="19"
-        :height="19"
+        :width="18"
+        :height="18"
       />
       {{ addFailed ? "Попробовать снова" : "Добавить в мою коллекцию" }}
     </button>
@@ -135,12 +135,12 @@ button {
 button {
   color: inherit;
   border: none;
-  border-radius: 12px;
+  border-radius: 999px;
   min-height: 40px;
   justify-content: center;
   cursor: pointer;
   background: transparent;
-  font: 500 15px/1.25 var(--fv-font-ui);
+  font: 500 14px/1.4 var(--fv-font-ui);
 }
 button:disabled {
   opacity: 0.55;
@@ -156,6 +156,7 @@ button:disabled {
   font-size: 15px;
   font-weight: 500;
   min-height: 32px;
+  overflow-wrap: anywhere;
 }
 .feedback svg {
   flex: none;
@@ -182,7 +183,9 @@ button:disabled {
 .action {
   background: var(--fv-color-brand-button);
   color: white;
-  min-height: 46px;
+  min-height: var(--preview-action);
+  max-width: 100%;
+  min-width: 0;
   width: 278px;
   padding: 0 12px;
 }

@@ -139,6 +139,27 @@ describe("Принадлежность произведения коллекци
     wrapper.unmount();
   });
 
+  it("обрабатывает конфликт как готовую связь и открывает нужное произведение", async () => {
+    calls.add.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409 },
+    });
+
+    const wrapper = render();
+
+    await flushPromises();
+    await wrapper.get(".catalog-preview__cta").trigger("click");
+    await flushPromises();
+    expect(wrapper.get(".catalog-preview__added").text()).toContain(
+      "Уже в вашей коллекции"
+    );
+
+    expect(wrapper.find(".catalog-preview__cta").exists()).toBe(false);
+    await wrapper.get(".primary").trigger("click");
+    expect(calls.push).toHaveBeenCalledWith("/detail/first");
+    wrapper.unmount();
+  });
+
   it("после ошибки проверки предлагает повтор, а не добавление вслепую", async () => {
     calls.get.mockRejectedValueOnce(new Error("offline"));
 

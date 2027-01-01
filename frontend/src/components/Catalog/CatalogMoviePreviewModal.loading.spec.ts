@@ -71,7 +71,7 @@ const render = () =>
       stubs: {
         BaseModal: {
           template:
-            '<section><slot name="body"/><slot name="footer"/></section>',
+            '<section><slot name="title"/><slot name="body"/><slot name="footer"/></section>',
         },
         ReportReviewModal: true,
         BaseIcon: true,
@@ -88,6 +88,24 @@ describe("Загрузка предпросмотра каталога", () => {
     state.isMovieError = null;
     add.mockReset();
     screen.mobile = true;
+  });
+
+  it("показывает один заголовок, один год и только общую оценку с запятой", async () => {
+    state.isMovieLoading = false;
+    state.moviesList = [
+      { ...movie, averageRating: 8.5, titleEn: "Yellowstone" },
+    ];
+
+    const wrapper = render();
+
+    await flushPromises();
+    expect(wrapper.text().match(/Йеллоустоун/g)).toHaveLength(1);
+    expect(wrapper.text().match(/2018/g)).toHaveLength(1);
+    expect(wrapper.text()).toContain("8,5");
+    expect(wrapper.text()).toContain("Yellowstone");
+    expect(wrapper.text()).not.toContain("Моя оценка");
+    expect(wrapper.text()).not.toMatch(/[•·]/);
+    wrapper.unmount();
   });
 
   it("на мобильном показывает шесть актёров, раскрывает остальных и снова сворачивает", async () => {
@@ -147,7 +165,7 @@ describe("Загрузка предпросмотра каталога", () => {
 
   it("не добавляет тайтл во время загрузки, после ответа показывает данные и разрешает добавление", async () => {
     const wrapper = render();
-    const button = wrapper.get("button");
+    const button = wrapper.get(".catalog-preview__cta");
 
     expect((button.element as HTMLButtonElement).disabled).toBe(true);
     expect(wrapper.text()).toContain("Йеллоустоун");
@@ -162,11 +180,12 @@ describe("Загрузка предпросмотра каталога", () => {
     expect(wrapper.text()).toContain("Сезонов");
     expect(wrapper.text()).toContain("53");
     expect(wrapper.text()).toContain("США");
-    expect((wrapper.get("button").element as HTMLButtonElement).disabled).toBe(
-      false
-    );
+    expect(
+      (wrapper.get(".catalog-preview__cta").element as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
 
-    await wrapper.get("button").trigger("click");
+    await wrapper.get(".catalog-preview__cta").trigger("click");
     expect(add).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });

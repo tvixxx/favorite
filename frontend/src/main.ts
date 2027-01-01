@@ -2,7 +2,6 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import router from "./router";
 import {
-  AutoComplete,
   Avatar,
   Button,
   Drawer,
@@ -31,7 +30,6 @@ const app = createApp(App);
 const pinia = createPinia();
 
 for (const component of [
-  AutoComplete,
   Avatar,
   Button,
   Drawer,

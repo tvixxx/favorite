@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { movieCardMeta, movieCardTitle } from "./format-movie.utils";
+import {
+  formatAverageRating,
+  movieCardMeta,
+  movieCardTitle,
+} from "./format-movie.utils";
 import {
   alignChipsToQuotedTitles,
   expandMessageWithMovieUrls,
@@ -7,6 +11,13 @@ import {
 import type { Router } from "vue-router";
 
 describe("Подписи категорий и ссылки одноимённых произведений", () => {
+  it("показывает общую оценку с запятой и не придумывает балл для пустой карточки", () => {
+    expect(formatAverageRating(8.5)).toBe("8,5");
+    expect(formatAverageRating(9)).toBe("9,0");
+    expect(formatAverageRating(null)).toBeNull();
+    expect(formatAverageRating(Number.NaN)).toBeNull();
+  });
+
   it("оставляет привычные заголовки старых фильмов и сериалов", () => {
     expect(movieCardTitle({ title: "Фильм", isSerial: false })).toBe("Фильм");
     expect(movieCardTitle({ title: "Сериал", isSerial: true })).toBe(
