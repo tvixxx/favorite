@@ -26,8 +26,6 @@ const emit = defineEmits<{
   report: [reviewId: string];
 }>();
 
-const ratePercent = computed(() => (props.review.rate / 10) * 100);
-
 const authorLabel = computed(() => {
   if (props.canEdit) {
     return "Вы";
@@ -108,24 +106,18 @@ const confirmDelete = (): void => {
     }"
   >
     <div class="review-item__header">
-      <div class="review-item__rating">
-        <span class="review-item__rating-value">{{ review.rate }}</span>
-        <span class="review-item__rating-max">/10</span>
-        <div class="review-item__rating-bar">
-          <div
-            class="review-item__rating-fill"
-            :style="{ width: `${ratePercent}%` }"
-          />
-        </div>
+      <div class="review-item__author">
+        <strong>{{ authorLabel }}</strong>
+        <span v-if="timeLabel">{{ timeLabel }}</span>
       </div>
-
+      <span class="review-item__rating">{{ review.rate }}<small>/10</small></span>
       <span v-if="props.canEdit" class="review-item__badge">Ваш отзыв</span>
       <span v-if="review.hiddenAt" class="review-item__badge"
         >Скрыт модератором</span
       >
       <a-dropdown v-if="canReport" :trigger="['click']">
         <a-button type="text" aria-label="Действия с отзывом"
-          ><BaseIcon name="ph:dots-three" :width="24" :height="24"
+          ><BaseIcon name="ph:dots-three" :width="18" :height="18"
         /></a-button>
         <template #overlay
           ><a-menu
@@ -145,7 +137,7 @@ const confirmDelete = (): void => {
           :class="{ 'review-item__action-btn--active': isEditing }"
           @click="emit('edit', review)"
         >
-          <BaseIcon name="ph:pencil-simple" :width="16" :height="16" />
+          <BaseIcon name="ph:pencil-simple" :width="18" :height="18" />
         </button>
         <button
           type="button"
@@ -154,7 +146,7 @@ const confirmDelete = (): void => {
           class="review-item__action-btn review-item__action-btn--danger"
           @click="isDeleteOpen = true"
         >
-          <BaseIcon name="ph:trash" :width="16" :height="16" />
+          <BaseIcon name="ph:trash" :width="18" :height="18" />
         </button>
       </div>
     </div>
@@ -165,10 +157,6 @@ const confirmDelete = (): void => {
       :text="review.text"
       :is-spoiler="review.isSpoiler"
     />
-
-    <p class="review-item__author">
-      {{ authorLabel }}<template v-if="timeLabel"> · {{ timeLabel }}</template>
-    </p>
 
     <ConfirmDialog
       v-model="isDeleteOpen"
@@ -181,97 +169,55 @@ const confirmDelete = (): void => {
 
 <style scoped lang="scss">
 .review-item {
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: var(--fv-color-bg-secondary);
-  border: 1.5px solid transparent;
-  transition: all var(--fv-motion-slow) var(--fv-ease);
-
-  // Свой отзыв выделен (эталон): синяя рамка + accent-soft подложка
-  &--mine {
-    background: var(--fv-color-accent-soft);
-    border-color: var(--fv-color-accent);
-  }
-
-  &--editing {
-    border-color: var(--fv-color-accent);
-    background: color-mix(
-      in srgb,
-      var(--fv-color-accent) 5%,
-      var(--fv-color-bg-secondary)
-    );
-    box-shadow: 0 0 0 2px
-      color-mix(in srgb, var(--fv-color-accent) 15%, transparent);
-  }
-
-  &:hover {
-    border-color: color-mix(in srgb, var(--fv-color-accent) 30%, transparent);
-
-    .review-item__actions {
-      opacity: 1;
-    }
-  }
+  border-bottom: 1px solid var(--fv-color-border);
+  padding-bottom: 16px;
 
   &__header {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+
+    :deep(.ant-btn) {
+      width: var(--detail-action-height);
+      padding: 0;
+      display: grid;
+      place-items: center;
+    }
+  }
+
+  &__author {
+    flex: 1 1 110px;
+    display: flex;
+    align-items: baseline;
+    gap: 4px 10px;
+    flex-wrap: wrap;
+    font-size: 15px;
+
+    span {
+      font-size: 13px;
+      color: var(--fv-color-text-secondary);
+    }
   }
 
   &__badge {
     padding: 2px 10px;
     border-radius: 999px;
-    background: var(--fv-color-bg-primary);
-    color: var(--fv-color-accent);
+    background: var(--fv-color-bg-secondary);
     font-size: 12px;
     font-weight: 500;
-    white-space: nowrap;
-  }
-
-  &__author {
-    margin: 8px 0 0;
-    font-size: 12px;
-    color: var(--fv-color-text-tertiary);
   }
 
   &__rating {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    font: 500 19px/24px var(--fv-font-display);
+
+    small {
+      margin-left: 4px;
+      font: 400 13px/1.2 var(--fv-font-ui);
+    }
   }
 
-  // Эталон: балл — display-шрифт 18/700, «/10» 13px tertiary, бар 96×6
-  &__rating-value {
-    font-family: var(--fv-font-display);
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--fv-color-accent);
-    line-height: 1;
-  }
-
-  &__rating-max {
-    font-size: 13px;
-    color: var(--fv-color-text-tertiary);
-  }
-
-  &__rating-bar {
-    width: 96px;
-    height: 6px;
-    background: var(--fv-color-bg-primary);
-    border-radius: 999px;
-    overflow: hidden;
-  }
-
-  &__rating-fill {
-    height: 100%;
-    background: var(--fv-color-accent);
-    border-radius: 999px;
-    transition: width 0.4s var(--fv-ease);
-  }
-
-  // Кнопки есть только на своём отзыве — прячем их за hover незачем (эталон)
   &__actions {
     display: flex;
     gap: 8px;
@@ -279,12 +225,12 @@ const confirmDelete = (): void => {
   }
 
   &__action-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
+    width: var(--detail-action-height);
+    height: var(--detail-action-height);
+    border-radius: 50%;
     border: 1.5px solid var(--fv-color-border);
     background: var(--fv-color-bg-primary);
-    color: var(--fv-color-accent);
+    color: var(--fv-color-text-primary);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -328,7 +274,7 @@ const confirmDelete = (): void => {
   }
 
   &__text {
-    font-size: var(--fv-text-p3-size);
+    font-size: 16px;
     line-height: var(--fv-text-p3-lh);
     color: var(--fv-color-text-primary);
     margin: 0;

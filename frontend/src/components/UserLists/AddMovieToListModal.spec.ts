@@ -162,6 +162,23 @@ describe("Добавление произведения в пользовате�
     expect(pressed("Вечер")).toBe("true");
   });
 
+  it("передаёт в карточку число подтверждённых списков без чернового выбора", async () => {
+    state.sortedLists = [list("a", "Вечер"), list("b", "Семья")];
+    render(true, "MULTIPLE");
+    await flushPromises();
+
+    const count = () => wrapper.emitted("membershipCount")?.at(-1);
+
+    expect(count()).toEqual([1]);
+    await item("Семья").get("button").trigger("click");
+    expect(count()).toEqual([1]);
+    await wrapper.get(".lists-modal__apply").trigger("click");
+    await flushPromises();
+    expect(count()).toEqual([2]);
+    await wrapper.setProps({ modelValue: false });
+    expect(count()).toEqual([2]);
+  });
+
   it("в карточке меняет состав сразу, без отдельного окна", async () => {
     render(true, "INLINE");
     await flushPromises();

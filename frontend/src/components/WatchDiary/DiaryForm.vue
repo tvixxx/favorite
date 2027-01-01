@@ -155,7 +155,12 @@ function submit(allowDuplicate = false): void {
 </script>
 
 <template>
-  <BaseModal v-model="open" layout="form" class="diary-form-modal">
+  <BaseModal
+    v-model="open"
+    layout="form"
+    class="diary-form-modal"
+    :class="{ 'diary-form-modal_detail': movie }"
+  >
     <template #title>{{
       entry ? "Изменить запись" : "Записать просмотр"
     }}</template>
@@ -201,7 +206,7 @@ function submit(allowDuplicate = false): void {
           <div>
             <strong>{{ selectedMovie.title }}</strong>
             <p>
-              {{ formatYear(selectedMovie.publishDate) }} ·
+              {{ formatYear(selectedMovie.publishDate) }}&ensp;
               {{ contentTypeLabel(selectedMovie) }}
             </p>
           </div>
@@ -296,7 +301,7 @@ function submit(allowDuplicate = false): void {
           ></label
         >
         <div class="diary-form__field">
-          <span>Оценка этого просмотра\u2002необязательно</span>
+          <span>Оценка этого просмотра (необязательно)</span>
           <div class="diary-form__rating">
             <ARate v-model:value="score" :count="10" :disabled="busy" /><span
               v-if="draft.rating"
@@ -314,7 +319,7 @@ function submit(allowDuplicate = false): void {
           </button>
         </div>
         <label class="diary-form__field"
-          ><span>Личная заметка\u2002необязательно</span
+          ><span>Личная заметка (необязательно)</span
           ><textarea
             v-model="draft.note"
             class="fv-native-field"
@@ -400,6 +405,17 @@ function submit(allowDuplicate = false): void {
 
   .modal__footer .ant-btn-primary {
     flex: 2;
+  }
+
+  &_detail .modal__footer .ant-btn {
+    border-radius: 999px;
+    font-size: 14px;
+    min-height: 40px;
+    padding-inline: 10px;
+
+    @include mediaMax($tablet - 0.02px) {
+      min-height: 44px;
+    }
   }
 
   .modal__footer .ant-btn-default {

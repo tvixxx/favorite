@@ -1,0 +1,32 @@
+@use "@/styles/media" as *;
+
+@mixin detailAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--detail-action-height);
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--fv-color-border);
+  background: var(--fv-color-bg-primary);
+  color: var(--fv-color-text-primary);
+  font: 500 14px/20px var(--fv-font-ui);
+  cursor: pointer;
+
+  svg {
+    flex: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fv-color-accent);
+    outline-offset: 2px;
+  }
+
+  @include mediaHover {
+    &:hover {
+      border-color: var(--fv-color-brand);
+    }
+  }
+}

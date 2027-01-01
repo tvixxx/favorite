@@ -76,7 +76,6 @@ const actorInitials = (name: string): string =>
       </span>
       <span class="actor-card__info">
         <span class="actor-card__name">{{ actor.name }}</span>
-        <span class="actor-card__role">в главной роли</span>
       </span>
       <BaseIcon
         class="actor-card__caret"
@@ -136,8 +135,12 @@ const actorInitials = (name: string): string =>
 
 .actors-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  @include mediaMin(1100px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .actors-toggle {
@@ -145,11 +148,11 @@ const actorInitials = (name: string): string =>
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: var(--detail-action-height);
   margin: 16px auto 0;
-  padding: 10px 16px;
+  padding: 6px 15px;
   border: 1px solid var(--fv-color-border);
-  border-radius: var(--fv-radius-sm);
+  border-radius: 999px;
   background: var(--fv-color-bg-secondary);
   color: var(--fv-color-text-primary);
   font: inherit;
@@ -171,11 +174,11 @@ const actorInitials = (name: string): string =>
 .actor-card {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   width: 100%;
-  padding: 9px 12px 9px 9px;
+  padding: 9px;
   border: 1.5px solid transparent;
-  border-radius: 14px;
+  border-radius: var(--fv-radius-md);
   background: var(--fv-color-bg-secondary);
   font: inherit;
   text-align: left;
@@ -198,11 +201,11 @@ const actorInitials = (name: string): string =>
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
-    background: var(--fv-color-accent-soft);
-    color: var(--fv-color-accent);
+    background: var(--fv-color-bg-primary);
+    color: var(--fv-color-text-primary);
   }
 
   &__info {
@@ -210,20 +213,15 @@ const actorInitials = (name: string): string =>
   }
 
   &__name {
-    display: block;
     font-size: 14px;
     font-weight: 500;
     color: var(--fv-color-text-primary);
-    white-space: nowrap;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__role {
-    display: block;
-    margin-top: 2px;
-    font-size: 12px;
-    color: var(--fv-color-text-tertiary);
   }
 
   &__caret {
@@ -288,9 +286,11 @@ const actorInitials = (name: string): string =>
 
 @include mediaMax($tablet - 0.02px) {
   .actors-grid {
-    display: flex;
-    flex-wrap: wrap;
     gap: 8px;
+
+    @include mediaMax(374px) {
+      grid-template-columns: 1fr;
+    }
   }
 
   .actors-toggle {
@@ -298,21 +298,12 @@ const actorInitials = (name: string): string =>
   }
 
   .actor-card {
-    width: auto;
-    max-width: 100%;
-    min-height: 36px;
-    align-items: center;
+    padding: 8px;
     gap: 7px;
-    padding: 4px 13px 4px 5px;
-    border-radius: 999px;
-    border-color: var(--fv-color-border);
 
     &__avatar {
-      width: 26px;
-      height: 26px;
-      flex: none;
-      background: var(--fv-color-accent-soft);
-      color: var(--fv-color-accent);
+      width: 36px;
+      height: 36px;
     }
 
     &__avatar-icon {
@@ -337,7 +328,6 @@ const actorInitials = (name: string): string =>
       line-height: 1.2;
     }
 
-    &__role,
     &__caret {
       display: none;
     }

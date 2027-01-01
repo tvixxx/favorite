@@ -52,8 +52,7 @@ const {
           title="Изменить прогресс просмотра"
           @click="startEditProgress"
         >
-          <BaseIcon name="ph:pencil-simple" :width="16" :height="16" />
-          <span class="detail-section__edit-label">Изменить</span>
+          <BaseIcon name="ph:pencil-simple" :width="18" :height="18" />
         </a-button>
       </template>
     </SectionHeading>
@@ -69,9 +68,6 @@ const {
         <b class="serial-progress__status-value">
           {{ currentWatchStatusLabel }}
         </b>
-      </span>
-      <span class="serial-progress__status-hint">
-        Меняется в панели фильма
       </span>
     </div>
 
@@ -234,12 +230,6 @@ const {
 
 <style scoped lang="scss">
 @use "@/styles/media" as *;
-@use "@/styles/layout" as *;
-
-.detail-section {
-  @include detailSection;
-}
-
 .detail-section__title {
   margin: 0 0 14px;
 }
@@ -249,7 +239,7 @@ const {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
+  min-width: var(--detail-action-height);
   height: auto;
   padding: 6px 8px;
   font-size: 13px;
@@ -267,7 +257,7 @@ const {
   font-size: 13px;
   font-weight: 500;
   color: var(--fv-color-text-secondary);
-  white-space: nowrap;
+  max-width: 100%;
 
   &--active {
     border-color: var(--fv-color-accent);
@@ -322,7 +312,7 @@ const {
   &__fill {
     height: 100%;
     border-radius: 999px;
-    background: var(--fv-color-accent);
+    background: var(--fv-color-brand);
     transition: width 0.4s var(--fv-ease),
       background var(--fv-motion-slow) var(--fv-ease);
 
@@ -335,9 +325,9 @@ const {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 8px;
     flex-wrap: wrap;
-    padding: 12px 16px;
+    padding: 10px 12px;
     border-radius: 14px;
     background: var(--fv-color-bg-secondary);
     margin-bottom: 14px;
@@ -387,13 +377,8 @@ const {
 
   &__quick-actions {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    margin-top: 2px;
-
-    @include mediaMax(640px) {
-      grid-template-columns: 1fr;
-    }
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 10px;
   }
 
   &__quick-group {
@@ -416,15 +401,17 @@ const {
     display: inline-flex;
     gap: 2px;
     padding: 2px;
-    border-radius: 10px;
+    border-radius: 999px;
     background: var(--fv-color-bg-primary);
   }
 
   &__seg-btn {
-    height: 34px;
-    padding: 0 10px;
+    min-width: var(--detail-action-height);
+    height: var(--detail-action-height);
+    white-space: nowrap;
+    padding: 0 8px;
     border: none;
-    border-radius: 7px;
+    border-radius: 999px;
     background: transparent;
     color: var(--fv-color-text-secondary);
     font: inherit;
@@ -489,20 +476,6 @@ const {
       }
     }
   }
-
-  @include mediaTablet {
-    &__status-row {
-      gap: 1.25rem;
-    }
-  }
-
-  @include mediaMax(640px) {
-    &__status-row {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.35rem;
-    }
-  }
 }
 
 @include mediaMax($tablet - 0.02px) {
@@ -514,17 +487,6 @@ const {
 
   .serial-progress__quick-group {
     padding: 6px 10px;
-  }
-}
-
-@include mediaMax(500px) {
-  .detail-section__edit-btn {
-    width: 36px;
-    flex: none;
-  }
-
-  .detail-section__edit-label {
-    display: none;
   }
 }
 

@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  ref,
+  useTemplateRef,
+  watch,
+  watchEffect,
+} from "vue";
 import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
 import RowsSkeleton from "@/components/Skeleton/RowsSkeleton.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
@@ -22,6 +29,7 @@ const props = withDefaults(
   }>(),
   { mode: "MULTIPLE" }
 );
+const emit = defineEmits<{ membershipCount: [count: number | null] }>();
 const multiple = computed(() => props.mode === "MULTIPLE");
 const inline = computed(() => props.mode === "INLINE");
 const {
@@ -45,6 +53,17 @@ const labels = ref("");
 const color = ref<string>(DEFAULT_LIST_COLOR);
 const expanded = ref(false);
 const creation = useTemplateRef<HTMLDivElement>("creation");
+
+watchEffect(() => {
+  if (!open.value || loading.value || !props.movieId || !props.userId) return;
+
+  const count =
+    failed.value || uncertain.value
+      ? null
+      : [...membership.value.values()].filter(Boolean).length;
+
+  emit("membershipCount", count);
+});
 
 watch(expanded, async (visible) => {
   if (!visible || inline.value) return;
@@ -314,7 +333,6 @@ function marked(id: string): boolean {
   position: static;
 }
 .choice,
-.list-actions button,
 .notice button {
   min-height: 44px;
   color: inherit;
@@ -413,8 +431,23 @@ function marked(id: string): boolean {
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+.list-actions button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--fv-color-border);
+  border-radius: 999px;
+  font: 500 14px/20px var(--fv-font-ui);
+  background: var(--fv-color-bg-primary);
+  color: var(--fv-color-text-primary);
+  cursor: pointer;
+
+  @include mediaMax($tablet - 0.02px) {
+    min-height: 44px;
+  }
+}
 .list-actions button:last-child {
-  background: var(--fv-color-brand);
+  border-color: transparent;
+  background: var(--fv-color-brand-button);
   color: white;
   padding-inline: 16px;
 }
@@ -471,8 +504,8 @@ function marked(id: string): boolean {
   .list-actions {
     gap: 5px;
   }
-  .list-actions button {
-    font-size: 14px;
+  .list-actions button:last-child {
+    padding-inline: 10px;
   }
 }
 </style>
