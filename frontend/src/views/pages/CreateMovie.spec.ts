@@ -27,7 +27,11 @@ vi.mock("@/services/media", () => ({
   discardImage: mocks.discard,
 }));
 
-vi.mock("vue-router", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ back: vi.fn() }),
+  RouterLink: { props: ["to"], template: "<a><slot /></a>" },
+}));
+
 vi.mock("@/state/state", () => ({
   useMainStore: () => ({ userData: { id: "user-id" }, sessionRevision: 0 }),
 }));
@@ -97,6 +101,11 @@ describe("Создание через форму", () => {
     await wrapper.get("form").trigger("submit");
     await vi.waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
     expect(mocks.create.mock.calls[0][0].countryCodes).toEqual([]);
+    await flushPromises();
+    expect(wrapper.get(".cm-success").text()).toContain(
+      "Добавлено в коллекцию"
+    );
+
     wrapper.unmount();
     vi.unstubAllGlobals();
   });
@@ -122,11 +131,41 @@ describe("Создание через форму", () => {
     wrapper.unmount();
   });
 
+  it("повторяет проверку TheTVDB после сбоя, сохраняя ручной черновик", async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("offline"));
+
+    const wrapper = render();
+
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(300);
+
+    const title = wrapper.get<HTMLInputElement>(
+      'input[placeholder="Например: Интерстеллар"]'
+    );
+
+    await title.setValue("Не потерять");
+    vi.mocked(api.get).mockResolvedValueOnce({ data: { enabled: true } });
+    await wrapper.get(".cm-offline button").trigger("click");
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(299);
+    expect(wrapper.get(".tvdb-search-skeleton").isVisible()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(wrapper.get('form[aria-label="Поиск TheTVDB"]').isVisible()).toBe(
+      true
+    );
+
+    await wrapper.get(".cm-modes button:last-child").trigger("click");
+    expect(title.element.value).toBe("Не потерять");
+    expect(title.isVisible()).toBe(true);
+    wrapper.unmount();
+  });
+
   it("показывает шиммер минимум 300 мс при быстром ответе каталога", async () => {
     vi.useFakeTimers();
     vi.mocked(api.get).mockResolvedValueOnce({ data: { enabled: true } });
 
-    const wrapper = render();
+    const wrapper = render(false, 80);
     const skeleton = ".tvdb-search-skeleton";
     const search = 'form[aria-label="Поиск TheTVDB"]';
 
@@ -200,7 +239,7 @@ describe("Создание через форму", () => {
 
     await wrapper
       .findAll('[aria-label="Способ добавления"] button')
-      .find((b) => b.text() === "Найти в TheTVDB")!
+      .find((b) => b.text() === "TheTVDB")!
       .trigger("click");
 
     await wrapper
@@ -369,6 +408,7 @@ describe("Создание через форму", () => {
 
     await wrapper.get("textarea").setValue("Описание фильма");
     wrapper
+      .get(".cm-actors")
       .getComponent({ name: "ASelect" })
       .vm.$emit("change", ["Новый актёр"]);
 
@@ -517,7 +557,7 @@ async function chooseFilm(wrapper: ReturnType<typeof render>): Promise<void> {
   await wrapper.get('select[aria-label="Страны"]').setValue(["US"]);
 }
 
-function render(realForm = false) {
+function render(realForm = false, renderTime = 0) {
   if (realForm) {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: false,
@@ -533,18 +573,25 @@ function render(realForm = false) {
     global: {
       components: { AForm: Form, AFormItem: Form.Item },
       stubs: {
-        AppBackButton: true,
+        AppBackButton: renderTime
+          ? {
+              beforeMount: () => vi.advanceTimersByTime(renderTime),
+              template: "<button/>",
+            }
+          : true,
         BaseIcon: true,
         WatchStatusSelect: true,
-        "a-form": realForm
-          ? false
+        ...(realForm
+          ? {}
           : {
-              emits: ["finish"],
-              methods: { resetFields: vi.fn() },
-              template:
-                "<form @submit.prevent=\"$emit('finish')\"><slot/></form>",
-            },
-        "a-form-item": realForm ? false : { template: "<div><slot/></div>" },
+              AForm: {
+                emits: ["finish"],
+                methods: { resetFields: vi.fn() },
+                template:
+                  "<form @submit.prevent=\"$emit('finish')\"><slot/></form>",
+              },
+              AFormItem: { template: "<div><slot/></div>" },
+            }),
         "a-input": {
           props: ["value", "placeholder", "size"],
           emits: ["update:value"],

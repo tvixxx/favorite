@@ -334,7 +334,7 @@ onBeforeUnmount(() => {
         {{ uploading ? "Выбрать другой файл" : "Выбрать изображение" }}
       </label>
       <span class="image-picker__hint">
-        JPEG, PNG, WebP, HEIC · до {{ maxMb }} МБ
+        JPEG, PNG, WebP, HEIC до {{ maxMb }} МБ
       </span>
       <span v-if="filename" class="image-picker__filename">{{ filename }}</span>
     </div>
@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
       <span v-if="info?.width && info?.height">
         {{ info.width }} × {{ info.height }}
         <template v-if="info.byteSize">
-          · {{ Math.round(info.byteSize / 1024) }} КБ
+          ({{ Math.round(info.byteSize / 1024) }} КБ)
         </template>
       </span>
       <button

@@ -78,6 +78,80 @@ beforeEach(() => {
 });
 
 describe("Добавление из TheTVDB через интерфейс", () => {
+  it("оставляет доступными фильтры, показывает результат целиком и возвращает фокус после проверки", async () => {
+    const wrapper = render();
+    const toggle = wrapper.get('button[aria-label="Формат и год"]');
+
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+    await toggle.trigger("click");
+    expect(toggle.attributes("aria-expanded")).toBe("true");
+    await search(wrapper);
+
+    const row = wrapper.get("[data-tvdb-select]");
+
+    expect(row.text()).toContain("The Voice");
+    expect(row.text()).toContain("2011");
+    expect(row.text()).not.toContain("·");
+    await row.trigger("click");
+    await flushPromises();
+    expect(document.activeElement).toBe(
+      wrapper.get(".tvdb-confirm h1").element
+    );
+
+    await wrapper.get(".tvdb-confirm").trigger("keydown", { key: "Escape" });
+    await flushPromises();
+    expect(document.activeElement).toBe(
+      wrapper.get("[data-tvdb-select]").element
+    );
+
+    expect(api.searchTvdb).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
+  it("открывает готовые данные для чтения и позволяет исправить их без повторного запроса", async () => {
+    api.previewTvdb.mockResolvedValueOnce({
+      ...preview,
+      descriptionLanguage: "ru",
+    });
+
+    const wrapper = render();
+
+    await search(wrapper);
+    await wrapper.get("[data-tvdb-select]").trigger("click");
+    await flushPromises();
+
+    const edit = wrapper.get('button[aria-controls="tvdb-edit"]');
+
+    expect(edit.attributes("aria-expanded")).toBe("false");
+    await edit.trigger("click");
+
+    const title = wrapper.get(
+      'input[aria-label="Название для русского интерфейса"]'
+    );
+
+    await title.setValue("Мой голос");
+    await edit.trigger("click");
+    expect(wrapper.get(".tvdb-confirm h1").text()).toBe("Мой голос");
+    expect(api.previewTvdb).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
+  it("не отправляет повторный импорт до ответа на первый запрос", async () => {
+    api.importTvdb.mockReturnValueOnce(new Promise(() => {}));
+
+    const wrapper = render();
+
+    await search(wrapper);
+    await wrapper.get("[data-tvdb-select]").trigger("click");
+    await flushPromises();
+
+    const form = wrapper.get(".tvdb-confirm");
+
+    await Promise.all([form.trigger("submit"), form.trigger("submit")]);
+    expect(api.importTvdb).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
   it("передаёт выбранный формат через общий селект", async () => {
     const wrapper = render();
 
@@ -158,14 +232,12 @@ describe("Добавление из TheTVDB через интерфейс", () =
     await wrapper.get("button[data-tvdb-select]").trigger("click");
     await flushPromises();
     expect(wrapper.text()).not.toContain(
-      "Совпадение названий · для администратора"
+      "Совпадение названий для администратора"
     );
 
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
     await wrapper.setProps({ isAdmin: true });
-    expect(wrapper.text()).toContain(
-      "Совпадение названий · для администратора"
-    );
+    expect(wrapper.text()).toContain("Совпадение названий для администратора");
 
     expect(wrapper.text()).toContain("Причина сохранится в журнале действий");
     wrapper.unmount();
@@ -437,17 +509,17 @@ describe("Добавление из TheTVDB через интерфейс", () =
     await search(wrapper);
     await wrapper.get("button[data-tvdb-select]").trigger("click");
     await flushPromises();
-    expect(wrapper.text()).toContain("Актёры · 15 из 58");
+    expect(wrapper.text()).toContain("Актёры 15 из 58");
     await wrapper
       .findAll("button")
       .find((button) => button.text() === "Добавить ещё 10")!
       .trigger("click");
 
-    expect(wrapper.text()).toContain("Актёры · 25 из 58");
+    expect(wrapper.text()).toContain("Актёры 25 из 58");
     await wrapper.get('input[aria-label="Весь состав"]').setValue(true);
-    expect(wrapper.text()).toContain("Актёры · 58 из 58");
+    expect(wrapper.text()).toContain("Актёры 58 из 58");
     await wrapper.get('input[aria-label="Весь состав"]').setValue(false);
-    expect(wrapper.text()).toContain("Актёры · 25 из 58");
+    expect(wrapper.text()).toContain("Актёры 25 из 58");
     api.importTvdb.mockResolvedValueOnce({
       movieId: "saved",
       alreadyInCollection: false,
@@ -575,6 +647,27 @@ describe("Добавление из TheTVDB через интерфейс", () =
     });
 
     expect(wrapper.text()).toContain("Добавлено в коллекцию");
+    expect(wrapper.get(".cm-success").text()).toContain("Голос Америки");
+    wrapper.unmount();
+  });
+
+  it("переводит фокус на ошибку предпросмотра и повторяет выбор без нового поиска", async () => {
+    api.previewTvdb.mockRejectedValueOnce(new Error("network"));
+
+    const wrapper = render();
+
+    await search(wrapper);
+    await wrapper.get("[data-tvdb-select]").trigger("click");
+    await flushPromises();
+
+    const retry = wrapper.get('[role="alert"] button');
+
+    expect(document.activeElement).toBe(retry.element);
+    await retry.trigger("click");
+    await flushPromises();
+    expect(api.searchTvdb).toHaveBeenCalledOnce();
+    expect(api.previewTvdb).toHaveBeenCalledTimes(2);
+    expect(wrapper.get(".tvdb-confirm h1").text()).toBe(preview.title);
     wrapper.unmount();
   });
 
