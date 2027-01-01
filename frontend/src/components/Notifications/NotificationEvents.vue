@@ -13,6 +13,8 @@ const props = defineProps<{
   ready: boolean;
   error: string;
   disabled: boolean;
+  filtered?: boolean;
+  unreadOnly?: boolean;
 }>();
 
 defineEmits<{
@@ -21,6 +23,7 @@ defineEmits<{
   full: [item: NotificationEvent];
   navigate: [item: NotificationEvent, path: string];
   retry: [];
+  reset: [];
 }>();
 
 const content = useTemplateRef<HTMLDivElement>("content");
@@ -93,10 +96,13 @@ watch(
       root.after(snapshot);
     }
 
-    animation = (snapshot ?? root).animate(snapshot ? exitFrames : enterFrames, {
-      duration: 180,
-      easing: "ease-out",
-    });
+    animation = (snapshot ?? root).animate(
+      snapshot ? exitFrames : enterFrames,
+      {
+        duration: 180,
+        easing: "ease-out",
+      }
+    );
 
     if (snapshot) animation.onfinish = () => snapshot.remove();
   }
@@ -107,11 +113,16 @@ watch(
     <div
       ref="content"
       class="notification-events"
-      :class="'notification-events--' + (ready && !items.length ? 'list' : view)"
+      :class="
+        'notification-events--' + (ready && !items.length ? 'list' : view)
+      "
       :aria-busy="loading"
     >
       <StateBlock
         v-if="error"
+        role="alert"
+        compact
+        icon="ph:cloud-warning"
         variant="error"
         :title="error"
         :actions="[{ label: 'Повторить', onClick: () => $emit('retry') }]"
@@ -138,8 +149,24 @@ watch(
       <StateBlock
         v-if="ready && !error && !items.length"
         variant="empty"
-        title="Событий пока нет"
-        description="Попробуйте другой фильтр или измените запрос."
+        compact
+        :title="
+          unreadOnly
+            ? 'Нет непрочитанных'
+            : filtered
+            ? 'Ничего не найдено'
+            : 'Событий пока нет'
+        "
+        :description="
+          filtered
+            ? 'Попробуйте другой фильтр или измените запрос.'
+            : 'Здесь появятся новые уведомления.'
+        "
+        :actions="
+          filtered
+            ? [{ label: 'Сбросить фильтры', onClick: () => $emit('reset') }]
+            : []
+        "
       />
     </div>
   </div>
@@ -161,23 +188,21 @@ watch(
 }
 
 .notification-events {
-  padding: 0 22px;
-  min-width: 0;
-  border-top: 1px solid var(--fv-color-border);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   > .stateblock {
-    grid-column: 1 / -1;
+    grid-column: 1/-1;
   }
   &--grid {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    padding: 18px;
-    align-items: start;
   }
   &--grid :deep(.notification-event) {
-    padding: 14px 12px;
-    border: 1px solid var(--fv-color-border);
-    border-radius: 12px;
+    --lines: 4;
+    border-radius: 20px;
+    min-height: 166px;
+    padding-block: 6px 8px;
   }
 }
 .notification-events-stage {
@@ -191,17 +216,18 @@ watch(
   pointer-events: none;
   background: var(--fv-color-bg-primary);
 }
-@include mediaMax(1000px) {
+@container (max-width:620px) {
   .notification-events--grid {
     grid-template-columns: 1fr;
   }
-}
-@include mediaMax(767px) {
-  .notification-events {
-    padding: 0 14px;
-    &--grid {
-      padding: 12px;
-    }
+  .notification-events--grid :deep(.notification-event) {
+    --lines: 5;
+    min-height: 144px;
+    border-color: var(--selected);
+  }
+  .notification-events--grid :deep(.notification-event.is-read) {
+    background: var(--fv-color-bg-secondary);
+    border-color: transparent;
   }
 }
 </style>

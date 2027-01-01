@@ -1,38 +1,67 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  reactive,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from "vue";
+import { useMediaQuery } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
-import { Button } from "ant-design-vue";
 import { useMainStore } from "@/state/state";
+import { hasActiveFocusTrap } from "@/composable/useFocusTrap";
+import { avatarGradient, avatarLetter } from "@/composable/useAvatarGradient";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
-import BaseModal from "@/components/BaseModal/BaseModal.vue";
+import StateBlock from "@/components/StateBlock/StateBlock.vue";
+import NotificationHeading from "./NotificationHeading.vue";
+import NotificationDialogs from "./NotificationDialogs.vue";
 import NotificationSenders from "./NotificationSenders.vue";
 import NotificationToolbar from "./NotificationToolbar.vue";
 import NotificationEvents from "./NotificationEvents.vue";
 import NotificationPager from "./NotificationPager.vue";
-import { useNotificationCenter } from "./useNotificationCenter";
+import {
+  useNotificationCenter,
+  type NotificationReadTarget,
+} from "./useNotificationCenter";
 import {
   safeNotificationActions,
   requestAppUpdate,
 } from "./notification-actions";
-import { avatarGradient, avatarLetter } from "@/composable/useAvatarGradient";
-import type { NotificationEvent, NotificationSender } from "./center.types";
+import {
+  systemCategories,
+  type NotificationEvent,
+  type NotificationSender,
+} from "./center.types";
 
 const main = useMainStore();
 const userId = computed(() => main.userData?.id);
 const state = reactive(useNotificationCenter(userId));
 const route = useRoute();
 const router = useRouter();
-const shell = ref<HTMLElement | null>(null);
-const full = ref<NotificationEvent | null>(null);
-const fullOpen = computed({
-  get: () => !!full.value,
-  set: (value: boolean) => {
-    if (!value) full.value = null;
-  },
-});
-const fullActions = computed(() =>
-  safeNotificationActions(full.value?.actions)
+const root = useTemplateRef<HTMLElement>("root");
+const detail = useTemplateRef<HTMLElement>("detail");
+const mobile = useMediaQuery("(max-width: 767.98px)");
+const people = computed(() => state.section === "people");
+const inHistory = computed(
+  () => mobile.value && people.value && state.mobileDetail && !!state.selected
 );
+const filtered = computed(
+  () =>
+    !!(
+      state.query.trim() ||
+      state.unreadOnly[state.section] ||
+      (people.value ? state.kind : state.category)
+    )
+);
+const full = shallowRef<NotificationEvent | null>(null);
+const confirmation = shallowRef<{
+  target: NotificationReadTarget;
+  subject: string;
+  count: number;
+} | null>(null);
+const retry = shallowRef<(() => Promise<void>) | null>(null);
+const error = shallowRef("");
 
 watch(
   () => route.query.section,
@@ -52,7 +81,7 @@ watch(
 watch(
   userId,
   (id) => {
-    full.value = null;
+    closeDialog();
     try {
       const saved = JSON.parse(
         localStorage.getItem("fv-notification-view:" + id) ?? "{}"
@@ -82,184 +111,258 @@ watch(state.view, (value) => {
     }
 });
 
+function closeDialog(): void {
+  full.value = null;
+  confirmation.value = null;
+  retry.value = null;
+  error.value = "";
+}
+
 async function choose(sender: NotificationSender): Promise<void> {
   state.choose(sender);
   await nextTick();
-  if (matchMedia("(max-width: 767px)").matches)
-    shell.value?.scrollIntoView({ block: "start" });
+  if (inHistory.value) {
+    root.value?.scrollIntoView({ block: "start" });
+    root.value
+      ?.querySelector<HTMLButtonElement>(".back")
+      ?.focus({ preventScroll: true });
+  } else if (detail.value && detail.value.getBoundingClientRect().top < 0) {
+    detail.value.scrollIntoView({ block: "start" });
+  }
 }
 
 async function back(): Promise<void> {
   state.mobileDetail = false;
   await nextTick();
-  shell.value?.scrollIntoView({ block: "start" });
-  if (state.selected)
-    shell.value
-      ?.querySelector<HTMLButtonElement>(
-        '[data-sender="' + state.selected.id + '"]'
-      )
-      ?.focus({ preventScroll: true });
+
+  const row =
+    root.value?.querySelector<HTMLButtonElement>(
+      '.sender[aria-pressed="true"]'
+    ) ??
+    root.value?.querySelector<HTMLInputElement>(".notification-senders input");
+
+  row?.focus({ preventScroll: true });
+  row?.scrollIntoView({ block: "nearest" });
 }
 
-async function showFull(item: NotificationEvent): Promise<void> {
-  full.value = item;
-  await state.read(item);
+function onEscape(event: KeyboardEvent): void {
+  if (
+    !inHistory.value ||
+    event.defaultPrevented ||
+    hasActiveFocusTrap() ||
+    event.target instanceof HTMLSelectElement
+  )
+    return;
+
+  event.stopPropagation();
+  void back();
 }
 
-async function checkUpdate(item: NotificationEvent): Promise<void> {
-  if (await state.read(item)) requestAppUpdate();
+function changeEventPage(page: number): void {
+  state.eventPage = page;
+
+  const start = mobile.value ? root.value : detail.value;
+
+  start?.scrollIntoView({ block: "start" });
+  detail.value?.focus({ preventScroll: true });
 }
 
-async function navigate(item: NotificationEvent, path: string): Promise<void> {
-  if (!safeNotificationActions([{ label: "Открыть", path }]).length) return;
-  if (await state.read(item)) {
-    full.value = null;
-    await router.push(path);
+function resetFilters(): void {
+  state.query = "";
+  state.unreadOnly[state.section] = false;
+  if (people.value) state.kind = "";
+  else state.category = "";
+}
+
+function askRead(person = false): void {
+  const through = state.summary.asOf;
+
+  if (person) {
+    const sender = state.selected;
+
+    if (!sender?.unread) return;
+
+    confirmation.value = {
+      target: { scope: "person", actorId: sender.id, through },
+      subject: sender.name,
+      count: sender.unread,
+    };
+
+    return;
   }
+
+  confirmation.value = {
+    target: { scope: state.section, through },
+    subject: people.value ? "Все отправители" : "Все системные категории",
+    count: state.summary[state.section],
+  };
+}
+
+async function confirmRead(): Promise<void> {
+  const request = confirmation.value;
+
+  if (!request || state.saving) return;
+
+  const ok = await state.readScope(request.target);
+
+  if (confirmation.value !== request) return;
+  if (ok) closeDialog();
+  else {
+    error.value = state.mutationError;
+    retry.value = confirmRead;
+  }
+}
+
+async function readEvent(
+  item: NotificationEvent,
+  after?: () => void
+): Promise<void> {
+  if (state.saving) return;
+
+  const ok = await state.read(item);
+
+  if (!ok) {
+    if (state.mutationError) {
+      error.value = state.mutationError;
+      retry.value = () => readEvent(item, after);
+    }
+
+    return;
+  }
+
+  error.value = "";
+  retry.value = null;
+  if (full.value?.id === item.id && !item.readAt)
+    full.value = { ...item, readAt: new Date().toISOString() };
+  after?.();
+}
+
+function showFull(item: NotificationEvent): void {
+  full.value = item;
+  void readEvent(item);
+}
+
+function checkUpdate(item: NotificationEvent): void {
+  void readEvent(item, requestAppUpdate);
+}
+
+function navigate(item: NotificationEvent, path: string): void {
+  if (
+    !safeNotificationActions(item.actions).some(
+      (action) => action.path === path
+    )
+  )
+    return;
+
+  void readEvent(item, () => {
+    closeDialog();
+    void router.push(path);
+  });
 }
 </script>
 <template>
   <section
+    ref="root"
     class="notification-center"
     aria-labelledby="notification-center-title"
+    @keydown.esc="onEscape"
   >
-    <header class="notification-center__heading">
-      <div>
-        <h1 id="notification-center-title">Центр уведомлений</h1>
-        <p>Сообщения от пользователей и новости приложения.</p>
-      </div>
-      <div class="notification-center__heading-actions">
-        <Button
-          :disabled="state.saving"
-          aria-label="Обновить уведомления"
-          @click="state.refresh"
-          ><BaseIcon name="ph:arrow-clockwise" :width="18" /></Button
-        ><Button
-          :disabled="state.saving || !state.summary[state.section]"
-          @click="state.readScope(false)"
-          ><span class="notification-center__action-content"
-            ><BaseIcon name="ph:checks" :width="18" :height="18" /><span
-              >Отметить всё прочитанным</span
-            ></span
-          ></Button
-        >
-      </div>
-    </header>
-    <div
-      class="notification-center__sections"
-      role="tablist"
-      aria-label="Источник уведомлений"
-    >
-      <button
-        v-for="source in [{ id: 'people' as const, label: 'От пользователей', icon: 'ph:users' }, { id: 'system' as const, label: 'Системные', icon: 'ph:shield-check' }]"
-        :key="source.id"
-        type="button"
-        role="tab"
-        :aria-selected="state.section === source.id"
-        :disabled="state.saving"
-        @click="state.section = source.id"
-      >
-        <BaseIcon :name="source.icon" :width="19" /><span>{{
-          source.label
-        }}</span
-        ><span class="notification-center__badge">{{
-          state.summary[source.id]
-        }}</span>
-      </button>
-    </div>
-    <p
-      v-if="state.mutationError"
-      class="notification-center__error"
+    <NotificationHeading
+      v-model="state.section"
+      :detail="inHistory"
+      :page="state.senderPage"
+      :summary="state.summary"
+      :failed="!!state.summaryError"
+      :saving="state.saving"
+      :refreshing="state.refreshing"
+      @refresh="state.refresh"
+      @back="back"
+      @read="askRead()"
+    />
+    <StateBlock
+      v-if="state.summaryError"
       role="alert"
-    >
-      {{ state.mutationError }}
-    </p>
+      variant="error"
+      icon="ph:wifi-slash"
+      title="Не удалось обновить уведомления"
+      :description="state.summaryError"
+      :actions="[
+        {
+          label: 'Повторить',
+          onClick: state.refresh,
+          loading: state.refreshing,
+        },
+      ]"
+    />
     <div
-      ref="shell"
-      class="notification-center__shell"
-      :class="[state.section, { 'is-detail': state.mobileDetail }]"
+      v-else
+      class="workspace"
+      :class="{ single: people && !state.selected }"
     >
       <NotificationSenders
-        v-if="state.section === 'people'"
+        v-if="people"
+        v-show="!inHistory"
+        v-model:query="state.senderQuery"
         :items="state.senders.items"
         :total="state.senders.total"
         :current="state.senderPage"
-        v-model:query="state.senderQuery"
         :selected-id="state.selected?.id"
-        :loading="state.senders.loading"
+        :loading="state.senders.loading || state.refreshing"
         :error="state.senders.error"
         :disabled="state.sendersBusy"
         @choose="choose"
         @page="state.senderPage = $event"
-        @retry="state.loadSenders"
+        @retry="state.loadSenders(true)"
       />
-      <aside v-else class="notification-center__system-categories">
-        <h2>Системные события</h2>
-        <p>Новости и работа приложения</p>
+      <aside v-else-if="!mobile" class="categories">
+        <h2>Категории</h2>
         <button
-          v-for="option in [
-            { id: '', label: 'Все события' },
-            { id: 'NEWS', label: 'Новости' },
-            { id: 'SERVICE', label: 'Работа сервиса' },
-            { id: 'RELEASE', label: 'Обновления' },
-          ]"
-          :key="option.id"
+          v-for="category in systemCategories"
+          :key="category.id"
           type="button"
-          :aria-pressed="state.category === option.id"
-          @click="state.category = option.id"
+          :aria-pressed="state.category === category.id"
+          :disabled="state.saving"
+          @click="state.category = category.id"
         >
-          {{ option.label }}
+          <BaseIcon :name="category.icon" :width="18" :height="18" />{{
+            category.label
+          }}
         </button>
       </aside>
       <section
-        class="notification-center__detail"
+        v-if="!people || (state.selected && (!mobile || inHistory))"
+        ref="detail"
+        class="detail"
+        tabindex="-1"
         aria-label="События выбранного источника"
       >
-        <button
-          v-if="state.section === 'people'"
-          type="button"
-          class="notification-center__back"
-          @click="back"
-        >
-          <BaseIcon name="ph:arrow-left" :width="16" />К отправителям · страница
-          {{ state.senderPage }}
-        </button>
-        <header class="notification-center__selected">
+        <header v-if="people && state.selected" class="profile">
           <span
-            class="notification-center__avatar"
-            :style="{
-              background:
-                state.section === 'people'
-                  ? avatarGradient(state.selected?.id ?? '')
-                  : 'var(--fv-color-accent-soft)',
-            }"
-            ><template v-if="state.section === 'people'">{{
-              avatarLetter(state.selected?.name ?? "")
-            }}</template
-            ><BaseIcon v-else name="ph:shield-check" :width="22"
-          /></span>
-          <div>
-            <h2>
-              {{
-                state.section === "system"
-                  ? "Системные события"
-                  : state.selected?.name ?? "Выберите отправителя"
-              }}
-            </h2>
-            <p>
-              {{
-                state.section === "system"
-                  ? "Новости, обновления и работа приложения"
-                  : state.selected?.username || "Сообщения и события дружбы"
-              }}
-            </p>
-          </div>
-          <Button
-            v-if="state.section === 'people'"
-            :disabled="state.saving || !state.selected?.unread"
-            @click="state.readScope(true)"
-            >Прочитать все</Button
+            class="avatar"
+            :style="{ background: avatarGradient(state.selected.id) }"
+            >{{ avatarLetter(state.selected.name) }}</span
           >
+          <div class="identity">
+            <h2 :title="state.selected.name">{{ state.selected.name }}</h2>
+            <small v-if="state.selected.username"
+              >{{ state.selected.username.startsWith("@") ? "" : "@"
+              }}{{ state.selected.username }}</small
+            >
+          </div>
+          <button
+            type="button"
+            class="author"
+            aria-label="Прочитать все события этого отправителя"
+            :disabled="
+              state.saving || !state.selected.unread || state.refreshing
+            "
+            @click="askRead(true)"
+          >
+            <BaseIcon name="ph:checks" :width="18" :height="18" />Прочитать
+            <span v-if="state.selected.unread">{{
+              state.selected.unread > 99 ? "99+" : state.selected.unread
+            }}</span>
+          </button>
         </header>
         <NotificationToolbar
           :section="state.section"
@@ -278,308 +381,300 @@ async function navigate(item: NotificationEvent, path: string): Promise<void> {
           :ready="state.events.ready"
           :error="state.events.error"
           :disabled="state.saving"
-          @retry="state.refresh"
-          @read="state.read"
+          :filtered="filtered"
+          :unread-only="state.unreadOnly[state.section]"
+          @reset="resetFilters"
+          @retry="state.loadEvents"
+          @read="readEvent"
           @update="checkUpdate"
           @full="showFull"
           @navigate="navigate"
         />
         <NotificationPager
+          v-if="state.events.total"
           :current="state.eventPage"
           :total="state.events.total"
           :page-size="10"
           label="событий"
           :disabled="state.busy"
-          @change="state.eventPage = $event"
+          @change="changeEventPage"
         />
       </section>
     </div>
-    <BaseModal v-model="fullOpen">
-      <template #title>{{ full?.title ?? "Полный текст" }}</template>
-      <template #body
-        ><p class="notification-center__full">{{ full?.body }}</p>
-        <p v-if="state.mutationError" role="alert">
-          {{ state.mutationError }}
-        </p></template
-      >
-      <template #footer
-        ><Button @click="full = null">Закрыть</Button
-        ><Button
-          v-for="action in fullActions"
-          :key="action.path"
-          :disabled="state.saving"
-          @click="full && navigate(full, action.path)"
-          >{{ action.label }}</Button
-        ><Button
-          v-if="full?.category === 'RELEASE'"
-          @click="full && checkUpdate(full)"
-          >Проверить обновление</Button
-        ></template
-      >
-    </BaseModal>
+    <NotificationDialogs
+      :item="full"
+      :confirmation="confirmation"
+      :error="error"
+      :saving="state.saving"
+      @close="closeDialog"
+      @confirm="confirmRead"
+      @retry="retry?.()"
+      @navigate="navigate"
+      @update="checkUpdate"
+    />
   </section>
 </template>
 <style scoped lang="scss">
 @use "@/styles/media" as *;
-
 .notification-center {
+  --target: 40px;
+  --pad: 20px;
+  --round: var(--fv-radius-lg);
+  --muted: color-mix(
+    in srgb,
+    var(--fv-color-text-secondary) 80%,
+    var(--fv-color-bg-inverted)
+  );
+  --hover: color-mix(
+    in srgb,
+    var(--fv-color-accent) 8%,
+    var(--fv-color-bg-primary)
+  );
+  --selected: color-mix(
+    in srgb,
+    var(--fv-color-accent) 14%,
+    var(--fv-color-bg-primary)
+  );
+  --link: color-mix(
+    in srgb,
+    var(--fv-color-accent) 60%,
+    var(--fv-color-bg-inverted)
+  );
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  max-width: 1200px;
-  padding: 28px 32px 40px;
+  max-width: calc(var(--fv-layout-max-width) + 2 * var(--fv-layout-gutter));
   margin: 0 auto;
-  &__heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    margin-bottom: 24px;
+  padding: 28px var(--fv-layout-gutter) 56px;
+  color: var(--fv-color-text-primary);
+  font: 400 15px/1.45 var(--fv-font-ui);
+  overflow-wrap: anywhere;
+  scroll-margin-top: var(--fv-topbar-height);
+}
+:where(.notification-center) :deep(:where(button)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 14px;
+  min-height: var(--target);
+  max-width: 100%;
+  border: 0;
+  border-radius: 24px;
+  font: 500 14px/1.3 var(--fv-font-ui);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.notification-center :deep(button:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+.notification-center :deep(button:focus-visible) {
+  outline: 2px solid var(--fv-color-accent);
+  outline-offset: -2px;
+}
+.notification-center :deep(svg) {
+  flex: none;
+  display: block;
+}
+@include mediaHover {
+  :where(.notification-center)
+    :deep(
+      :where(
+          button:not(
+              :disabled,
+              [aria-pressed="true"],
+              .story,
+              .notification-event__read,
+              .stateblock__btn
+            ):hover
+        )
+    ) {
+    background: var(--hover);
   }
-  &__heading h1 {
-    font-size: 30px;
-    line-height: 1.2;
-    margin: 0 0 8px;
-  }
-  &__heading p {
-    color: var(--fv-color-text-secondary);
-    font-size: 14px;
-    margin: 0;
-  }
-  &__heading-actions {
-    display: flex;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: clamp(290px, 29%, 348px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.single {
+  grid-template-columns: minmax(0, 700px);
+  justify-content: center;
+}
+.detail,
+.categories {
+  padding: var(--pad);
+  background: var(--fv-color-bg-primary);
+  border-radius: var(--round);
+  min-width: 0;
+  scroll-margin-top: calc(var(--fv-topbar-height) + 15px);
+}
+.detail {
+  container-type: inline-size;
+}
+h2 {
+  font: 700 18px/1.22 var(--fv-font-display);
+  color: inherit;
+  letter-spacing: -0.024em;
+  margin: 0;
+}
+.categories {
+  display: grid;
+  gap: 4px;
+}
+.categories h2 {
+  margin-bottom: 10px;
+}
+.categories button {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  color: var(--muted);
+}
+.categories button[aria-pressed="true"] {
+  background: var(--selected);
+  color: inherit;
+  font-weight: 700;
+}
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  font: 500 17px/1 var(--fv-font-ui);
+  color: white;
+}
+.identity {
+  min-width: 0;
+  flex: 1;
+}
+.identity h2,
+small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+small {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.author {
+  border: 1px solid var(--fv-color-border);
+  gap: 6px;
+  flex: none;
+}
+.author span {
+  border-radius: 16px;
+  background: var(--fv-color-bg-secondary);
+  font: 700 12px/21px var(--fv-font-ui);
+  padding: 0 6px;
+  color: var(--fv-color-text-primary);
+}
+.notification-center :deep(.notification-pager) {
+  padding: 13px 8px 0;
+  margin-top: 8px;
+  font-size: 13px;
+  gap: 8px;
+}
+.notification-center :deep(.notification-pager button) {
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border-radius: 50%;
+}
+@container (max-width:620px) {
+  .profile {
     gap: 8px;
-    flex-shrink: 0;
   }
-  &__heading-actions :deep(.ant-btn) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-height: 40px;
-    font-size: 12px;
-  }
-  &__action-content {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-  }
-  &__action-content :deep(svg) {
-    display: block;
-    flex-shrink: 0;
-  }
-  &__sections {
-    display: flex;
-    border-bottom: 1px solid var(--fv-color-border);
-    margin-bottom: 22px;
-  }
-  &__sections button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-width: 0;
-    min-height: 48px;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    padding: 10px 16px;
-    background: transparent;
-    color: var(--fv-color-text-secondary);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  &__sections button[aria-selected="true"] {
-    color: var(--fv-color-text-primary);
-    border-bottom-color: var(--fv-color-brand);
-  }
-  &__badge {
-    background: color-mix(
-      in srgb,
-      var(--fv-color-brand) 8%,
-      var(--fv-color-bg-primary)
-    );
-    color: var(--fv-color-brand);
-    font-size: 12px;
-    padding: 1px 6px;
-    border-radius: 6px;
-  }
-  &__shell {
-    display: grid;
-    grid-template-columns: 290px minmax(0, 1fr);
-    align-items: stretch;
-    min-width: 0;
-    border: 1px solid var(--fv-color-border);
-    border-radius: 18px;
-    background: var(--fv-color-bg-primary);
-    box-shadow: var(--fv-shadow-low);
-    overflow: clip;
-  }
-  &__detail {
-    min-width: 0;
-  }
-  &__selected {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 20px 22px;
-    border-bottom: 1px solid var(--fv-color-border);
-  }
-  &__selected > div {
-    flex: 1;
-    min-width: 0;
-  }
-  &__selected h2 {
-    font-family: var(--fv-font-ui);
-    font-size: 17px;
-    font-weight: 700;
-    margin: 0 0 4px;
-    overflow-wrap: anywhere;
-  }
-  &__selected p {
-    color: var(--fv-color-text-secondary);
-    font-size: 12px;
-    margin: 0;
-  }
-  &__selected :deep(.ant-btn) {
-    font-size: 12px;
-  }
-  &__avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    color: white;
-    font-weight: 700;
-  }
-  .system &__avatar {
-    color: var(--fv-color-accent);
-    border-radius: 12px;
-  }
-  &__back {
-    display: none;
-  }
-  &__system-categories {
-    padding: 20px 16px;
-    border-right: 1px solid var(--fv-color-border);
-    background: var(--fv-color-bg-secondary);
-  }
-  &__system-categories h2 {
-    font-size: 17px;
-    margin: 0 0 8px;
-  }
-  &__system-categories p {
-    font-size: 12px;
-    color: var(--fv-color-text-secondary);
-    margin: 0 0 16px;
-  }
-  &__system-categories button {
-    display: block;
-    width: 100%;
-    min-height: 44px;
-    text-align: left;
-    padding: 10px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--fv-color-text-secondary);
-    cursor: pointer;
-  }
-  &__system-categories button[aria-pressed="true"] {
-    background: var(--fv-color-bg-primary);
-    color: var(--fv-color-text-primary);
-    border-color: var(--fv-color-border);
-  }
-  &__error {
-    color: var(--fv-color-negative);
+  .author {
     font-size: 13px;
+    padding: 4px 8px;
+    gap: 5px;
   }
-  &__full {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: 14px;
-    line-height: 1.6;
+  .avatar {
+    width: 38px;
+    height: 38px;
   }
 }
-@include mediaMin(768px) {
-  .notification-center__shell.system :deep(.notification-toolbar__filters) {
+@container (max-width:365px) {
+  .author {
+    padding: 0 4px;
+    gap: 4px;
+  }
+  .author :deep(svg) {
     display: none;
   }
-}
-@include mediaMax(1000px) {
-  .notification-center__shell {
-    grid-template-columns: 255px minmax(0, 1fr);
+  .identity h2 {
+    font-size: 15px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
 }
-@include mediaMax(767px) {
+@container (max-width:310px) {
+  .avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .author {
+    font-size: 12px;
+  }
+}
+@include mediaMax(1060px) {
   .notification-center {
-    padding: 24px var(--fv-gutter-mobile);
-    &__heading {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 14px;
-    }
-    &__heading h1 {
-      font-size: 25px;
-    }
-    &__heading p {
-      font-size: 13px;
-    }
-    &__heading-actions {
-      width: 100%;
-      justify-content: flex-end;
-    }
-    &__sections button {
-      padding: 10px 8px;
-      font-size: 13px;
-      flex: 1 1 auto;
-      gap: 6px;
-    }
-    &__shell {
-      display: block;
-    }
-    &__shell.people:not(.is-detail) &__detail {
-      display: none;
-    }
-    &__shell.people.is-detail :deep(.notification-senders) {
-      display: none;
-    }
-    &__back {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      width: 100%;
-      min-height: 40px;
-      padding: 8px 14px;
-      background: transparent;
-      color: var(--fv-color-text-secondary);
-      border: 0;
-      border-bottom: 1px solid var(--fv-color-border);
-      font-size: 12px;
-      cursor: pointer;
-    }
-    &__selected {
-      padding: 16px 14px;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    &__selected h2 {
-      font-size: 16px;
-    }
-    &__selected :deep(.ant-btn) {
-      margin-left: auto;
-    }
-    &__system-categories {
-      display: none;
-    }
+    --pad: 16px;
+    padding-inline: 20px;
+  }
+  .workspace:not(.single) {
+    gap: 14px;
+    grid-template-columns: 260px minmax(0, 1fr);
   }
 }
-@include mediaMax(380px) {
-  .notification-center__sections :deep(svg) {
-    display: none;
+@include mediaMax(767.98px) {
+  .notification-center {
+    --target: 44px;
+    --pad: 14px;
+    --round: 20px;
+    padding: 14px var(--fv-gutter-mobile)
+      calc(36px + env(safe-area-inset-bottom));
+  }
+  .workspace,
+  .workspace:not(.single) {
+    display: block;
+  }
+  .profile {
+    margin-bottom: 10px;
+  }
+  .author {
+    border: none;
+    padding-inline: 4px;
+    color: var(--link);
+  }
+  .notification-center :deep(.notification-pager) {
+    padding-inline: 3px;
+    gap: 6px;
+    font-size: 12px;
+  }
+}
+@include mediaMax(375px) {
+  .notification-center {
+    --pad: 11px;
+    padding-inline: 10px;
   }
 }
 </style>

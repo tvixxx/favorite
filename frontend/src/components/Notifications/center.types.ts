@@ -1,5 +1,13 @@
 export type NotificationSection = "people" | "system";
 export type NotificationView = "list" | "compact" | "grid";
+
+export const systemCategories = [
+  { id: "", label: "Все события", icon: "ph:tray" },
+  { id: "NEWS", label: "Новости", icon: "ph:megaphone" },
+  { id: "SERVICE", label: "Работа сервиса", icon: "ph:shield-check" },
+  { id: "RELEASE", label: "Обновления", icon: "ph:arrow-clockwise" },
+] as const;
+
 export interface NotificationAction {
   label: string;
   path: string;

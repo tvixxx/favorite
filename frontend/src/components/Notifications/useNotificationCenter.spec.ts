@@ -226,6 +226,36 @@ describe("Загрузка центра уведомлений", () => {
     expect(state.eventPage.value).toBe(3);
   });
 
+  it("не переключает открытую историю, когда при обновлении человек сместился на другую страницу", async () => {
+    const { state } = setup();
+
+    await flushPromises();
+    state.choose(second);
+    await flushPromises();
+    mocks.get.mockResolvedValueOnce({
+      data: { items: [first], total: 12 },
+    });
+
+    await state.loadSenders();
+    await flushPromises();
+    expect(state.events.items[0].id).toBe("second");
+    expect(state.mobileDetail.value).toBe(true);
+  });
+
+  it("при переходе на другую страницу отправителей выбирает человека из нового списка", async () => {
+    const { state } = setup();
+
+    await flushPromises();
+    mocks.get.mockResolvedValueOnce({
+      data: { items: [second], total: 7 },
+    });
+
+    state.senderPage.value = 2;
+    await flushPromises();
+    expect(state.events.items[0].id).toBe("second");
+    expect(state.senderPage.value).toBe(2);
+  });
+
   it("после выхода очищает прежние данные и игнорирует поздний ответ", async () => {
     const { state, user } = setup();
 
