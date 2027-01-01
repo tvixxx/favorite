@@ -396,8 +396,11 @@ onBeforeUnmount(resetSession);
   >
     <div class="watch-diary__toolbar">
       <div v-if="compact" class="watch-diary__heading">
-        <SectionHeading title="Дневник просмотров" icon="ph:book-open-text" />
-        <p>Записей в дневнике: {{ total }}</p>
+        <SectionHeading
+          title="Дневник просмотров"
+          icon="ph:book-open-text"
+          :count="total"
+        />
       </div>
       <div v-else class="watch-diary__filters">
         <div
@@ -538,7 +541,7 @@ onBeforeUnmount(resetSession);
       "
     >
       <span class="watch-diary__all-content">
-        Весь дневник<BaseIcon name="ph:arrow-right" :width="16" :height="16" />
+        Весь дневник<BaseIcon name="ph:arrow-right" :width="18" :height="18" />
       </span>
     </AButton>
     <p v-if="!compact" class="watch-diary__privacy">
@@ -697,10 +700,30 @@ onBeforeUnmount(resetSession);
     flex: none;
   }
 
-  &__heading p {
-    margin: 6px 0 0;
-    font-size: 13px;
-    color: var(--fv-color-text-secondary);
+  &_compact {
+    display: flex;
+    flex-direction: column;
+
+    .watch-diary__toolbar {
+      display: contents;
+    }
+
+    [data-diary-add] {
+      order: 1;
+      width: 100%;
+      margin-top: 4px;
+      color: var(--fv-color-text-primary);
+      font-weight: 500;
+    }
+
+    .watch-diary__all {
+      order: 2;
+      justify-content: center;
+      padding-inline: 0;
+      margin: 6px 0 -10px;
+      color: var(--fv-color-text-secondary);
+      font-weight: 500;
+    }
   }
 
   &__loading,

@@ -119,7 +119,10 @@ const save = async (): Promise<void> => {
         />
         <div class="rate-modal__movie-info">
           <span class="rate-modal__movie-title">{{ title }}</span>
-          <span class="rate-modal__movie-meta">{{ year }} · {{ kind }}</span>
+          <span class="rate-modal__movie-meta"
+            ><span v-if="year">{{ year }}</span
+            >{{ kind }}</span
+          >
         </div>
       </div>
 
@@ -169,6 +172,7 @@ const save = async (): Promise<void> => {
 </template>
 
 <style lang="scss">
+@use "@/styles/media" as *;
 /* Не scoped: содержимое BaseModal телепортируется в body */
 .rate-modal {
   &__spoiler {
@@ -181,6 +185,12 @@ const save = async (): Promise<void> => {
 
   .modal__footer .ant-btn {
     flex: 2;
+    border-radius: 999px;
+    font-size: 14px;
+    min-height: 40px;
+    @include mediaMax($tablet - 0.02px) {
+      min-height: 44px;
+    }
   }
 
   .modal__footer .rate-modal__cancel {
@@ -214,11 +224,14 @@ const save = async (): Promise<void> => {
   }
 
   &__movie-title {
+    overflow-wrap: anywhere;
     font-weight: 500;
     color: var(--fv-color-text-primary);
   }
 
   &__movie-meta {
+    display: flex;
+    gap: 8px;
     font-size: 13px;
     color: var(--fv-color-text-secondary);
   }
@@ -239,12 +252,20 @@ const save = async (): Promise<void> => {
   &__stars {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 20px;
 
     .ant-rate {
       color: var(--fv-color-warning);
-      font-size: 30px;
+      font-size: clamp(20px, 6.6vw, 30px);
+      display: flex;
+      width: min(100%, 360px);
+      justify-content: space-between;
+
+      .ant-rate-star {
+        margin: 0;
+      }
     }
   }
 

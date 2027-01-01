@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, computed, ref, watch } from "vue";
+import { defineAsyncComponent, computed, ref, shallowRef, watch } from "vue";
 import { useReviews } from "@/composable/useReviews";
 import { useEscapeKey } from "@/composable";
 import RowsSkeleton from "@/components/Skeleton/RowsSkeleton.vue";
@@ -18,7 +18,7 @@ const ReportReviewModal = defineAsyncComponent({
   suspensible: false,
 });
 
-const { movieId } = defineProps<{ movieId: string }>();
+const { movieId, count } = defineProps<{ movieId: string; count?: number }>();
 const emit = defineEmits<{ changed: [] }>();
 
 const mainStore = useMainStore();
@@ -31,6 +31,7 @@ const { fetchReviews, createReview, updateReview, deleteReview } = reviewsStore;
 
 const MIN_REVIEW_TEXT_LENGTH = 10;
 
+const isWriting = shallowRef(false);
 const editingReview = ref<Review | null>(null);
 const isEditing = computed(() => editingReview.value !== null);
 const isSaving = ref(false);
@@ -42,10 +43,6 @@ function report(id: string): void {
   reportedId.value = id;
   reportOpen.value = true;
 }
-
-type ReviewFormExpose = { resetForm: () => void };
-
-const reviewFormRef = ref<ReviewFormExpose | null>(null);
 
 const canEditReview = (review: Review) =>
   !!currentUserId.value && review.userId === currentUserId.value;
@@ -59,12 +56,18 @@ const startEdit = (review: Review) => {
   editingReview.value = review;
 };
 
+function openForm(): void {
+  if (ownReview.value) startEdit(ownReview.value);
+  else isWriting.value = true;
+}
+
 const cancelEdit = () => {
   if (isSaving.value) {
     return;
   }
 
   editingReview.value = null;
+  isWriting.value = false;
 };
 
 useEscapeKey(isEditing, cancelEdit);
@@ -77,6 +80,7 @@ watch(
     }
 
     editingReview.value = null;
+    isWriting.value = false;
     reportOpen.value = false;
     try {
       await fetchReviews(id, 10, isLoggedIn.value);
@@ -125,7 +129,7 @@ const handleSubmit = async (text: string, rate: number, isSpoiler = false) => {
       }
 
       message.success("Отзыв добавлен");
-      reviewFormRef.value?.resetForm();
+      isWriting.value = false;
     }
 
     emit("changed");
@@ -170,15 +174,9 @@ const handleDelete = async (reviewId: string) => {
     <SectionHeading
       class="reviews-widget__header"
       title="Отзывы"
-      icon="ph:chats"
-      tag="h3"
-    >
-      <template #actions>
-        <span v-if="isLoaded" class="reviews-widget__count">
-          {{ totalReviews }}
-        </span>
-      </template>
-    </SectionHeading>
+      icon="ph:chat-circle"
+      :count="count ?? (isLoaded ? totalReviews : undefined)"
+    />
 
     <StateBlock
       v-if="isError"
@@ -236,9 +234,15 @@ const handleDelete = async (reviewId: string) => {
       v-if="isLoggedIn && isLoaded && !isLoading"
       class="reviews-widget__form-section"
     >
-      <a-button v-if="ownReview && !isEditing" @click="startEdit(ownReview)">
-        Редактировать мой отзыв
-      </a-button>
+      <button
+        v-if="!isEditing && (ownReview || !isWriting)"
+        type="button"
+        class="reviews-widget__write"
+        @click="openForm"
+      >
+        <BaseIcon name="ph:pencil-simple" :width="18" :height="18" />
+        {{ ownReview ? "Редактировать мой отзыв" : "Написать отзыв" }}
+      </button>
       <template v-else>
         <div class="reviews-widget__form-header">
           <h4 class="reviews-widget__form-title">
@@ -251,13 +255,12 @@ const handleDelete = async (reviewId: string) => {
             :disabled="isSaving"
             @click="cancelEdit"
           >
-            <BaseIcon name="ph:x" :width="16" :height="16" />
-            Отменить редактирование
+            <BaseIcon name="ph:x" :width="18" :height="18" />
+            Отмена
           </a-button>
         </div>
 
         <ReviewForm
-          ref="reviewFormRef"
           :key="editingReview?.id ?? 'new'"
           :is-editing="isEditing"
           :is-saving="isSaving"
@@ -278,32 +281,15 @@ const handleDelete = async (reviewId: string) => {
 </template>
 
 <style scoped lang="scss">
-.reviews-widget {
-  background: var(--fv-color-bg-primary);
-  border-radius: var(--fv-radius-lg);
-  padding: 26px;
-  box-shadow: var(--fv-shadow-low);
+@use "@/components/MovieDetail/action" as *;
 
+.reviews-widget {
   &__header {
-    margin-bottom: 18px;
+    margin-bottom: var(--detail-gap);
   }
 
-  &__count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 28px;
-    height: 28px;
-    padding: 0 8px;
-    border-radius: 14px;
-    background: color-mix(
-      in srgb,
-      var(--fv-color-accent) 10%,
-      var(--fv-color-bg-primary)
-    );
-    color: var(--fv-color-accent);
-    font-size: 0.85rem;
-    font-weight: 500;
+  &__write {
+    @include detailAction;
   }
 
   &__list > :nth-child(n + 5) {
@@ -314,24 +300,21 @@ const handleDelete = async (reviewId: string) => {
   &__list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
   }
 
   &__form-section {
-    margin-top: 20px;
-    padding-top: 20px;
-    border-top: 1px solid
-      color-mix(in srgb, var(--fv-color-border) 50%, transparent);
+    margin-top: 16px;
   }
 
   &__form-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     margin-bottom: 1rem;
   }
 
-  // Эталон: ghost-кнопка с красным текстом, без заливки
   &__cancel-edit {
     display: inline-flex;
     align-items: center;

@@ -58,7 +58,7 @@ const groups = computed(() => {
         class="diary-entry"
         :aria-label="`${entry.movie.title}, ${fullDate(entry.viewedOn)}`"
       >
-        <div class="diary-entry__day">
+        <div v-if="!compact" class="diary-entry__day">
           <strong>{{ Number(entry.viewedOn.slice(8)) }}</strong
           ><span>{{ date(entry.viewedOn, { weekday: "short" }) }}</span>
         </div>
@@ -323,8 +323,30 @@ const groups = computed(() => {
 }
 
 .diary-list_compact .diary-entry {
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 0;
+
+  .diary-entry__meta {
+    font: 700 15px/20px var(--fv-font-ui);
+    color: var(--fv-color-text-primary);
+  }
+
+  .diary-entry__end {
+    grid-column: 1;
+    justify-content: space-between;
+  }
+
+  .diary-entry__score {
+    color: var(--fv-color-text-primary);
+    font-family: var(--fv-font-display);
+  }
+
+  .diary-entry__actions button {
+    width: var(--detail-action-height);
+    height: var(--detail-action-height);
+    border-radius: 50%;
+  }
 }
 
 @include mediaMax(767px) {
@@ -357,14 +379,6 @@ const groups = computed(() => {
 
     &__tags > span {
       font-size: 11px;
-    }
-  }
-
-  .diary-list_compact .diary-entry {
-    grid-template-columns: 32px minmax(0, 1fr);
-
-    .diary-entry__end {
-      grid-column: 2;
     }
   }
 }

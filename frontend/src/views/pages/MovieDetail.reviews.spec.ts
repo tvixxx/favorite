@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   mobile: false,
   fetch: vi.fn(),
   average: 5.3 as number | null,
+  poster: "",
   create: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
@@ -56,6 +57,7 @@ vi.mock("@/stores", async (original) => ({
       movie: {
         id: "movie-id",
         title: "Тестовый фильм",
+        imageUrl: mocks.poster,
         description: "Описание фильма",
         genres: [],
         countryCodes: [],
@@ -98,6 +100,7 @@ describe("Средняя оценка на странице фильма", () =>
     mocks.mobile = false;
     mocks.fetch.mockReset();
     mocks.average = 5.3;
+    mocks.poster = "";
     mocks.create.mockReset();
     mocks.update.mockReset();
     mocks.remove.mockReset();
@@ -152,6 +155,42 @@ describe("Средняя оценка на странице фильма", () =>
 
   const average = () => wrapper.findAll(".detail-panel__rate-num")[1].text();
 
+  it("на телефоне разделяет личную и среднюю оценки и открывает отзывы по средней", async () => {
+    mocks.mobile = true;
+    await render();
+
+    const scores = wrapper
+      .findAll("button")
+      .filter((button) => /Моя оценка|По отзывам/.test(button.text()));
+
+    expect(scores.map((button) => button.text().replace(/\s/g, ""))).toEqual([
+      "Мояоценка6/10",
+      "Поотзывам5,3/10",
+    ]);
+
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    await scores[1].trigger("click");
+    await vi.dynamicImportSettled();
+    expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith("movie-id", 10, true);
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toContain(
+      "Отзывы"
+    );
+  });
+
+  it("использует постер фильма для подложки и скрывает её при ошибке картинки", async () => {
+    mocks.poster = "/media/test-poster.jpg";
+    await render();
+
+    const poster = wrapper.get('button[aria-label="Открыть постер"] img');
+    const backdrop = 'img[alt=""][aria-hidden="true"]';
+
+    expect(poster.attributes("src")).toBe(mocks.poster);
+    expect(wrapper.get(backdrop).attributes("src")).toBe(mocks.poster);
+    await poster.trigger("error");
+    expect(wrapper.find(backdrop).exists()).toBe(false);
+    expect(wrapper.get("h1").text()).toBe("Тестовый фильм");
+  });
+
   it("на телефоне показывает число отзывов без запроса списка и сохраняет вкладку при возврате", async () => {
     mocks.mobile = true;
     await render();
@@ -166,11 +205,15 @@ describe("Средняя оценка на странице фильма", () =>
     await flushPromises();
     expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith("movie-id", 10, true);
 
-    const form = wrapper.get(".movie-detail__review-widget").element;
+    expect(wrapper.get(".reviews-widget__header").text()).toContain("12");
+    await click("Написать отзыв");
+
+    const form = wrapper.get(".reviews-widget__form-section").element;
 
     await tabs()[0].trigger("click");
     await tabs().at(-1)!.trigger("click");
-    expect(wrapper.get(".movie-detail__review-widget").element).toBe(form);
+    expect(wrapper.get(".reviews-widget__form-section").element).toBe(form);
+    expect(wrapper.text()).toContain("Сохранить отзыв");
     expect(mocks.fetch).toHaveBeenCalledOnce();
   });
 
@@ -182,6 +225,7 @@ describe("Средняя оценка на странице фильма", () =>
 
     await render();
     expect(average()).toBe("5,3");
+    await click("Написать отзыв");
     await click("Сохранить отзыв");
     expect(average()).toBe("8,7");
     expect(wrapper.get(".detail-panel__rate-num_mine").text()).toBe("6");
@@ -208,12 +252,13 @@ describe("Средняя оценка на странице фильма", () =>
 
     await render();
     await click("Удалить отзыв");
-    expect(average()).toBe("нет");
+    expect(average()).toBe("—");
   });
 
   it("сохраняет прежнюю оценку и форму при ошибке отправки", async () => {
     mocks.create.mockRejectedValue(new Error("Нет соединения"));
     await render();
+    await click("Написать отзыв");
     await click("Сохранить отзыв");
     expect(average()).toBe("5,3");
     expect(wrapper.text()).toContain("Сохранить отзыв");

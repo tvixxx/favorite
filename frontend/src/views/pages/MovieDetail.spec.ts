@@ -1,6 +1,6 @@
 import { mount, flushPromises } from "@vue/test-utils";
 import { ref, computed, reactive } from "vue";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import MovieDetail from "./MovieDetail.vue";
 
 const mocks = vi.hoisted(() => ({
@@ -44,6 +44,9 @@ vi.mock("@/services/api", () => ({
 vi.mock("@/components/Skeleton/useMinLoading", () => ({
   useMinLoading: (get: () => boolean) => computed(get),
 }));
+
+// Vue Test Utils запускает загрузку асинхронного виджета даже при подмене компонента.
+afterAll(() => vi.dynamicImportSettled());
 
 describe("Открытие общего тайтла по прямой ссылке", () => {
   beforeEach(() => {
@@ -132,6 +135,7 @@ describe("Открытие общего тайтла по прямой ссыл�
       movieId: "catalog-id",
       userId: "user-id",
       watchStatus: "NOT_STARTED",
+      personalRate: null,
       movie: {
         id: "catalog-id",
         title: "Добавленный тайтл",
@@ -181,6 +185,7 @@ describe("Компактный список актёров в карточке",
     movieId: id,
     userId: "user-id",
     watchStatus: "NOT_STARTED",
+    personalRate: null,
     movie: {
       id,
       title: "Тестовый тайтл",

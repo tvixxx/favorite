@@ -116,7 +116,15 @@ describe("Сохранение отзыва", () => {
         },
       },
     });
-    const button = wrapper.get("button");
+
+    expect(wrapper.findComponent({ name: "ReviewForm" }).exists()).toBe(false);
+
+    const write = wrapper.get("button");
+
+    expect(write.text()).toContain("Написать отзыв");
+    await write.trigger("click");
+
+    const button = wrapper.getComponent({ name: "ReviewForm" });
 
     await button.trigger("click");
     await button.trigger("click");
