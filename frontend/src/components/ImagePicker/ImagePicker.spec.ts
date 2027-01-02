@@ -1,6 +1,7 @@
 import { mount, flushPromises } from "@vue/test-utils";
 import { nextTick, reactive } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ImageSelection } from "@/services/media";
 import ImagePicker from "./ImagePicker.vue";
 
 const mocks = vi.hoisted(() => ({
@@ -52,6 +53,86 @@ describe("Выбор изображения", () => {
 
     await input.trigger("change");
   };
+
+  it("сохраняет ошибку первой загрузки скриншота после сброса локального адреса", async () => {
+    const wrapper = render();
+    let fail!: (error: Error) => void;
+
+    mocks.upload.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      })
+    );
+
+    await wrapper.setProps({ purpose: "FEEDBACK_SCREENSHOT" });
+    await select(wrapper, "снимок.png");
+
+    const current = () =>
+      wrapper
+        .emitted<[ImageSelection | null]>("update:modelValue")
+        ?.at(-1)?.[0];
+
+    expect(current()?.url).toMatch(/^blob:/);
+    await wrapper.setProps({ modelValue: current() });
+    fail(new Error("network"));
+    await flushPromises();
+    expect(current()).toBeNull();
+    await wrapper.setProps({ modelValue: current() });
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      "Не удалось загрузить скриншот"
+    );
+
+    expect(wrapper.find('[aria-label="Открыть скриншот"]').exists()).toBe(
+      false
+    );
+
+    wrapper.unmount();
+  });
+
+  it("показывает защищённый скриншот и сохраняет имя при неудачной замене", async () => {
+    const wrapper = render();
+
+    await wrapper.setProps({ purpose: "FEEDBACK_SCREENSHOT" });
+    mocks.upload.mockResolvedValueOnce({
+      id: "screenshot",
+      url: "/uploads/images/screenshot/full.webp",
+      byteSize: 2048,
+    });
+
+    await select(wrapper, "снимок.png");
+    await flushPromises();
+
+    const selection = wrapper
+      .emitted<[ImageSelection]>("update:modelValue")
+      ?.at(-1)?.[0];
+
+    expect(selection?.assetId).toBe("screenshot");
+
+    await wrapper.setProps({ modelValue: selection });
+    expect(wrapper.find('input[type="url"]').exists()).toBe(false);
+    expect(wrapper.get('[aria-label="Открыть скриншот"]').text()).toContain(
+      "снимок.png"
+    );
+
+    expect(wrapper.html()).not.toContain('src="/uploads/images/');
+    mocks.upload.mockRejectedValueOnce(new Error("network"));
+    await select(wrapper, "замена.png");
+    await flushPromises();
+
+    expect(wrapper.get('[aria-label="Открыть скриншот"]').text()).toContain(
+      "снимок.png"
+    );
+
+    expect(wrapper.get('[aria-label="Открыть скриншот"]').text()).toContain(
+      "2 КБ"
+    );
+
+    expect(wrapper.text()).not.toContain("замена.png");
+    expect(mocks.discard).not.toHaveBeenCalled();
+    await wrapper.get('[aria-label="Убрать изображение"]').trigger("click");
+    expect(mocks.discard).toHaveBeenCalledWith("screenshot");
+    wrapper.unmount();
+  });
 
   it("показывает обработанную картинку и передаёт идентификатор медиа", async () => {
     mocks.upload.mockResolvedValue({

@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import ExpandableActors from "@/components/ExpandableActors/ExpandableActors.vue";
-import SectionHeading from "@/components/SectionHeading/SectionHeading.vue";
-import { defineAsyncComponent, computed, ref, shallowRef, watch } from "vue";
+import { GenreLabels } from "@/components/Genres/constants/genres.constants";
+import {
+  defineAsyncComponent,
+  computed,
+  ref,
+  shallowRef,
+  watch,
+  useTemplateRef,
+} from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import axios from "axios";
 import api from "@/services/api";
-import { Menu as AMenu, MenuItem as AMenuItem, message } from "ant-design-vue";
+import { message } from "ant-design-vue";
 
-import BaseModal from "@/components/BaseModal/BaseModal.vue";
+import FilmPreviewDialog from "./FilmPreviewDialog.vue";
 import ConfirmDialog from "@/components/ConfirmDialog/ConfirmDialog.vue";
 import ReviewText from "@/components/Reviews/ReviewText.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
@@ -36,6 +43,7 @@ const emit = defineEmits<{ membership: [id: string, added: boolean] }>();
 const membership = ref<"checking" | "added" | "missing" | "adding" | "error">(
   "checking"
 );
+const addedButton = useTemplateRef<HTMLButtonElement>("addedButton");
 const isAdding = computed(() => membership.value === "adding");
 let membershipRequest: AbortController | undefined;
 const isAdded = computed(() => membership.value === "added");
@@ -82,7 +90,9 @@ const userMoviesStore = useUserMoviesStore();
 const userId = computed(() => mainStore.userData?.id ?? "");
 const movie = computed<Movie | null>(
   () =>
-    moviesStore.currentMovie ??
+    (moviesStore.currentMovie?.id === props.movieId || !props.movieId
+      ? moviesStore.currentMovie
+      : null) ??
     moviesStore.moviesList?.find((item) => item.id === props.movieId) ??
     null
 );
@@ -113,6 +123,11 @@ const previewReviews = computed(() => {
     .slice(0, 10);
 });
 
+const backLabel = computed(() => {
+  if (props.summary) return "К рейтингу";
+
+  return router.currentRoute?.value.query.libActor ? "К актёру" : "К каталогу";
+});
 const hasActors = computed(() => !!movie.value?.actors?.length);
 
 async function checkMembership(): Promise<void> {
@@ -183,6 +198,19 @@ watch(
   }
 );
 
+watch(
+  membership,
+  (status, previous) => {
+    if (
+      status === "added" &&
+      previous === "adding" &&
+      document.activeElement === document.body
+    )
+      addedButton.value?.focus({ preventScroll: true });
+  },
+  { flush: "post" }
+);
+
 watch(membership, (status) => {
   if (
     modelValue.value &&
@@ -206,6 +234,8 @@ async function addToCollection(): Promise<void> {
   if (
     !mid ||
     !owner ||
+    !modelValue.value ||
+    !movie.value ||
     membership.value !== "missing" ||
     moviesStore.isMovieLoading ||
     moviesStore.isMovieError
@@ -226,8 +256,7 @@ async function addToCollection(): Promise<void> {
       return;
     }
 
-    if (compact.value) addFailed.value = true;
-    else message.error("Не удалось добавить в коллекцию");
+    addFailed.value = true;
   } finally {
     if (request === membershipRequest && membership.value === "adding")
       membership.value = "missing";
@@ -238,7 +267,12 @@ async function loadDetail(id: string): Promise<void> {
   try {
     await moviesStore.getMovieDetail(id);
   } catch {
-    if (!props.summary && props.movieId === id && modelValue.value)
+    if (
+      !moviesStore.isMovieError &&
+      !props.summary &&
+      props.movieId === id &&
+      modelValue.value
+    )
       message.error("Не удалось загрузить карточку");
   }
 }
@@ -276,30 +310,25 @@ function openFullPage(): void {
   }
 
   modelValue.value = false;
+  if (
+    router.currentRoute?.value.name === "detail" &&
+    router.currentRoute.value.params.id === props.movieId
+  )
+    return;
   void router.push(`/detail/${props.movieId}`);
 }
 </script>
 
 <template>
-  <BaseModal
+  <FilmPreviewDialog
     v-model="modelValue"
-    layout="quick"
-    :class="{ 'ranking-preview': compact }"
+    :compact="compact"
+    :label="movie?.title || summary?.title || 'Предпросмотр'"
   >
-    <template #title>
-      <template v-if="compact">{{
-        moviesStore.isMovieLoading
-          ? "Загружаем карточку"
-          : summary?.isSerial
-          ? "О сериале"
-          : "О фильме"
-      }}</template>
-      <template v-else>{{ movie?.title ?? "Фильм" }}</template>
-    </template>
-
-    <template #body>
+    <template #default>
       <StateBlock
         v-if="moviesStore.isMovieError"
+        class="preview-error"
         compact
         v-bind="STATE_PRESETS.detailError"
         :actions="[
@@ -322,51 +351,25 @@ function openFullPage(): void {
         :movie="movie"
         :loading="moviesStore.isMovieLoading || !movie"
       />
+
       <div
         v-else-if="moviesStore.isMovieLoading && !movie"
-        class="catalog-preview"
         aria-label="Загрузка карточки"
         aria-busy="true"
       >
         <CatalogPreviewHero :movie="null" loading />
-        <div
-          class="catalog-preview__section catalog-preview__placeholder"
-          aria-hidden="true"
-        >
-          <SkeletonBar width="110px" height="20px" /><SkeletonBar
-            v-for="width in ['100%', '96%', '90%', '65%']"
-            :key="width"
-            :width="width"
-            height="18px"
-            radius="5px"
-          />
-        </div>
-        <div
-          class="catalog-preview__section catalog-preview__placeholder"
-          aria-hidden="true"
-        >
-          <SkeletonBar width="80px" height="20px" />
-          <div class="catalog-preview__actors">
+        <div class="sections">
+          <div v-for="i in 2" :key="i" class="placeholder" aria-hidden="true">
+            <SkeletonBar width="128px" height="22px" />
             <SkeletonBar
-              v-for="index in 3"
-              :key="index"
-              width="130px"
-              height="44px"
-              radius="999px"
-            />
-          </div>
-        </div>
-        <div class="catalog-preview__section" aria-hidden="true">
-          <SkeletonBar width="90px" height="20px" />
-          <div class="catalog-preview__empty">
-            <SkeletonBar width="40px" height="40px" circle /><SkeletonBar
-              width="130px"
-              height="18px"
+              v-for="width in ['100%', '94%', '72%']"
+              :key="width"
+              :width="width"
+              height="17px"
             />
           </div>
         </div>
       </div>
-
       <div
         v-else-if="movie"
         class="catalog-preview"
@@ -375,78 +378,98 @@ function openFullPage(): void {
         <CatalogPreviewHero
           :movie="movie"
           :loading="moviesStore.isMovieLoading"
+          :can-edit="canEditPoster"
+          @edit="posterEditorOpen = true"
         />
-        <a-button
-          v-if="canEditPoster"
-          class="catalog-preview__edit-poster"
-          :disabled="moviesStore.isMovieLoading"
-          @click="posterEditorOpen = true"
-        >
-          Изменить постер
-        </a-button>
-
-        <div v-if="movie.description?.trim()" class="catalog-preview__section">
-          <SectionHeading
-            compact
-            tag="h3"
-            class="catalog-preview__section-title"
-            title="Описание"
-            icon="ph:text-align-left"
-          />
-          <p class="catalog-preview__desc">{{ movie.description }}</p>
-        </div>
-
-        <div v-if="hasActors" class="catalog-preview__section">
-          <SectionHeading
-            compact
-            tag="h3"
-            class="catalog-preview__section-title"
-            title="Актёры"
-            icon="ph:users-three"
-          />
-          <ExpandableActors
-            :actors="movie.actors ?? []"
-            :reset-key="movie.id + ':' + modelValue"
-            variant="preview"
-            :collapsible="isMobile"
-          />
-        </div>
-
-        <div class="catalog-preview__section">
-          <SectionHeading
-            compact
-            tag="h3"
-            class="catalog-preview__section-title"
-            title="Отзывы"
-            icon="ph:chat-text"
-            :count="movie._count?.reviews"
-          />
-
-          <div v-if="previewReviews.length" class="catalog-preview__reviews">
-            <article
-              v-for="rev in previewReviews"
-              :key="rev.id"
-              class="catalog-preview__review"
+        <div class="sections">
+          <div class="overview">
+            <section>
+              <h3>
+                <BaseIcon name="ph:text-align-left" aria-hidden="true" />{{
+                  movie.isSerial ? "О сериале" : "О фильме"
+                }}
+              </h3>
+              <p class="catalog-preview__desc">
+                {{ movie.description?.trim() || "Описания пока нет." }}
+              </p>
+              <div
+                v-if="
+                  movie.isSerial && (movie.seasonCount || movie.episodeCount)
+                "
+                class="series"
+              >
+                <span v-if="movie.seasonCount"
+                  >Сезонов <b>{{ movie.seasonCount }}</b></span
+                >
+                <span v-if="movie.episodeCount"
+                  >{{
+                    movie.contentKind === "TV_SHOW" ? "Выпусков" : "Эпизодов"
+                  }}
+                  <b>{{ movie.episodeCount }}</b></span
+                >
+              </div>
+              <div v-if="movie.genres?.length" class="genres">
+                <span v-for="g in movie.genres" :key="g">{{
+                  GenreLabels[g] ?? g
+                }}</span>
+              </div>
+            </section>
+            <section v-if="hasActors">
+              <h3>
+                <BaseIcon name="ph:users" aria-hidden="true" />Актёры
+                <small>{{ movie.actors?.length }}</small>
+              </h3>
+              <ExpandableActors
+                :actors="movie.actors ?? []"
+                :reset-key="movie.id + ':' + modelValue"
+                variant="preview"
+                :collapsible="isMobile"
+              />
+            </section>
+          </div>
+          <section class="reviews">
+            <h3>
+              <BaseIcon name="ph:chat-text" aria-hidden="true" />Отзывы
+              <small>{{
+                (movie._count?.reviews ?? previewReviews.length).toLocaleString(
+                  "ru-RU"
+                )
+              }}</small>
+            </h3>
+            <p
+              v-if="
+                (movie._count?.reviews ?? 0) > 10 &&
+                previewReviews.length === 10
+              "
+              class="muted"
             >
-              <div class="catalog-preview__review-head">
-                <span class="catalog-preview__review-rate"
-                  >{{ rev.rate }}/10</span
+              Показаны 10 последних отзывов
+            </p>
+            <article v-for="rev in previewReviews" :key="rev.id" class="review">
+              <div class="review-head">
+                <strong
+                  ><BaseIcon
+                    name="ph:star-fill"
+                    :width="15"
+                    :height="15"
+                    aria-hidden="true"
+                  />{{ rev.rate }} <span>/ 10</span></strong
                 >
-                <a-dropdown
+                <button
                   v-if="userId && rev.userId !== userId"
-                  :trigger="['click']"
+                  type="button"
+                  class="report"
+                  aria-label="Пожаловаться на отзыв"
+                  title="Пожаловаться на отзыв"
+                  @click="report(rev.id)"
                 >
-                  <a-button type="text" aria-label="Действия с отзывом"
-                    ><BaseIcon name="ph:dots-three" :width="24" :height="24"
-                  /></a-button>
-                  <template #overlay
-                    ><a-menu
-                      ><a-menu-item key="report" @click="report(rev.id)"
-                        >Пожаловаться</a-menu-item
-                      ></a-menu
-                    ></template
-                  >
-                </a-dropdown>
+                  <BaseIcon
+                    name="ph:flag-checkered"
+                    :width="18"
+                    :height="18"
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
               <ReviewText
                 class="catalog-preview__review-text"
@@ -455,21 +478,21 @@ function openFullPage(): void {
                 :is-spoiler="rev.isSpoiler"
               />
             </article>
-          </div>
-
-          <div v-else class="catalog-preview__empty">
-            <BaseIcon name="ph:chat-text" :width="40" :height="40" />
-            <p>Отзывов пока нет.</p>
-          </div>
+            <p v-if="!previewReviews.length" class="muted">Отзывов пока нет.</p>
+          </section>
         </div>
       </div>
     </template>
-
     <template #footer>
       <template v-if="compact">
-        <a-button v-if="moviesStore.isMovieError" @click="modelValue = false"
-          >К рейтингу</a-button
+        <button
+          type="button"
+          class="preview-button"
+          v-if="moviesStore.isMovieError"
+          @click="modelValue = false"
         >
+          К рейтингу
+        </button>
         <slot
           v-else
           name="actions"
@@ -483,41 +506,86 @@ function openFullPage(): void {
           :remove="() => (confirmRemove = true)"
         />
       </template>
+
       <template v-else-if="membership === 'error'">
-        <span role="alert">Не удалось проверить коллекцию.</span>
-        <a-button @click="checkMembership">Повторить проверку</a-button>
+        <span role="alert" class="alert">Не удалось проверить коллекцию.</span>
+        <button
+          type="button"
+          class="preview-button primary"
+          @click="checkMembership"
+        >
+          Повторить проверку
+        </button>
       </template>
       <template v-else-if="isAdded">
-        <span class="catalog-preview__added">
-          <BaseIcon name="ph:check-circle" :width="19" :height="19" />
-          Уже в вашей коллекции
-        </span>
-        <a-button size="large" @click="openFullPage">Открыть страницу</a-button>
+        <span class="catalog-preview__added" role="status"
+          ><BaseIcon name="ph:check-circle" :width="18" :height="18" />Уже в
+          вашей коллекции</span
+        >
+        <button
+          type="button"
+          class="preview-button primary"
+          ref="addedButton"
+          @click="openFullPage"
+        >
+          Открыть страницу<BaseIcon
+            name="ph:arrow-right"
+            :width="18"
+            :height="18"
+          />
+        </button>
       </template>
-      <a-button
-        v-else
-        type="primary"
-        size="large"
-        class="catalog-preview__cta"
-        :loading="isAdding || membership === 'checking'"
-        :disabled="
-          membership !== 'missing' ||
-          isAdding ||
-          moviesStore.isMovieLoading ||
-          !movie ||
-          !!moviesStore.isMovieError
-        "
-        @click="addToCollection"
-      >
-        <BaseIcon name="ph:plus-circle" :width="19" :height="19" />
-        {{
-          membership === "checking"
-            ? "Проверяем коллекцию…"
-            : "Добавить в мою коллекцию"
-        }}
-      </a-button>
+      <template v-else>
+        <span v-if="addFailed" class="alert" role="alert"
+          >Не удалось добавить в коллекцию</span
+        >
+        <button
+          v-else
+          type="button"
+          class="preview-button back"
+          @click="modelValue = false"
+        >
+          <BaseIcon name="ph:arrow-left" :width="18" :height="18" />{{
+            backLabel
+          }}
+        </button>
+        <button
+          class="catalog-preview__cta preview-button primary"
+          type="button"
+          :disabled="
+            membership !== 'missing' ||
+            moviesStore.isMovieLoading ||
+            !movie ||
+            !!moviesStore.isMovieError
+          "
+          :aria-busy="isAdding || membership === 'checking'"
+          @click="addToCollection"
+        >
+          <BaseIcon
+            :name="
+              isAdding || membership === 'checking'
+                ? 'ph:clock'
+                : addFailed
+                ? 'ph:arrow-clockwise'
+                : 'ph:plus'
+            "
+            :width="18"
+            :height="18"
+            aria-hidden="true"
+          />
+          {{
+            membership === "checking"
+              ? "Проверяем коллекцию…"
+              : isAdding
+              ? "Добавляем…"
+              : addFailed
+              ? "Попробовать снова"
+              : "Добавить в мою коллекцию"
+          }}
+        </button>
+      </template>
     </template>
-  </BaseModal>
+  </FilmPreviewDialog>
   <ConfirmDialog
     v-if="confirmRemove"
     v-model="confirmRemove"
@@ -543,132 +611,206 @@ function openFullPage(): void {
 <style scoped lang="scss">
 @use "@/styles/media" as *;
 
-:global(.modal.modal--quick.ranking-preview) {
-  max-width: min(94vw, 680px);
-  height: 600px;
+.preview-error {
+  padding: 60px var(--preview-pad) 28px;
 }
-
-@include mediaMax($tablet - 0.02px) {
-  :global(.modal.modal--quick.ranking-preview) {
-    max-width: 520px;
-    height: 540px;
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--preview-pad);
+  padding: var(--preview-gap) var(--preview-pad) var(--preview-pad);
+  font: 400 15px/1.58 var(--fv-font-ui);
+  overflow-wrap: anywhere;
+  > *,
+  section {
+    min-width: 0;
+  }
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: inherit;
+    font: 500 19px/1.25 var(--fv-font-display);
+    letter-spacing: -0.025em;
+    margin: 0;
+    svg {
+      flex: none;
+    }
+  }
+  p {
+    margin: 0;
+  }
+  h3 small,
+  .genres span {
+    font: 500 13px/18px var(--fv-font-ui);
+    background: var(--fv-color-bg-secondary);
+    color: var(--fv-color-text-primary);
+    padding: 4px 10px;
+    letter-spacing: 0;
+    border-radius: 20px;
+    max-width: 100%;
   }
 }
-
-.catalog-preview {
-  padding-bottom: 24px;
+.placeholder,
+section {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-
-.catalog-preview__placeholder {
-  display: grid;
+.overview section + section {
+  padding-top: 22px;
+  margin-top: 22px;
+  border-top: 1px solid var(--fv-color-border);
+}
+.catalog-preview__desc {
+  white-space: pre-line;
+}
+.genres,
+.series {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
-
-.catalog-preview__added {
+.series {
+  gap: 6px 16px;
+  font-size: 14px;
+  color: var(--fv-color-text-secondary);
+  b {
+    color: var(--fv-color-text-primary);
+  }
+}
+.muted {
+  font-size: 14px;
+  color: var(--fv-color-text-secondary);
+}
+.reviews {
+  border-left: 1px solid var(--fv-color-border);
+  padding-left: var(--preview-gap);
+}
+.review {
+  font-size: 14px;
+  + .review {
+    border-top: 1px solid var(--fv-color-border);
+    padding-top: 12px;
+  }
+  :deep(.review-text__warning) {
+    justify-content: space-between;
+  }
+}
+.review-head,
+strong,
+.report,
+.catalog-preview__added,
+.preview-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-right: auto;
-  color: var(--fv-color-positive);
-  font-size: 15px;
-  font-weight: 500;
 }
-
-// На мобиле CTA во всю ширину, высота как у остальных действий формы.
-@include mediaMax($tablet - 0.02px) {
-  .catalog-preview__added {
-    width: 100%;
-    justify-content: center;
-    flex-wrap: wrap;
+.review-head {
+  display: flex;
+  justify-content: space-between;
+  min-height: 36px;
+  strong {
+    font-size: 16px;
+    gap: 5px;
   }
-  .catalog-preview__cta {
-    width: 100%;
-    min-height: 44px;
-    font-size: 14px;
+  strong svg {
+    color: var(--fv-color-warning);
+  }
+  strong span {
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--fv-color-text-secondary);
   }
 }
-
-.catalog-preview__section {
-  padding: 13px 15px;
-  border-radius: 14px;
-  background: var(--fv-color-bg-secondary);
-}
-
-.catalog-preview__section-title {
-  margin: 0 0 6px;
-}
-
-.catalog-preview__count {
-  margin-left: auto;
-  font-size: 0.85rem;
-  font-weight: 500;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: var(--fv-color-bg-primary);
-  border: 1px solid var(--fv-color-border);
-  color: var(--fv-color-text-secondary);
-}
-
-.catalog-preview__desc {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--fv-color-text-primary);
-  white-space: pre-wrap;
-}
-
-.catalog-preview__actors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.catalog-preview__reviews {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.catalog-preview__review {
-  padding: 0.65rem 0.85rem;
-  border-radius: var(--fv-radius-sm);
-  background: var(--fv-color-bg-primary);
-  border: 1px solid var(--fv-color-border);
-}
-
-.catalog-preview__review-head {
-  margin-bottom: 0.35rem;
-}
-
-.catalog-preview__review-rate {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--fv-color-accent);
-}
-
-.catalog-preview__review-text {
-  margin: 0;
-  font-size: 0.92rem;
-  line-height: 1.45;
-  color: var(--fv-color-text-primary);
-}
-
-.catalog-preview__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.report,
+.preview-button {
   justify-content: center;
-  gap: 0.5rem;
-  padding: 1.25rem;
-  text-align: center;
+  cursor: pointer;
+  background: transparent;
   color: var(--fv-color-text-secondary);
-  font-size: 0.95rem;
-
-  svg {
-    opacity: 0.45;
+  border: 0;
+  border-radius: 999px;
+  min-height: var(--preview-action);
+  font: 500 14px/20px var(--fv-font-ui);
+  padding: 6px 10px;
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--fv-color-accent);
+    outline-offset: 2px;
+  }
+  @include mediaHover {
+    &:enabled:hover {
+      background: var(--fv-color-bg-hover);
+      color: var(--fv-color-text-primary);
+    }
+  }
+}
+.report {
+  padding: 0;
+  width: var(--preview-action);
+}
+.primary {
+  background: var(--fv-color-brand-button);
+  color: white;
+  padding-inline: 16px;
+  font-weight: 700;
+  @include mediaHover {
+    &:enabled:hover {
+      background: var(--fv-color-brand-button);
+      color: white;
+      filter: brightness(0.93);
+    }
+  }
+  &:enabled:active {
+    filter: brightness(0.86);
+  }
+}
+.catalog-preview__added,
+.alert {
+  font: 500 14px/20px var(--fv-font-ui);
+}
+.catalog-preview__added svg {
+  color: color-mix(
+    in srgb,
+    var(--fv-color-positive) 65%,
+    var(--fv-color-text-primary)
+  );
+}
+.alert {
+  color: color-mix(
+    in srgb,
+    var(--fv-color-negative) 65%,
+    var(--fv-color-text-primary)
+  );
+}
+@include mediaMax($tablet - 0.02px) {
+  .sections {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    h3 {
+      font-size: 17px;
+    }
+  }
+  .reviews {
+    padding: 18px 0 0;
+    border: 0;
+    border-top: 1px solid var(--fv-color-border);
+  }
+  .overview section + section {
+    padding-top: 18px;
+    margin-top: 18px;
+  }
+  .back {
+    display: none;
+  }
+  .primary {
+    width: 100%;
+    padding-inline: 8px;
   }
 }
 </style>

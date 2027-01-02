@@ -1,4 +1,4 @@
-import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import CollectionImportModal from "./CollectionImportModal.vue";
@@ -57,9 +57,25 @@ beforeEach(() => {
   store.sessionRevision = 0;
 });
 
+async function startText() {
+  const wrapper = render();
+
+  await wrapper.get('[data-testid="import-text"]').trigger("click");
+
+  return wrapper;
+}
+
+async function confirm(wrapper: ReturnType<typeof render>): Promise<void> {
+  expect(wrapper.find('[data-testid="import-commit"]').exists()).toBe(false);
+  await wrapper.get('[data-testid="import-continue"]').trigger("click");
+  expect(
+    wrapper.get('[data-testid="import-commit"]').attributes("disabled")
+  ).toBeUndefined();
+}
+
 describe("Обязательная проверка перед импортом коллекции", () => {
   it("отправляет снимок версии 2 с прогрессом и датами на серверную проверку", async () => {
-    const wrapper = render();
+    const wrapper = await startText();
     const file = JSON.stringify({
       version: 2,
       movies: [
@@ -98,7 +114,7 @@ describe("Обязательная проверка перед импортом 
   });
 
   it("требует повторную проверку после явного выбора одноимённой карточки", async () => {
-    const wrapper = render();
+    const wrapper = await startText();
 
     await wrapper.get("textarea").setValue(content);
     mocks.post.mockResolvedValueOnce({
@@ -124,25 +140,23 @@ describe("Обязательная проверка перед импортом 
 
     await wrapper.get('[data-testid="import-check"]').trigger("click");
     await flushPromises();
-    expect(
-      wrapper.get('[data-testid="import-commit"]').attributes("disabled")
-    ).toBeDefined();
+    expect(wrapper.find('[data-testid="import-commit"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="import-continue"]').exists()).toBe(
+      false
+    );
 
-    const choice = wrapper.get('#collection-import-match-1[role="combobox"]');
-
-    await choice.trigger("mousedown");
-    await flushPromises();
-
-    const option = new DOMWrapper(document.body)
-      .findAll(".ant-select-item-option")
+    const choice = wrapper.get("#collection-import-match-1");
+    const option = choice
+      .findAll("option")
       .find((item) => item.text().includes("2020"));
 
     expect(option).toBeDefined();
-    await option!.trigger("click");
+    await choice.setValue(option!.attributes("value"));
     await flushPromises();
-    expect(
-      wrapper.get('[data-testid="import-commit"]').attributes("disabled")
-    ).toBeDefined();
+    expect(wrapper.find('[data-testid="import-commit"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="import-continue"]').exists()).toBe(
+      false
+    );
 
     mocks.post.mockResolvedValueOnce({ data: preview });
     await wrapper.get('[data-testid="import-check"]').trigger("click");
@@ -151,10 +165,9 @@ describe("Обязательная проверка перед импортом 
       matches: [{ row: 1, movieId: "one" }],
     });
 
-    expect(
-      wrapper.get('[data-testid="import-commit"]').attributes("disabled")
-    ).toBeUndefined();
-
+    await confirm(wrapper);
+    await wrapper.get('[data-testid="import-back"]').trigger("click");
+    await wrapper.get('[data-testid="import-edit"]').trigger("click");
     await wrapper.get("textarea").setValue(content + " ");
     mocks.post.mockResolvedValueOnce({ data: preview });
     await wrapper.get('[data-testid="import-check"]').trigger("click");
@@ -164,19 +177,20 @@ describe("Обязательная проверка перед импортом 
   });
 
   it("показывает читаемый JSON по кнопке, сохраняя исходные данные и разрешение импорта", async () => {
-    const wrapper = render();
+    const wrapper = await startText();
 
     await wrapper.get("textarea").setValue(content);
     mocks.post.mockResolvedValue({ data: preview });
     await wrapper.get('[data-testid="import-check"]').trigger("click");
     await flushPromises();
+    await wrapper.get('[data-testid="import-edit"]').trigger("click");
     await wrapper.get('[data-testid="import-readable"]').trigger("click");
     expect(wrapper.get('[data-testid="import-pretty"]').text()).toBe(
       JSON.stringify(JSON.parse(content), null, 2)
     );
 
     expect(
-      wrapper.get('[data-testid="import-commit"]').attributes("disabled")
+      wrapper.get('[data-testid="import-results"]').attributes("disabled")
     ).toBeUndefined();
 
     await wrapper.get('[data-testid="import-readable"]').trigger("click");
@@ -184,32 +198,41 @@ describe("Обязательная проверка перед импортом 
       content
     );
 
+    await wrapper.get('[data-testid="import-results"]').trigger("click");
+    await confirm(wrapper);
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+
     wrapper.unmount();
   });
 
   it("показывает оба примера, не импортирует до проверки и сбрасывает разрешение при изменении файла", async () => {
-    const wrapper = render();
+    const wrapper = await startText();
 
     expect(wrapper.text()).toContain('"version": 1');
     expect(wrapper.text()).toContain("title,isSerial");
 
-    const commit = () => wrapper.get('[data-testid="import-commit"]');
+    const commit = () => wrapper.find('[data-testid="import-commit"]');
 
-    expect(commit().attributes("disabled")).toBeDefined();
+    expect(commit().exists()).toBe(false);
     await wrapper.get("textarea").setValue(content);
     mocks.post.mockResolvedValue({ data: preview });
     await wrapper.get('[data-testid="import-check"]').trigger("click");
     await flushPromises();
-    expect(commit().attributes("disabled")).toBeUndefined();
+    expect(
+      wrapper.get('[data-testid="import-continue"]').attributes("disabled")
+    ).toBeUndefined();
+
     expect(wrapper.text()).toContain("Будет добавлен");
+    await wrapper.get('[data-testid="import-edit"]').trigger("click");
     await wrapper.get("textarea").setValue(content + " ");
-    expect(commit().attributes("disabled")).toBeDefined();
+    expect(commit().exists()).toBe(false);
+    expect(wrapper.find('[data-testid="import-results"]').exists()).toBe(false);
     expect(mocks.post).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
 
   it("не отправляет невалидный JSON и слишком большой текст, игнорирует запоздалую проверку после редактирования", async () => {
-    const wrapper = render();
+    const wrapper = await startText();
 
     await wrapper.get("textarea").setValue("{broken");
     await wrapper.get('[data-testid="import-check"]').trigger("click");
@@ -231,15 +254,16 @@ describe("Обязательная проверка перед импортом 
     await wrapper.get("textarea").setValue(content + " ");
     finish({ data: preview });
     await flushPromises();
-    expect(
-      wrapper.get('[data-testid="import-commit"]').attributes("disabled")
-    ).toBeDefined();
+    expect(wrapper.find('[data-testid="import-commit"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="import-continue"]').exists()).toBe(
+      false
+    );
 
     wrapper.unmount();
   });
 
   it("отправляет ровно проверенные данные и подтверждение, показывает результат и обновляет коллекцию событием", async () => {
-    const wrapper = render();
+    const wrapper = await startText();
 
     await wrapper.get("textarea").setValue(content);
     mocks.post
@@ -248,6 +272,7 @@ describe("Обязательная проверка перед импортом 
 
     await wrapper.get('[data-testid="import-check"]').trigger("click");
     await flushPromises();
+    await confirm(wrapper);
     await wrapper.get('[data-testid="import-commit"]').trigger("click");
     await flushPromises();
     expect(mocks.post.mock.calls[1][1]).toEqual({
@@ -263,7 +288,7 @@ describe("Обязательная проверка перед импортом 
   });
 
   it("при устаревшей проверке сохраняет текст и требует снова проверить", async () => {
-    const wrapper = render();
+    const wrapper = await startText();
 
     await wrapper.get("textarea").setValue(content);
     mocks.post.mockResolvedValueOnce({ data: preview }).mockRejectedValueOnce({
@@ -272,11 +297,13 @@ describe("Обязательная проверка перед импортом 
 
     await wrapper.get('[data-testid="import-check"]').trigger("click");
     await flushPromises();
+    await confirm(wrapper);
     await wrapper.get('[data-testid="import-commit"]').trigger("click");
     await flushPromises();
-    expect(
-      wrapper.get('[data-testid="import-commit"]').attributes("disabled")
-    ).toBeDefined();
+    expect(wrapper.find('[data-testid="import-commit"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="import-continue"]').exists()).toBe(
+      false
+    );
 
     expect(wrapper.get<HTMLTextAreaElement>("textarea").element.value).toBe(
       content
@@ -287,7 +314,7 @@ describe("Обязательная проверка перед импортом 
   });
 
   it("после сетевой ошибки позволяет вручную повторить импорт того же проверенного снимка", async () => {
-    const wrapper = render();
+    const wrapper = await startText();
 
     await wrapper.get("textarea").setValue(content);
     mocks.post
@@ -297,6 +324,7 @@ describe("Обязательная проверка перед импортом 
 
     await wrapper.get('[data-testid="import-check"]').trigger("click");
     await flushPromises();
+    await confirm(wrapper);
     await wrapper.get('[data-testid="import-commit"]').trigger("click");
     await flushPromises();
     expect(wrapper.emitted("imported")).toBeUndefined();
@@ -314,7 +342,7 @@ describe("Обязательная проверка перед импортом 
   it.each(["закрытия", "смены сессии"])(
     "не применяет поздний результат импорта после %s",
     async (reason) => {
-      const wrapper = render();
+      const wrapper = await startText();
       let finish!: (value: unknown) => void;
 
       await wrapper.get("textarea").setValue(content);
@@ -326,6 +354,7 @@ describe("Обязательная проверка перед импортом 
 
       await wrapper.get('[data-testid="import-check"]').trigger("click");
       await flushPromises();
+      await confirm(wrapper);
       await wrapper.get('[data-testid="import-commit"]').trigger("click");
 
       const signal = mocks.post.mock.calls[1][2].signal as AbortSignal;
@@ -338,11 +367,113 @@ describe("Обязательная проверка перед импортом 
       await wrapper.setProps({ modelValue: true });
       expect(wrapper.emitted("imported")).toBeUndefined();
       expect(wrapper.text()).not.toContain("Импорт завершён");
-      expect(
-        wrapper.get('[data-testid="import-commit"]').attributes("disabled")
-      ).toBeDefined();
+      expect(wrapper.find('[data-testid="import-commit"]').exists()).toBe(
+        false
+      );
+
+      expect(wrapper.find('[data-testid="import-continue"]').exists()).toBe(
+        false
+      );
 
       wrapper.unmount();
     }
   );
+
+  it("предлагает файл первым, показывает ошибку без запроса и подставляет пример только по нажатию", async () => {
+    const wrapper = render();
+
+    expect(wrapper.get('input[type="file"]').attributes("accept")).toBe(
+      ".csv,.json"
+    );
+
+    expect(wrapper.find("textarea").exists()).toBe(false);
+    await wrapper.get('[data-testid="import-check"]').trigger("click");
+    expect(wrapper.get('[role="alert"]').text()).toContain("Выберите файл");
+    await wrapper.get('[data-testid="import-example"]').trigger("click");
+    expect(
+      JSON.parse(wrapper.get<HTMLTextAreaElement>("textarea").element.value)
+    ).toMatchObject({ version: 1, movies: [{ title: "Начало" }] });
+
+    expect(mocks.post).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("при ошибке чтения другого файла сохраняет введённый текст и сбрасывает проверку", async () => {
+    const wrapper = await startText();
+
+    mocks.post.mockResolvedValueOnce({ data: preview });
+    await wrapper.get("textarea").setValue(content);
+    await wrapper.get('[data-testid="import-check"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="import-edit"]').trigger("click");
+
+    const picker = wrapper.get('input[type="file"]');
+
+    Object.defineProperty(picker.element, "files", {
+      value: [new File(["test"], "notes.txt")],
+    });
+
+    await picker.trigger("change");
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toContain(".csv");
+    expect(wrapper.get<HTMLTextAreaElement>("textarea").element.value).toBe(
+      content
+    );
+
+    expect(wrapper.find('[data-testid="import-results"]').exists()).toBe(false);
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it("по истечении десяти минут возвращает к проверке и не отправляет запись", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+
+    const wrapper = await startText();
+
+    try {
+      mocks.post.mockResolvedValue({ data: preview });
+      await wrapper.get("textarea").setValue(content);
+      await wrapper.get('[data-testid="import-check"]').trigger("click");
+      await flushPromises();
+      await confirm(wrapper);
+      await vi.advanceTimersByTimeAsync(600000);
+      expect(wrapper.find('[data-testid="import-commit"]').exists()).toBe(
+        false
+      );
+
+      expect(wrapper.get('[role="alert"]').text()).toContain("Срок проверки");
+      expect(wrapper.get<HTMLTextAreaElement>("textarea").element.value).toBe(
+        content
+      );
+
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it("не даёт подтвердить партию только из существующих записей", async () => {
+    const wrapper = await startText();
+
+    mocks.post.mockResolvedValueOnce({
+      data: {
+        ...preview,
+        ready: 0,
+        existing: 1,
+        rows: [{ ...preview.rows[0], status: "exists" }],
+      },
+    });
+
+    await wrapper.get("textarea").setValue(content);
+    await wrapper.get('[data-testid="import-check"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Все записи уже есть");
+    expect(wrapper.find('[data-testid="import-continue"]').exists()).toBe(
+      false
+    );
+
+    expect(wrapper.find('[data-testid="import-commit"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
 });

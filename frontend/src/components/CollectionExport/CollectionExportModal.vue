@@ -1,25 +1,17 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import {
-  Button as AButton,
-  Radio as ARadio,
-  RadioGroup as ARadioGroup,
-  Checkbox as ACheckbox,
-} from "ant-design-vue";
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { useMediaQuery } from "@vueuse/core";
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
-import AppDisclosure from "@/components/AppDisclosure/AppDisclosure.vue";
 import { useMainStore } from "@/state/state";
 import { useUserMoviesStore } from "@/stores";
 import { buildUserSearchParams } from "@/stores/userMovies/build-user-search-params";
-import {
-  fetchCollectionFile,
-  downloadCollectionFile,
-  type CollectionReport,
-} from "@/services/collectionFiles";
+import { downloadCollectionFile } from "@/services/collectionFiles";
 import { getApiResponseMessage } from "@/services/api";
 import { createRequestGuard } from "@/utils/requestGuard";
-import { pluralize, PLURAL } from "@/utils";
+import CollectionExportSettings from "./CollectionExportSettings.vue";
+import CollectionExportPreview from "./CollectionExportPreview.vue";
+import { useExportSource } from "./useExportSource";
 
 const props = defineProps<{ modelValue: boolean }>();
 const emit = defineEmits<{ "update:modelValue": [value: boolean] }>();
@@ -42,10 +34,49 @@ const filterParams = computed(() =>
   )
 );
 const hasFilters = computed(() => filterParams.value.size > 0);
-const total = computed(() => collection.stats?.totalMovies);
+const wide = useMediaQuery("(min-width: 901px)");
+const showingPreview = shallowRef(false);
+const visible = computed(
+  () => props.modelValue && (showingPreview.value || wide.value)
+);
+const query = computed(() => {
+  const params =
+    scope.value === "filtered"
+      ? new URLSearchParams(filterParams.value)
+      : new URLSearchParams();
+
+  params.set("format", format.value);
+  params.set("scope", scope.value);
+
+  return params.toString();
+});
+const source = useExportSource({
+  query,
+  visible,
+  wide,
+  userId: computed(() => main.userData?.id),
+});
+const progress = computed(() =>
+  phase.value === "generating"
+    ? "Создаём PDF…"
+    : phase.value === "handoff"
+    ? "Открываем файл…"
+    : "Подготавливаем файл…"
+);
+
+watch(hasFilters, (enabled) => {
+  if (!enabled && scope.value === "filtered") scope.value = "all";
+});
+
+watch([scope, posters], () => {
+  error.value = "";
+  notice.value = "";
+});
 
 function invalidate(): void {
   guard.invalidate();
+  source.reset();
+  showingPreview.value = false;
   controller?.abort();
   printWindow?.close();
   printWindow = null;
@@ -65,6 +96,9 @@ watch(
   () => [main.sessionRevision, main.userData?.id],
   () => {
     invalidate();
+    scope.value = "all";
+    format.value = "json";
+    posters.value = true;
     emit("update:modelValue", false);
   },
   { flush: "sync" }
@@ -104,20 +138,15 @@ async function save(print = false): Promise<void> {
   const signal = controller.signal;
   const userId = main.userData.id;
   const selectedFormat = format.value;
-  const params =
-    scope.value === "filtered"
-      ? new URLSearchParams(filterParams.value)
-      : new URLSearchParams();
 
-  params.set("format", selectedFormat);
-  params.set("scope", scope.value);
   phase.value = "fetching";
   try {
-    const data = await fetchCollectionFile(userId, params, signal);
+    const data = await source.load();
 
     if (!isCurrent() || main.userData?.id !== userId) return;
     if (data === null) {
-      notice.value = "Нет произведений для выбранных условий.";
+      if (!visible.value)
+        notice.value = "Нет произведений для выбранных условий.";
       printWindow?.close();
       printWindow = null;
 
@@ -125,17 +154,9 @@ async function save(print = false): Promise<void> {
     }
 
     if (selectedFormat === "pdf") {
-      const report = data as CollectionReport;
+      if (data instanceof Blob) throw new Error("Некорректный отчёт");
 
-      if (!Array.isArray(report.movies))
-        throw new Error("Некорректный ответ сервера");
-      if (!report.movies.length) {
-        notice.value = "Нет произведений для выбранных условий.";
-        printWindow?.close();
-        printWindow = null;
-
-        return;
-      }
+      const report = data;
 
       phase.value = "generating";
 
@@ -180,10 +201,16 @@ async function save(print = false): Promise<void> {
     }
   } catch (cause) {
     if (isCurrent()) {
-      if (!signal.aborted)
-        error.value =
+      if (!signal.aborted) {
+        const message =
           getApiResponseMessage(cause) ||
           "Не удалось подготовить файл. Повторите попытку.";
+
+        if (visible.value && source.data.value === undefined)
+          source.failure.value = message;
+        else error.value = message;
+      }
+
       printWindow?.close();
       printWindow = null;
     }
@@ -192,218 +219,237 @@ async function save(print = false): Promise<void> {
   }
 }
 </script>
-
 <template>
   <BaseModal
     :model-value="modelValue"
-    layout="form"
     class="collection-export"
     @update:model-value="emit('update:modelValue', $event ?? false)"
   >
-    <template #title>Скачать коллекцию</template>
+    <template #title
+      ><span class="title"
+        ><BaseIcon name="ph:folder" :width="22" :height="22" />Скачать
+        коллекцию</span
+      ></template
+    >
     <template #body>
-      <fieldset class="collection-export__group" :disabled="busy">
-        <legend>Формат файла</legend>
-        <ARadioGroup v-model:value="format" class="collection-export__formats">
-          <ARadio value="json" class="collection-export__format"
-            ><strong>JSON</strong><small>Для переноса в Favorite</small></ARadio
-          >
-          <ARadio value="csv" class="collection-export__format"
-            ><strong>CSV</strong><small>Для Excel и таблиц</small></ARadio
-          >
-          <ARadio value="pdf" class="collection-export__format"
-            ><strong>PDF</strong><small>Для отправки и печати</small></ARadio
-          >
-        </ARadioGroup>
-      </fieldset>
-      <fieldset class="collection-export__group" :disabled="busy">
-        <legend>Какие произведения скачать</legend>
-        <ARadioGroup v-model:value="scope" class="collection-export__scopes">
-          <ARadio value="all"
-            >Вся коллекция
-            <small v-if="total !== undefined"
-              >{{ pluralize(total, PLURAL.title) }}, независимо от
-              фильтров</small
-            ></ARadio
-          >
-          <ARadio v-if="hasFilters" value="filtered"
-            >По текущим фильтрам
-            <small
-              >{{ pluralize(collection.totalCount, PLURAL.title) }}, включая все
-              страницы</small
-            ></ARadio
-          >
-          <ARadio v-if="format === 'pdf'" value="completed"
-            >Только просмотренное</ARadio
-          >
-        </ARadioGroup>
-      </fieldset>
-      <template v-if="format === 'pdf'">
-        <ACheckbox v-model:checked="posters" :disabled="busy"
-          >С постерами</ACheckbox
-        >
-        <p class="collection-export__hint">
-          Краткий список с названием, годом, типом, оценкой и датой завершения.
-          Без отзывов. Файл можно отправить другому человеку.
+      <div v-if="busy || notice || error" class="banner">
+        <p class="file-note" :role="error ? 'alert' : 'status'">
+          <BaseIcon
+            :name="error ? 'ph:warning-circle' : busy ? 'ph:clock' : 'ph:info'"
+          />{{ busy ? progress : error || notice }}
         </p>
-      </template>
-      <template v-else>
-        <AppDisclosure
-          class="collection-export__details"
-          label="Что войдёт в файл"
+      </div>
+      <div
+        v-if="!wide"
+        class="file-tabs"
+        role="group"
+        aria-label="Режим просмотра"
+      >
+        <button
+          type="button"
+          :aria-pressed="!showingPreview"
+          :disabled="busy"
+          @click="showingPreview = false"
         >
-          <ul>
-            <li>Название, год, вид и формат</li>
-            <li>Статус, оценка, избранное и «Посмотреть позже»</li>
-            <li>Текущий сезон и серия</li>
-            <li>
-              Даты добавления, начала, завершения, последнего просмотра и отказа
-            </li>
-          </ul>
-        </AppDisclosure>
-        <p class="collection-export__hint">
-          Отзывы, списки и изображения не включаются. Формат версии 2 сохраняет
-          прогресс и даты при обратном импорте.
-        </p>
-      </template>
-      <p v-if="error" class="collection-export__error" role="alert">
-        {{ error }}
-      </p>
-      <p v-if="notice" class="collection-export__hint" role="status">
-        {{ notice }}
-      </p>
-      <p v-if="busy" class="collection-export__hint" role="status">
-        Подготавливаем файл…
-      </p>
+          Настройки
+        </button>
+        <button
+          type="button"
+          :aria-pressed="showingPreview"
+          :disabled="busy"
+          @click="showingPreview = true"
+        >
+          Предпросмотр
+        </button>
+      </div>
+      <div class="panes">
+        <div v-show="wide || !showingPreview" class="pane settings">
+          <CollectionExportSettings
+            v-model:format="format"
+            v-model:scope="scope"
+            v-model:posters="posters"
+            :total="collection.stats?.totalMovies"
+            :filtered-total="hasFilters ? collection.totalCount : undefined"
+            :completed="collection.stats?.totalCompleted"
+            :disabled="busy"
+          />
+        </div>
+        <div v-if="visible" class="pane preview" tabindex="0">
+          <CollectionExportPreview
+            :key="query"
+            :data="source.data.value"
+            :error="source.failure.value"
+            :posters="posters"
+            :format="format"
+            :completed="scope === 'completed'"
+            :timezone="main.userData?.timezone ?? 'UTC'"
+            @retry="source.preview"
+          />
+        </div>
+      </div>
     </template>
     <template #footer>
-      <AButton @click="emit('update:modelValue', false)">Отмена</AButton>
-      <AButton
-        v-if="format === 'pdf'"
-        :disabled="busy"
-        @click="save(true)"
+      <button
+        type="button"
+        class="file-button secondary"
+        @click="emit('update:modelValue', false)"
+      >
+        {{ busy ? "Отменить" : "Закрыть" }}
+      </button>
+      <button
+        v-if="format === 'pdf' && !busy"
+        type="button"
+        class="file-button print"
         aria-label="Открыть для печати"
-        >Печать</AButton
+        @click="save(true)"
       >
-      <AButton type="primary" :loading="busy" :disabled="busy" @click="save()"
-        ><BaseIcon name="ph:download-simple" :width="18" :height="18" /><span
-          >Скачать {{ format.toUpperCase() }}</span
-        ></AButton
+        Печать
+      </button>
+      <button
+        type="button"
+        class="file-button file-primary"
+        :disabled="busy"
+        @click="save()"
       >
+        <BaseIcon name="ph:download-simple" :width="18" :height="18" />{{
+          busy ? "Подготовка…" : "Скачать " + format.toUpperCase()
+        }}
+      </button>
     </template>
   </BaseModal>
 </template>
-
-<style scoped lang="scss">
+<style lang="scss">
+@use "../Collection/file-dialog" as *;
 @use "@/styles/media" as *;
+@use "@/styles/scrollbar" as *;
 
-.collection-export {
-  &__group {
-    border: 0;
-    padding: 0;
-    margin: 0 0 22px;
-    min-width: 0;
+.modal-backdrop:has(> .collection-export) {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
+}
+.modal.collection-export {
+  @include fileDialog;
+  width: min(1080px, 94%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0 0 0 auto;
+  border-radius: 26px 0 0 26px;
+  .modal__header {
+    padding-block: 19px;
+    border-bottom: 1px solid var(--fv-color-border);
   }
-
-  &__group legend {
-    margin-bottom: 12px;
-    color: var(--fv-color-text-secondary);
-    font-size: 14px;
-    font-weight: 500;
-  }
-
-  &__formats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    width: 100%;
-  }
-
-  &__format {
-    display: flex;
-    align-items: flex-start;
-    padding: 12px 10px;
-    margin: 0;
-    border: 1px solid var(--fv-color-border);
-    border-radius: 12px;
-    white-space: normal;
-  }
-
-  &__format:has(input:checked) {
-    border-color: var(--fv-color-brand);
-    background: color-mix(
-      in srgb,
-      var(--fv-color-brand) 5%,
-      var(--fv-color-bg-primary)
-    );
-  }
-
-  &__format strong {
-    display: block;
-    font-weight: 600;
-  }
-
-  &__formats small,
-  &__scopes small {
-    display: block;
-    color: var(--fv-color-text-secondary);
-    font-size: 12px;
-    margin-top: 4px;
-  }
-
-  &__scopes {
+  .modal__body {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    overflow: hidden;
+    padding: 0;
   }
-
-  &__details {
-    border-top: 1px solid var(--fv-color-border);
-    padding-top: 16px;
+  .file-tabs {
+    margin: 12px var(--file-pad);
+    flex: none;
   }
-
-  &__details ul {
-    padding-left: 20px;
-    margin-top: 12px;
-    color: var(--fv-color-text-secondary);
+  .modal__footer {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
-
-  &__hint {
-    color: var(--fv-color-text-secondary);
-    font-size: 13px;
-    line-height: 1.5;
-    margin: 16px 0 22px;
+  @include mediaMax(900px) {
+    width: min(620px, 96%);
   }
-
-  &__error {
-    color: var(--fv-color-negative);
-    margin: 16px 0 22px;
+  &.modal--sheet {
+    width: 100%;
+    height: calc(100% - 18px);
+    max-height: calc(100% - 18px);
+    margin: 0 auto;
+    border-radius: 24px 24px 0 0;
+    .modal__header {
+      padding-block: 20px 9px;
+    }
+    .modal__footer:has(.print) .secondary {
+      display: none;
+    }
+    .print {
+      flex: 1;
+    }
+    .print + .file-primary {
+      flex: 1.75;
+    }
   }
-
-  @include mediaMax(400px) {
-    &__formats {
-      grid-template-columns: 1fr;
+  @include mediaMaxHeight(520px) {
+    .file-tabs {
+      margin-block: 4px;
+    }
+    &.modal--sheet {
+      height: calc(100% - 6px);
+      max-height: calc(100% - 6px);
+    }
+    .modal__header,
+    &.modal--sheet .modal__header {
+      padding-block: 8px 4px;
     }
   }
 }
 </style>
-
-<style lang="scss">
+<style scoped lang="scss">
 @use "@/styles/media" as *;
-
-.collection-export .modal__footer {
-  flex-wrap: wrap;
+@use "@/styles/scrollbar" as *;
+.title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-
-@include mediaMax(480px) {
-  .collection-export .modal__footer > .ant-btn {
-    flex: 1 1 calc(50% - 6px);
-    min-width: 0;
+.title :deep(svg) {
+  box-sizing: content-box;
+  padding: 8px;
+  color: var(--file-link);
+  background: var(--file-active);
+  border-radius: 13px;
+}
+.banner {
+  padding: 10px var(--file-pad);
+  flex: none;
+  max-height: 24dvh;
+  overflow: auto;
+}
+.panes {
+  display: grid;
+  grid-template-columns: 1fr 1.08fr;
+  flex: 1;
+  min-height: 0;
+}
+.pane {
+  padding: 22px var(--file-pad) 30px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+  scrollbar-width: thin;
+  @include customScrollbar();
+}
+.preview {
+  background: var(--fv-color-bg-secondary);
+  border-left: 1px solid var(--fv-color-border);
+}
+.preview:focus-visible {
+  outline: 2px solid var(--fv-color-accent);
+  outline-offset: -2px;
+}
+@include mediaMax(900px) {
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
   }
-
-  .collection-export .modal__footer > .ant-btn-primary {
-    flex-basis: 100%;
-    order: -1;
+  .pane {
+    padding-block: 12px 22px;
+  }
+  .preview {
+    border: 0;
+  }
+}
+@include mediaMax(767.98px) {
+  .title :deep(svg) {
+    display: none;
+  }
+  .settings {
+    padding-top: 8px;
   }
 }
 </style>

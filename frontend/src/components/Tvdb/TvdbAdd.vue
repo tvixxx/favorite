@@ -3,8 +3,16 @@ import {
   blurAfterTouchSelect,
   selectPopupContainer,
 } from "@/utils/touchSelect";
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
-import { RouterLink } from "vue-router";
+import {
+  computed,
+  nextTick,
+  useTemplateRef,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
+import CreateSuccess from "@/components/CreateMovie/CreateSuccess.vue";
 import {
   importTvdb,
   previewTvdb,
@@ -13,7 +21,8 @@ import {
   type TvdbPreview,
 } from "@/services/tvdb";
 import { getApiResponseMessage } from "@/services/api";
-import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
+import TvdbResults from "./TvdbResults.vue";
+import SkeletonBar from "@/components/Skeleton/SkeletonBar.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import NumberField from "@/components/NumberField/NumberField.vue";
 import {
@@ -22,14 +31,49 @@ import {
   isOptionalInteger,
 } from "@/utils/media-numbers";
 import TvdbImportForm from "./TvdbImportForm.vue";
-import { Button as AButton, Select as ASelect } from "ant-design-vue";
+import { Select as ASelect } from "ant-design-vue";
 
-const props = defineProps<{
-  userId: string;
-  sessionRevision: number;
-  isAdmin?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    userId: string;
+    sessionRevision: number;
+    isAdmin?: boolean;
+    active?: boolean;
+  }>(),
+  { active: true }
+);
 const emit = defineEmits<{ manual: [title: string]; added: [] }>();
+
+defineSlots<{
+  heading?: (props: { compact: boolean; busy: boolean }) => unknown;
+}>();
+
+const panel = useTemplateRef("panel");
+const retryButton = useTemplateRef<HTMLButtonElement>("retryButton");
+
+watch(
+  retryButton,
+  (button) => {
+    if (props.active) button?.focus();
+  },
+  { flush: "post" }
+);
+
+const filtersOpen = shallowRef(false);
+const filters = computed(() =>
+  [
+    type.value === "series"
+      ? "Сериалы и выпуски"
+      : type.value === "movie"
+      ? "Фильмы"
+      : "",
+    year.value && Number.isFinite(year.value) ? String(year.value) : "",
+  ]
+    .filter(Boolean)
+    .join(", ")
+);
+const choice = shallowRef<TvdbCandidate>();
+let returnScroll = 0;
 const query = ref("");
 const type = ref("");
 const year = ref<number>();
@@ -39,7 +83,7 @@ type TvdbScreen =
   | { view: "preview"; preview: TvdbPreview }
   | {
       view: "complete";
-      result: { movieId: string; alreadyInCollection: boolean };
+      result: { movieId: string; alreadyInCollection: boolean; title?: string };
     };
 type TvdbOperation = "search" | "preview" | "import";
 
@@ -65,9 +109,70 @@ function cancel(): void {
   pendingOperation.value = null;
 }
 
-function backToResults(): void {
+function scroll(top: number): void {
+  document.scrollingElement?.scrollTo?.({ top, behavior: "instant" });
+}
+
+watch(
+  () => screen.value.view,
+  (view) => {
+    if (view === "search" || props.active === false) return;
+    scroll(0);
+  },
+  { flush: "post" }
+);
+
+watch(
+  () => props.active,
+  (active) => {
+    if (active === false && pendingOperation.value !== "import") cancel();
+  }
+);
+
+async function backToResults(): Promise<void> {
+  if (busy.value) return;
   screen.value = { view: "search" };
   error.value = "";
+  await nextTick();
+  if (props.active === false) return;
+  scroll(returnScroll);
+
+  const index = results.value.findIndex(
+    (item) => item.id === choice.value?.id && item.type === choice.value?.type
+  );
+  const row =
+    panel.value?.querySelectorAll<HTMLButtonElement>("[data-tvdb-select]")[
+      index
+    ];
+
+  row?.focus({ preventScroll: true });
+  if (
+    row &&
+    (row.getBoundingClientRect().top <
+      (document.querySelector(".topbar")?.getBoundingClientRect().bottom ??
+        0) ||
+      row.getBoundingClientRect().bottom > window.innerHeight)
+  )
+    row.scrollIntoView?.({ block: "center" });
+}
+
+function revealYearError(event: Event): void {
+  if ((event.target as HTMLInputElement).id === "tvdb-search-year") {
+    filtersOpen.value = true;
+    void nextTick(() => (event.target as HTMLInputElement).focus());
+  }
+}
+
+function clearFilters(): void {
+  type.value = "";
+  year.value = undefined;
+  filtersOpen.value = false;
+  if (query.value.trim()) void search();
+}
+
+function retry(): void {
+  if (choice.value) void select(choice.value, true);
+  else void search();
 }
 
 watch(
@@ -75,6 +180,10 @@ watch(
   () => {
     cancel();
     query.value = "";
+    choice.value = undefined;
+    type.value = "";
+    year.value = undefined;
+    filtersOpen.value = false;
     searchResults.value = null;
     screen.value = { view: "search" };
     error.value = "";
@@ -108,8 +217,10 @@ async function run(
 }
 
 async function search(): Promise<void> {
-  if (!query.value.trim()) return;
+  if (busy.value || !query.value.trim()) return;
+  choice.value = undefined;
   if (!isOptionalInteger(year.value, MIN_MEDIA_YEAR, maxMediaYear())) {
+    filtersOpen.value = true;
     error.value = `Укажите год из 4 цифр, от ${MIN_MEDIA_YEAR} до ${maxMediaYear()}`;
 
     return;
@@ -124,12 +235,19 @@ async function search(): Promise<void> {
     );
 
     if (signal.aborted) return;
+    filtersOpen.value = false;
     searchResults.value = data;
     screen.value = { view: "search" };
   });
 }
 
-async function select(candidate: TvdbCandidate): Promise<void> {
+async function select(
+  candidate: TvdbCandidate,
+  retrying = false
+): Promise<void> {
+  if (busy.value) return;
+  choice.value = candidate;
+  if (!retrying) returnScroll = window.scrollY;
   if (candidate.inCollection && candidate.localMovieId) {
     screen.value = {
       view: "complete",
@@ -147,11 +265,20 @@ async function select(candidate: TvdbCandidate): Promise<void> {
 }
 
 async function confirm(payload: Record<string, unknown>): Promise<void> {
+  if (busy.value) return;
   await run("import", async (signal) => {
     const result = await importTvdb(payload, signal);
 
     if (signal.aborted) return;
-    screen.value = { view: "complete", result };
+
+    const title =
+      typeof payload.title === "string"
+        ? payload.title
+        : preview.value?.localMatches.find(
+            (match) => match.id === payload.existingMovieId
+          )?.title || preview.value?.title;
+
+    screen.value = { view: "complete", result: { ...result, title } };
     searchResults.value = results.value.map((item) =>
       item.id === payload.id && item.type === payload.type
         ? { ...item, localMovieId: result.movieId, inCollection: true }
@@ -162,164 +289,225 @@ async function confirm(payload: Record<string, unknown>): Promise<void> {
   });
 }
 </script>
-
 <template>
-  <section class="tvdb" :aria-busy="busy">
-    <p class="tvdb-hint">
-      Найдите произведение по русскому или английскому названию. Год помогает
-      отличить версии и адаптации.
-    </p>
-    <div v-if="success" class="tvdb-success" role="status">
-      <h2>
-        {{
-          success.alreadyInCollection
-            ? "Уже в вашей коллекции"
-            : "Добавлено в коллекцию"
-        }}
-      </h2>
-      <div class="tvdb-success__actions">
-        <RouterLink
-          class="tvdb-success__open"
-          :to="{ name: 'detail', params: { id: success.movieId } }"
-        >
-          Открыть карточку
-          <BaseIcon
-            name="ph:arrow-right"
-            :width="18"
-            :height="18"
-            aria-hidden="true"
-          />
-        </RouterLink>
-        <button type="button" class="tvdb-link" @click="backToResults">
-          Добавить ещё
-        </button>
-      </div>
-    </div>
+  <section ref="panel" class="tvdb" :aria-busy="busy">
+    <CreateSuccess
+      v-if="success"
+      :movie-id="success.movieId"
+      :already="success.alreadyInCollection"
+      :title="
+        success.title ||
+        choice?.title ||
+        choice?.titleEn ||
+        choice?.originalTitle ||
+        ''
+      "
+      @again="backToResults"
+    />
     <TvdbImportForm
       v-else-if="preview"
-      :key="`${preview.type}:${preview.id}`"
+      :key="preview.type + ':' + preview.id"
       :preview="preview"
       :is-admin="isAdmin"
       :busy="busy"
+      :request-error="error"
       @confirm="confirm"
       @back="backToResults"
-    />
+    >
+      <slot name="heading" :compact="true" :busy="busy" />
+    </TvdbImportForm>
     <template v-else>
-      <form
-        class="tvdb-search"
-        aria-label="Поиск TheTVDB"
-        @submit.prevent="search"
-      >
-        <label class="tvdb-field tvdb-search__query"
-          >Название
-          <input
-            class="fv-native-field"
-            v-model="query"
-            aria-label="Название для поиска"
-            placeholder="Например: Дюна или Dune"
-            required
-            maxlength="200"
-            :disabled="busy"
-          />
-        </label>
-        <div class="tvdb-field">
-          <label for="tvdb-search-format">Формат</label>
-          <ASelect
-            @select="blurAfterTouchSelect"
-            :get-popup-container="selectPopupContainer"
-            :list-height="160"
-            id="tvdb-search-format"
-            v-model:value="type"
-            class="tvdb-search__format"
-            aria-label="Формат"
-            size="large"
-            :disabled="busy"
-            :options="[
-              { value: '', label: 'Все форматы' },
-              { value: 'movie', label: 'Фильмы' },
-              { value: 'series', label: 'Сериалы и выпуски' },
-            ]"
-          >
-            <template #suffixIcon
-              ><BaseIcon name="ph:caret-down" :width="16" :height="16"
-            /></template>
-          </ASelect>
-        </div>
-        <div class="tvdb-field">
-          <label for="tvdb-search-year">Год, необязательно</label>
-          <NumberField
-            id="tvdb-search-year"
-            v-model="year"
-            label="Год, необязательно"
-            :controls="false"
-            :min="MIN_MEDIA_YEAR"
-            :max="maxMediaYear()"
-            :min-digits="4"
-            :max-digits="4"
-            :disabled="busy"
-          />
-        </div>
-        <AButton
-          class="tvdb-search__submit"
-          type="primary"
-          html-type="submit"
-          size="large"
-          :loading="busy"
-          :disabled="busy"
+      <slot name="heading" :compact="false" :busy="false" />
+      <div class="cm-search-body">
+        <form
+          class="tvdb-search"
+          :class="{ 'tvdb-search--open': filtersOpen }"
+          aria-label="Поиск TheTVDB"
+          @submit.prevent="search"
+          @invalid.capture="revealYearError"
+          @keydown.esc="filtersOpen = false"
         >
-          {{ busy ? "Ищем…" : "Найти" }}
-        </AButton>
-      </form>
-      <p v-if="searched && !results.length && !busy" role="status">
-        Ничего не найдено. Попробуйте другое название или уберите год.
-      </p>
-      <ul class="tvdb-results">
-        <li
-          v-for="candidate in results"
-          :key="`${candidate.type}:${candidate.id}`"
-        >
-          <MoviePoster
-            :src="candidate.posterUrl"
-            :title="
-              candidate.title || candidate.titleEn || candidate.originalTitle
-            "
-            :seed="`${candidate.type}:${candidate.id}`"
-          />
-          <div>
-            <h2>
-              {{
-                candidate.title || candidate.titleEn || candidate.originalTitle
-              }}
-            </h2>
-            <p>{{ candidate.titleEn || candidate.originalTitle }}</p>
-            <p>
-              {{ candidate.year ?? "Год неизвестен" }} ·
-              {{ candidate.type === "series" ? "Сериал / выпуски" : "Фильм" }}
-            </p>
-            <span v-if="candidate.localMovieId" class="tvdb-badge">{{
-              candidate.inCollection ? "Уже в коллекции" : "Есть в FavouriteApp"
-            }}</span>
-          </div>
+          <label class="tvdb-search__query">
+            <BaseIcon
+              name="ph:magnifying-glass"
+              :width="20"
+              :height="20"
+              aria-hidden="true"
+            />
+            <input
+              v-model="query"
+              class="fv-native-field"
+              type="search"
+              aria-label="Название для поиска"
+              placeholder="Например, Дюна"
+              maxlength="200"
+              required
+              enterkeyhint="search"
+              :disabled="busy"
+            />
+          </label>
           <button
             type="button"
-            data-tvdb-select
+            class="cm-button tvdb-search__filters"
+            aria-label="Формат и год"
+            aria-controls="tvdb-filters"
+            :aria-expanded="filtersOpen"
             :disabled="busy"
-            @click="select(candidate)"
+            @click="filtersOpen = !filtersOpen"
           >
-            {{ candidate.inCollection ? "Открыть" : "Выбрать" }}
+            <BaseIcon
+              name="ph:sliders-horizontal"
+              :width="18"
+              :height="18"
+              aria-hidden="true"
+            />
           </button>
-        </li>
-      </ul>
-      <button
-        type="button"
-        class="tvdb-link"
-        :disabled="busy"
-        @click="emit('manual', query)"
+          <div id="tvdb-filters" class="tvdb-limits">
+            <ASelect
+              @select="blurAfterTouchSelect"
+              :get-popup-container="selectPopupContainer"
+              :list-height="160"
+              id="tvdb-search-format"
+              v-model:value="type"
+              class="tvdb-search__format"
+              aria-label="Формат"
+              size="large"
+              :disabled="busy"
+              :options="[
+                { value: '', label: 'Все форматы' },
+                { value: 'movie', label: 'Фильмы' },
+                { value: 'series', label: 'Сериалы и выпуски' },
+              ]"
+            >
+              <template #suffixIcon
+                ><BaseIcon name="ph:caret-down" :width="16" :height="16"
+              /></template>
+            </ASelect>
+
+            <NumberField
+              id="tvdb-search-year"
+              v-model="year"
+              placeholder="Год"
+              label="Год, необязательно"
+              :controls="false"
+              :min="MIN_MEDIA_YEAR"
+              :max="maxMediaYear()"
+              :min-digits="4"
+              :max-digits="4"
+              :disabled="busy"
+            />
+          </div>
+          <button
+            class="cm-button cm-button--primary tvdb-search__submit"
+            type="submit"
+            :disabled="busy"
+            aria-label="Найти"
+          >
+            <BaseIcon
+              :name="
+                pendingOperation === 'search'
+                  ? 'ph:clock'
+                  : 'ph:magnifying-glass'
+              "
+              :width="18"
+              :height="18"
+              aria-hidden="true"
+            />
+            <span class="find-label">{{
+              pendingOperation === "search" ? "Ищем…" : "Найти"
+            }}</span>
+          </button>
+          <button
+            v-if="filters && !filtersOpen"
+            type="button"
+            class="cm-pill active-filters"
+            :disabled="busy"
+            aria-label="Сбросить фильтры"
+            @click="clearFilters"
+          >
+            {{ filters
+            }}<BaseIcon
+              name="ph:x"
+              :width="14"
+              :height="14"
+              aria-hidden="true"
+            />
+          </button>
+        </form>
+        <p v-if="!searched && !error && !busy" class="cm-hint">
+          Ищите по русскому или английскому названию. Год поможет отличить
+          версии.
+        </p>
+      </div>
+      <div v-if="error" class="cm-card state" role="alert">
+        <BaseIcon
+          name="ph:warning-circle"
+          :width="32"
+          :height="32"
+          aria-hidden="true"
+        />
+        <p>{{ error }}</p>
+        <button
+          ref="retryButton"
+          type="button"
+          class="cm-button"
+          @click="retry"
+        >
+          Повторить
+        </button>
+      </div>
+      <div
+        v-if="pendingOperation === 'search'"
+        class="cm-card state"
+        role="status"
+        aria-label="Поиск"
       >
-        Добавить вручную →
-      </button>
+        <SkeletonBar v-for="i in 3" :key="i" height="76px" />
+        <button class="cm-link" type="button" @click="cancel">
+          Отменить поиск
+        </button>
+      </div>
+      <TvdbResults
+        v-else-if="results.length"
+        :results="results"
+        :busy="busy"
+        :pending="busy ? choice : undefined"
+        @select="select"
+      />
+      <div v-else-if="searched && !error" class="cm-card state" role="status">
+        <BaseIcon
+          name="ph:magnifying-glass"
+          :width="32"
+          :height="32"
+          aria-hidden="true"
+        />
+        <h2 class="cm-title">Ничего не найдено</h2>
+        <p class="cm-hint">Попробуйте другое название или снимите фильтры.</p>
+        <button
+          v-if="filters"
+          type="button"
+          class="cm-link"
+          @click="clearFilters"
+        >
+          Сбросить фильтры
+        </button>
+      </div>
+      <div v-if="searched || error" class="tvdb-end">
+        <button
+          type="button"
+          class="cm-link"
+          :disabled="busy"
+          @click="emit('manual', query)"
+        >
+          <BaseIcon
+            name="ph:pencil-simple"
+            :width="18"
+            :height="18"
+            aria-hidden="true"
+          />Добавить вручную
+        </button>
+      </div>
     </template>
-    <p v-if="error" class="tvdb-error" role="alert">{{ error }}</p>
     <p class="tvdb-attribution">
       Данные предоставлены
       <a href="https://thetvdb.com" target="_blank" rel="noopener noreferrer"
@@ -328,226 +516,122 @@ async function confirm(payload: Record<string, unknown>): Promise<void> {
           name="ph:arrow-up-right"
           :width="14"
           :height="14"
-          aria-hidden="true" /></a
-      >.
+          aria-hidden="true"
+      /></a>
     </p>
   </section>
 </template>
-
-<style lang="scss">
+<style scoped lang="scss">
 @use "@/styles/media" as *;
-
-.tvdb {
-  color: var(--fv-color-text-primary);
-
-  .tvdb-field {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 0 0 24px;
+.tvdb-search {
+  &__query {
+    position: relative;
     min-width: 0;
-    color: var(--fv-color-text-secondary);
-    font-size: 14px;
-    font-weight: 500;
-  }
-
-  textarea {
-    resize: vertical;
-  }
-
-  button,
-  a,
-  summary {
-    &:focus-visible {
-      outline: 2px solid var(--fv-color-accent);
-      outline-offset: 3px;
+    svg {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      color: var(--fv-color-text-secondary);
+      pointer-events: none;
+    }
+    input.fv-native-field {
+      padding-left: 44px;
     }
   }
-
-  button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+  .tvdb-limits {
+    display: contents;
   }
-
+  .tvdb-search__filters,
+  .active-filters {
+    display: none;
+  }
   .tvdb-search__submit {
-    height: 52px;
-    margin-top: 28px;
-    padding: 0 22px;
-    border-radius: var(--fv-radius-sm);
-    font-weight: 500;
-  }
-
-  .tvdb-search__format.ant-select-single.ant-select-lg .ant-select-selector {
-    height: 52px;
-    padding: 0 14px;
-    font-size: 15px;
-  }
-
-  .tvdb-search__format.ant-select-single.ant-select-lg
-    .ant-select-selection-item {
-    line-height: 49px;
-  }
-
-  .tvdb-search__format .ant-select-arrow {
-    color: var(--fv-color-text-secondary);
-  }
-
-  .tvdb-link {
-    display: inline-block;
-    color: var(--fv-color-accent);
-    padding: 10px 0;
-    border: 0;
-    background: transparent;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .tvdb-hint,
-  .tvdb-attribution {
-    color: var(--fv-color-text-secondary);
-    line-height: 1.6;
-  }
-
-  .tvdb-attribution {
-    margin-top: 28px;
-    font-size: 13px;
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      color: inherit;
-      text-decoration: none;
-
-      &:hover {
-        color: var(--fv-color-accent);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-      }
+    align-self: start;
+    margin-top: 2px;
+    svg {
+      display: none;
     }
   }
-
-  .tvdb-error {
-    color: var(--fv-color-negative);
-    line-height: 1.6;
+  + .cm-hint {
+    margin-top: 14px;
   }
-
-  .tvdb-search {
-    display: grid;
-    grid-template-columns: minmax(180px, 2fr) minmax(160px, 1fr) 155px auto;
-    gap: 14px;
-    align-items: start;
-    margin-bottom: 28px;
-  }
-
-  .tvdb-search .tvdb-field {
-    margin-bottom: 0;
-    line-height: 20px;
-  }
-
-  .tvdb-results {
-    list-style: none;
-    padding: 0;
+}
+.state {
+  margin-top: 20px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  p {
     margin: 0;
   }
-
-  .tvdb-results li {
-    display: grid;
-    grid-template-columns: 68px minmax(0, 1fr) auto;
-    gap: 18px;
-    align-items: center;
-    padding: 20px 0;
-    border-top: 1px solid var(--fv-color-border);
-  }
-
-  .tvdb-results .movie-poster {
-    height: 102px;
-    border-radius: var(--fv-radius-sm);
-  }
-
-  .tvdb-results h2 {
-    font-size: 18px;
-    margin: 0 0 6px;
-    overflow-wrap: anywhere;
-  }
-
-  .tvdb-results p {
-    margin: 4px 0;
-    color: var(--fv-color-text-secondary);
-  }
-
-  .tvdb-results button {
-    padding: 10px 16px;
-    border: 1px solid var(--fv-color-border);
-    border-radius: var(--fv-radius-sm);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .tvdb-badge {
-    display: inline-block;
-    padding: 4px 8px;
-    margin-top: 6px;
-    background: var(--fv-color-accent-soft);
-    border-radius: 6px;
-    font-size: 12px;
-  }
-
-  .tvdb-success {
-    padding: 20px;
-    border: 1px solid var(--fv-color-border);
-    border-radius: var(--fv-radius-sm);
-  }
-
-  .tvdb-success__actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 20px;
-  }
-
-  .tvdb-success__open {
+}
+.tvdb-end {
+  text-align: center;
+  margin: 10px auto;
+}
+.tvdb-attribution {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--fv-color-text-secondary);
+  a {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 0;
-    color: var(--fv-color-text-primary);
-    font-weight: 500;
-    text-decoration: none;
-
-    &:hover {
-      color: var(--fv-color-accent);
-    }
+    gap: 4px;
+    color: inherit;
+    text-underline-offset: 3px;
   }
-
-  @include mediaMax(850px) {
-    .tvdb-search {
-      grid-template-columns: 1fr 1fr;
+}
+@include mediaMax(767.98px) {
+  .tvdb-search {
+    &__query {
+      svg {
+        display: none;
+      }
+      input.fv-native-field {
+        padding-left: 12px;
+        font-size: 16px;
+      }
     }
-
-    .tvdb-search__query {
-      grid-column: 1 / -1;
+    .tvdb-limits {
+      display: none;
     }
-
-    .tvdb-search__submit {
-      margin-top: 0;
+    &--open .tvdb-limits {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 78px;
+      grid-column: 1/-1;
+      grid-row: 2;
+      align-items: start;
+      gap: 6px;
+      :deep(.number-control) {
+        display: contents;
+      }
+      :deep(.number-control__error) {
+        grid-column: 1/-1;
+        margin: 0;
+      }
     }
-  }
-
-  @include mediaMax(420px) {
-    .tvdb-search {
-      grid-template-columns: 1fr;
+    .tvdb-search__format :deep(.ant-select-selector) {
+      padding-inline: 9px;
+      font-size: 14px;
     }
-
-    .tvdb-results li {
-      grid-template-columns: 56px minmax(0, 1fr);
-      gap: 12px;
+    .tvdb-search__submit,
+    .tvdb-search__filters {
+      display: flex;
+      padding: 0;
+      width: 44px;
+      margin: 0;
+      svg {
+        display: block;
+      }
+      .find-label {
+        display: none;
+      }
     }
-
-    .tvdb-results button {
-      grid-column: 2;
+    .active-filters {
+      display: inline-flex;
+      grid-column: 1/-1;
       justify-self: start;
     }
   }

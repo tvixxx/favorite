@@ -9,7 +9,7 @@ export function formatAverageRating(
     return null;
   }
 
-  return Number(value).toFixed(1);
+  return Number(value).toFixed(1).replace(".", ",");
 }
 
 interface MovieCardLike {

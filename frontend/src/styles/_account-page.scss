@@ -1,0 +1,214 @@
+@use "./media" as *;
+
+@mixin accountPage($width) {
+  --account-pad: 24px;
+  --account-gap: 20px;
+  --account-radius: var(--fv-radius-lg);
+  --account-target: 40px;
+  --account-edge: 28px;
+  --account-muted: color-mix(
+    in srgb,
+    var(--fv-color-text-secondary) 79%,
+    var(--fv-color-bg-inverted)
+  );
+  --account-link: color-mix(
+    in srgb,
+    var(--fv-color-accent) 61%,
+    var(--fv-color-bg-inverted)
+  );
+  --account-active: color-mix(
+    in srgb,
+    var(--fv-color-accent) 11%,
+    var(--fv-color-bg-primary)
+  );
+  --account-danger: color-mix(
+    in srgb,
+    var(--fv-color-negative) 54%,
+    var(--fv-color-bg-inverted)
+  );
+  width: 100%;
+  max-width: $width;
+  margin: 0 auto;
+  padding: 18px max(var(--account-edge), env(safe-area-inset-right))
+    calc(32px + env(safe-area-inset-bottom))
+    max(var(--account-edge), env(safe-area-inset-left));
+  font: 400 15px/1.43 var(--fv-font-ui);
+  color: var(--fv-color-text-primary);
+  overflow-wrap: anywhere;
+
+  :where(h1, h2, h3, p, fieldset) {
+    margin: 0;
+  }
+  :where(h1, h2, h3) {
+    font: 700 20px/1.24 var(--fv-font-display);
+    letter-spacing: -0.03em;
+    text-wrap: pretty;
+    color: inherit;
+  }
+  h1 {
+    margin-block: -0.08em;
+    font-size: clamp(31px, 3vw, 40px);
+    line-height: 1.4;
+    letter-spacing: -0.04em;
+  }
+  h3 {
+    font-size: 16px;
+  }
+  :where(button:not(.ant-switch), a) {
+    min-height: var(--account-target);
+    padding: 0;
+    border: 0;
+    border-radius: 24px;
+    background: none;
+    color: var(--account-link);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font: 500 14px/1.3 var(--fv-font-ui);
+    text-decoration: none;
+  }
+  :where(button:disabled) {
+    opacity: 0.52;
+    cursor: default;
+  }
+  :where(button, a):focus-visible {
+    outline: 2px solid var(--fv-color-accent);
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+  :where(button, a):active:not(:disabled) {
+    filter: brightness(0.91);
+  }
+  svg {
+    display: block;
+    flex: none;
+  }
+  .subnav,
+  .page-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .subnav > :first-child {
+    color: var(--account-muted);
+  }
+  .page-title {
+    margin: 6px 0 22px;
+  }
+  .panel {
+    min-width: 0;
+    padding: var(--account-pad);
+    border-radius: var(--account-radius);
+    background: var(--fv-color-bg-primary);
+    box-shadow: var(--fv-shadow-card);
+  }
+  .primary {
+    padding: 7px 16px;
+    border: 1px solid transparent;
+    font-weight: 700;
+    color: white;
+    background: var(--fv-color-brand-button);
+
+    @include mediaHover {
+      &:enabled:hover {
+        background: color-mix(in srgb, var(--fv-color-brand-button) 90%, black);
+      }
+    }
+  }
+  @include mediaHover {
+    .text-link:hover:not(:disabled) {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+  @include mediaMax($desktopS - 0.02px) {
+    --account-pad: 18px;
+    --account-gap: 16px;
+    --account-edge: 20px;
+    h2 {
+      font-size: 18px;
+    }
+  }
+  @include mediaMax($tablet - 0.02px) {
+    --account-pad: 16px;
+    --account-gap: 14px;
+    --account-radius: 20px;
+    --account-target: 44px;
+    --account-edge: 16px;
+    padding-top: 1px;
+    h1 {
+      font-size: clamp(24px, 6.6vw, 29px);
+    }
+    h2 {
+      font-size: 17px;
+    }
+    .page-title {
+      margin: 3px 0 14px;
+    }
+  }
+  @include mediaMax($mobileXL - 0.02px) {
+    --account-pad: 13px;
+    --account-gap: 12px;
+    --account-edge: 12px;
+    h2 {
+      font-size: 16px;
+    }
+  }
+}
+
+@mixin accountDialog {
+  --dialog-pad: 24px;
+  max-width: min(550px, 100%);
+  max-height: min(850px, 100%);
+  .modal__header {
+    padding: 18px var(--dialog-pad) 14px;
+  }
+  .modal__header-text {
+    font: 700 22px/1.4 var(--fv-font-display);
+    letter-spacing: -0.03em;
+  }
+  .modal__close {
+    width: 40px;
+    height: 40px;
+  }
+  .modal__body {
+    padding: 4px var(--dialog-pad) max(20px, env(safe-area-inset-bottom));
+    scrollbar-gutter: auto;
+  }
+  @include mediaMax($tablet - 0.02px) {
+    --dialog-pad: 16px;
+    max-width: 540px;
+    max-height: calc(100% - env(safe-area-inset-top) - 12px);
+    .modal__header {
+      padding-block: 18px 8px;
+    }
+    .modal__header-text {
+      font-size: 20px;
+    }
+    .modal__close {
+      width: 44px;
+      height: 44px;
+    }
+  }
+  @include mediaMax($mobileXL - 0.02px) {
+    --dialog-pad: 13px;
+    .modal__header-text {
+      font-size: 18px;
+    }
+  }
+  @include mediaMaxHeight(500px) {
+    .modal__grabber {
+      display: none;
+    }
+    .modal__header {
+      padding-block: 6px;
+    }
+    .modal__header-text {
+      display: block;
+      overflow: visible;
+    }
+  }
+}

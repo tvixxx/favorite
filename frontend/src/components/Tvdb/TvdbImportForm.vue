@@ -3,7 +3,16 @@ import {
   blurAfterTouchSelect,
   selectPopupContainer,
 } from "@/utils/touchSelect";
-import { computed, reactive, ref, shallowRef, onBeforeUnmount } from "vue";
+import {
+  computed,
+  nextTick,
+  useTemplateRef,
+  reactive,
+  ref,
+  shallowRef,
+  onBeforeUnmount,
+  onMounted,
+} from "vue";
 import {
   previewTvdb,
   type TvdbPreview,
@@ -14,8 +23,8 @@ import TvdbActorEditor from "./TvdbActorEditor.vue";
 import { discardImage } from "@/services/media";
 import { prepareTvdbImport } from "@/services/tvdb-form";
 import CountryFilter from "@/components/Countries/CountryFilter.vue";
-import WatchStatusSelect from "@/components/WatchStatusSelect/WatchStatusSelect.vue";
-import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
+import CollectionPanel from "@/components/CreateMovie/CollectionPanel.vue";
+import CreatePreview from "@/components/CreateMovie/CreatePreview.vue";
 import {
   GenreLabels,
   GenreValues,
@@ -27,21 +36,31 @@ import ContentTypePicker from "@/components/ContentType/ContentTypePicker.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import NumberField from "@/components/NumberField/NumberField.vue";
 import { MAX_EPISODES, MAX_SEASONS } from "@/utils/media-numbers";
-import {
-  Button as AButton,
-  Select as ASelect,
-  Switch as ASwitch,
-} from "ant-design-vue";
+import { Select as ASelect } from "ant-design-vue";
 
 const props = defineProps<{
   preview: TvdbPreview;
   busy: boolean;
   isAdmin?: boolean;
+  requestError?: string;
 }>();
 const emit = defineEmits<{
   confirm: [payload: Record<string, unknown>];
   back: [];
 }>();
+const form = useTemplateRef<HTMLFormElement>("form");
+
+onMounted(() =>
+  form.value?.querySelector("h1")?.focus({ preventScroll: true })
+);
+
+const editing = shallowRef(
+  !props.preview.title.trim() ||
+    !props.preview.description.trim() ||
+    props.preview.descriptionLanguage === "en" ||
+    !props.preview.genres.length
+);
+const showCast = shallowRef(false);
 const edits = reactive({
   title: props.preview.title,
   description: props.preview.description,
@@ -254,6 +273,23 @@ function submit(): void {
     emit("confirm", payload);
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : "Проверьте поля";
+    if (
+      !edits.genres.length ||
+      !edits.title.trim() ||
+      !edits.description.trim()
+    )
+      editing.value = true;
+    void nextTick(() => {
+      const unresolved = Array.from(
+        form.value?.querySelectorAll("fieldset.tvdb-actor-match") ?? []
+      ).find((group) => !group.querySelector("input:checked"));
+      const target =
+        unresolved?.querySelector("input") ??
+        form.value?.querySelector<HTMLElement>(".cm-error");
+
+      target?.scrollIntoView?.({ block: "center" });
+      target?.focus({ preventScroll: true });
+    });
   }
 }
 
@@ -263,137 +299,207 @@ function toggleGenre(genre: string): void {
   if (index < 0) edits.genres.push(genre);
   else edits.genres.splice(index, 1);
 }
-</script>
 
+const displayTitle = computed(
+  () =>
+    (existingId.value ? props.preview.title : edits.title.trim()) ||
+    props.preview.titleEn ||
+    props.preview.originalTitle
+);
+const shownActors = computed(() =>
+  showCast.value ? selectedActors.value : selectedActors.value.slice(0, 4)
+);
+const genreLabels = computed(() =>
+  GenreValues.filter((genre) => edits.genres.includes(genre)).map(
+    (genre) => GenreLabels[genre]
+  )
+);
+const matches = computed(() =>
+  props.preview.localMatches.filter(
+    (m) =>
+      m.id !== props.preview.localMovieId &&
+      m.isSerial === props.preview.isSerial
+  )
+);
+
+function toggleDetails(): void {
+  if (
+    editing.value &&
+    (!edits.title.trim() || !edits.description.trim() || !edits.genres.length)
+  ) {
+    error.value = "Заполните название, описание и выберите хотя бы один жанр";
+
+    return;
+  }
+
+  error.value = "";
+  editing.value = !editing.value;
+}
+
+function onEscape(event: KeyboardEvent): void {
+  if (
+    event.defaultPrevented ||
+    props.busy ||
+    editingActor.value ||
+    event.isComposing
+  )
+    return;
+  if ((event.target as HTMLElement)?.closest(".wss,.ant-select,.msfield"))
+    return;
+  event.stopPropagation();
+  if (editing.value && (event.target as HTMLElement)?.closest("#tvdb-edit"))
+    toggleDetails();
+  else emit("back");
+}
+
+function photo(actor: TvdbCastMember): string | undefined {
+  const draft = drafts[actor.id]?.photo;
+
+  return draft === undefined
+    ? actor.imageThumbnailUrl || actor.imageUrl || undefined
+    : draft?.thumbnailUrl || draft?.url;
+}
+</script>
 <template>
   <form
+    ref="form"
     class="tvdb-confirm"
     aria-label="Подтверждение импорта"
+    @keydown.esc="onEscape"
     @submit.prevent="submit"
   >
     <button
+      class="cm-back"
       type="button"
-      class="tvdb-link"
       :disabled="busy"
       @click="emit('back')"
     >
-      ← К результатам поиска
+      <BaseIcon
+        name="ph:arrow-left"
+        :width="18"
+        :height="18"
+        aria-hidden="true"
+      />К результатам
     </button>
-    <div class="tvdb-confirm__heading">
-      <MoviePoster
-        :src="preview.posterUrl"
-        :title="preview.title || preview.titleEn || preview.originalTitle"
-        :seed="`${preview.type}:${preview.id}`"
-      />
-      <div>
-        <h2>{{ preview.title || preview.titleEn || preview.originalTitle }}</h2>
-        <p>
-          {{ preview.titleEn }} · {{ preview.year ?? "Год неизвестен" }} ·
-          {{ contentTypeLabel(preview) }}
-        </p>
+    <CreatePreview
+      class="tvdb-confirm__heading"
+      :title="displayTitle"
+      :original="preview.titleEn || preview.originalTitle"
+      :year="preview.year ?? 'Год неизвестен'"
+      :format="
+        contentTypeLabel({
+          contentKind: existingId ? preview.contentKind : edits.contentKind,
+          isSerial: preview.isSerial,
+        })
+      "
+      :countries="existingId ? preview.countryCodes : edits.countryCodes"
+      :poster="preview.posterUrl"
+      :seed="preview.type + ':' + preview.id"
+    >
+      <slot />
+    </CreatePreview>
+    <fieldset :disabled="busy" class="cm-grid">
+      <section class="cm-card data">
         <p
           v-if="
-            preview.originalTitle && preview.originalTitle !== preview.titleEn
+            preview.originalTitle &&
+            preview.titleEn &&
+            preview.originalTitle !== preview.titleEn &&
+            preview.originalTitle !== displayTitle
           "
         >
           Оригинал: {{ preview.originalTitle }}
         </p>
-      </div>
-    </div>
-    <fieldset :disabled="busy">
-      <div
-        v-if="preview.localMovieId || preview.localMatches.length"
-        class="tvdb-confirm__matches"
-      >
-        <h3>Карточка в FavouriteApp</h3>
-        <p>Выбор готовой карточки сохранит её общие данные.</p>
-        <label v-if="!preview.localMovieId"
-          ><input v-model="existingId" type="radio" value="" /> Создать новую
-          карточку</label
+
+        <div
+          v-if="preview.localMovieId || matches.length"
+          class="tvdb-confirm__matches"
         >
-        <label v-if="preview.localMovieId"
-          ><input
-            v-model="existingId"
-            type="radio"
-            :value="preview.localMovieId"
-          />
-          Использовать связанную карточку</label
-        >
-        <label
-          v-for="match in preview.localMatches.filter(
-            (m) =>
-              m.id !== preview.localMovieId && m.isSerial === preview.isSerial
-          )"
-          :key="match.id"
-        >
-          <input v-model="existingId" type="radio" :value="match.id" />
-          {{ match.title }} ·
-          {{ match.publishDate?.slice(0, 4) ?? "Год неизвестен" }} ·
-          {{ contentTypeLabel(match) }}
-        </label>
-      </div>
-      <template v-if="!existingId">
-        <label class="tvdb-field"
-          >Название для русского интерфейса *
-          <input
-            class="fv-native-field"
-            v-model="edits.title"
-            aria-label="Название для русского интерфейса"
-            required
-            maxlength="200"
-          />
-        </label>
-        <p v-if="!preview.title" class="tvdb-hint">
-          Русского названия нет. Введите название, под которым будете искать
-          карточку.
-        </p>
-        <label class="tvdb-field"
-          >{{
-            edits.descriptionLanguage === "en"
-              ? "Описание на английском"
-              : "Описание на русском"
-          }}
-          *
-          <textarea
-            class="fv-native-field"
-            v-model="edits.description"
-            required
-            maxlength="10000"
-            rows="4"
-          />
-        </label>
-        <p v-if="preview.descriptionLanguage === 'en'" class="tvdb-hint">
-          Русского описания нет. Можно оставить английское или написать своё на
-          русском.
-        </p>
-        <div class="tvdb-field">
-          <label for="tvdb-description-language">Язык описания</label>
-          <ASelect
-            @select="blurAfterTouchSelect"
-            :get-popup-container="selectPopupContainer"
-            :list-height="160"
-            id="tvdb-description-language"
-            v-model:value="edits.descriptionLanguage"
-            aria-label="Язык описания"
-            size="large"
-            :disabled="busy"
-            :options="[
-              { value: 'ru', label: 'Русский' },
-              { value: 'en', label: 'Английский' },
-            ]"
+          <h3 class="cm-title">Карточка в Favorite</h3>
+          <p>Выбор готовой карточки сохранит её общие данные.</p>
+          <label v-if="!preview.localMovieId"
+            ><input v-model="existingId" type="radio" name="movie" value="" />
+            Создать новую карточку</label
           >
-            <template #suffixIcon
-              ><BaseIcon name="ph:caret-down" :width="16" :height="16"
-            /></template>
-          </ASelect>
+          <label v-if="preview.localMovieId"
+            ><input
+              v-model="existingId"
+              type="radio"
+              name="movie"
+              :value="preview.localMovieId"
+            />
+            Использовать связанную карточку</label
+          >
+
+          <label v-for="match in matches" :key="match.id">
+            <input
+              v-model="existingId"
+              type="radio"
+              name="movie"
+              :value="match.id"
+            />
+            <span
+              >{{ match.title }} ({{
+                match.publishDate?.slice(0, 4) ?? "Год неизвестен"
+              }}), {{ contentTypeLabel(match) }}</span
+            >
+          </label>
         </div>
-        <AppDisclosure
-          class="tvdb-confirm__section"
-          label="Тип, страны и жанры *"
-          :open="!edits.countryCodes.length || !edits.genres.length"
-        >
-          <div class="tvdb-confirm__metadata">
-            <div class="tvdb-field">
+        <div class="section-head">
+          <h2 class="cm-title">
+            <BaseIcon name="ph:text-align-left" aria-hidden="true" />{{
+              preview.isSerial ? "О сериале" : "О фильме"
+            }}
+          </h2>
+          <button
+            v-if="!existingId"
+            type="button"
+            class="cm-link"
+            aria-controls="tvdb-edit"
+            :aria-expanded="editing"
+            @click="toggleDetails"
+          >
+            <BaseIcon
+              :name="editing ? 'ph:check' : 'ph:pencil-simple'"
+              :width="18"
+              :height="18"
+              aria-hidden="true"
+            />{{ editing ? "Готово" : "Изменить" }}
+          </button>
+        </div>
+        <template v-if="!editing || existingId">
+          <p class="description">
+            {{ existingId ? preview.description : edits.description }}
+          </p>
+          <div v-if="!existingId" class="cm-pills">
+            <span v-for="genre in genreLabels" :key="genre" class="genre">{{
+              genre
+            }}</span>
+          </div>
+        </template>
+        <template v-if="!existingId">
+          <fieldset
+            v-show="editing"
+            id="tvdb-edit"
+            :disabled="!editing"
+            class="data"
+          >
+            <label class="cm-field"
+              >Название для русского интерфейса *
+              <input
+                class="fv-native-field"
+                v-model="edits.title"
+                aria-label="Название для русского интерфейса"
+                required
+                maxlength="200"
+              />
+            </label>
+            <p v-if="!preview.title" class="cm-hint">
+              Русского названия нет. Введите название, под которым будете искать
+              карточку.
+            </p>
+
+            <div class="cm-field">
               <span>Тип контента</span>
               <ContentTypePicker
                 :model-value="{
@@ -407,18 +513,61 @@ function toggleGenre(genre: string): void {
                 "
               />
             </div>
-            <p class="tvdb-hint">
+            <p class="cm-hint">
               Формат из источника: {{ preview.isSerial ? "сериал" : "фильм" }}.
             </p>
+
+            <label class="cm-field"
+              >{{
+                edits.descriptionLanguage === "en"
+                  ? "Описание на английском"
+                  : "Описание на русском"
+              }}
+              *
+              <textarea
+                class="fv-native-field"
+                v-model="edits.description"
+                required
+                maxlength="10000"
+                rows="4"
+              />
+            </label>
+            <p v-if="preview.descriptionLanguage === 'en'" class="cm-hint">
+              Русского описания нет. Можно оставить английское или написать своё
+              на русском.
+            </p>
+            <div class="cm-field">
+              <label for="tvdb-description-language">Язык описания</label>
+              <ASelect
+                @select="blurAfterTouchSelect"
+                :get-popup-container="selectPopupContainer"
+                :list-height="160"
+                id="tvdb-description-language"
+                v-model:value="edits.descriptionLanguage"
+                aria-label="Язык описания"
+                size="large"
+                :disabled="busy"
+                :options="[
+                  { value: 'ru', label: 'Русский' },
+                  { value: 'en', label: 'Английский' },
+                ]"
+              >
+                <template #suffixIcon
+                  ><BaseIcon name="ph:caret-down" :width="16" :height="16"
+                /></template>
+              </ASelect>
+            </div>
+
             <CountryFilter v-model="edits.countryCodes" />
-            <p v-if="!edits.countryCodes.length" class="tvdb-hint">
+            <p v-if="!edits.countryCodes.length" class="cm-hint">
               Страна не указана. Если она неизвестна, можно оставить поле
               пустым.
             </p>
             <div class="tvdb-confirm__genre-field">
               <span class="tvdb-confirm__label">Жанры *</span>
-              <div class="tvdb-genres" role="group" aria-label="Жанры">
+              <div class="cm-pills" role="group" aria-label="Жанры">
                 <button
+                  class="cm-pill"
                   v-for="genre in GenreValues"
                   :key="genre"
                   type="button"
@@ -428,212 +577,252 @@ function toggleGenre(genre: string): void {
                   {{ GenreLabels[genre] }}
                 </button>
               </div>
-              <p v-if="preview.unmappedGenres.length" class="tvdb-hint">
+              <p v-if="preview.unmappedGenres.length" class="cm-hint">
                 Жанры источника без соответствия в справочнике:
                 {{ preview.unmappedGenres.join(", ") }}.
               </p>
             </div>
-          </div>
-        </AppDisclosure>
-        <AppDisclosure
-          v-if="preview.actors.length"
-          class="tvdb-confirm__section"
-          :label="`Актёры · ${selectedActors.length} из ${preview.actors.length}`"
-        >
-          <div class="tvdb-confirm__cast-actions">
-            <label class="tvdb-checkbox"
-              ><input
-                v-model="allActors"
-                aria-label="Весь состав"
-                type="checkbox"
-              />
-              Весь состав</label
-            >
-            <button
-              v-if="remainingActors > 0"
-              type="button"
-              class="tvdb-link"
-              @click="actorLimit += 10"
-            >
-              Добавить ещё {{ Math.min(10, remainingActors) }}
-            </button>
-          </div>
-          <p
-            v-if="selectedActors.some((actor) => actor.canEdit !== false)"
-            class="tvdb-hint"
-          >
-            Нажмите на имя с карандашом, чтобы указать русское написание или
-            фото.
-          </p>
-          <p v-else class="tvdb-hint">
-            Изменить имена и фотографии может автор или администратор.
-          </p>
-          <div class="tvdb-confirm__cast">
-            <template v-for="actor in selectedActors" :key="actor.id">
-              <span
-                v-if="actor.canEdit === false"
-                class="cast-person cast-person--locked"
-                title="Изменить может автор или администратор"
-                >{{ actorLabel(actor) }}</span
-              >
+          </fieldset>
+          <section v-if="preview.actors.length" class="actors">
+            <div class="section-head">
+              <h2 class="cm-title">
+                <BaseIcon name="ph:users" aria-hidden="true" />Актёры
+                <span class="genre"
+                  >{{ selectedActors.length }} из
+                  {{ preview.actors.length }}</span
+                >
+              </h2>
               <button
-                v-else
                 type="button"
-                class="cast-person"
-                :class="{ 'cast-person--edited': drafts[actor.id] }"
-                :disabled="checkingCast || busy"
-                :aria-label="'Изменить актёра ' + displayedName(actor)"
-                @click="editingActor = actor"
+                class="cm-link"
+                :aria-expanded="showCast"
+                aria-controls="cast"
+                @click="showCast = !showCast"
               >
-                <img
-                  v-if="drafts[actor.id]?.photo?.url"
-                  :src="
-                    drafts[actor.id]?.photo?.thumbnailUrl ||
-                    drafts[actor.id]?.photo?.url
-                  "
-                  alt=""
-                />
-                <span>{{ actorLabel(actor) }}</span>
                 <BaseIcon
-                  :name="drafts[actor.id] ? 'ph:check' : 'ph:pencil-simple'"
+                  :name="showCast ? 'ph:caret-up' : 'ph:caret-down'"
                   :width="16"
                   :height="16"
+                  aria-hidden="true"
+                />{{ showCast ? "Свернуть" : "Проверить" }}
+              </button>
+            </div>
+            <div v-show="showCast">
+              <div class="tvdb-confirm__cast-actions">
+                <label class="tvdb-checkbox"
+                  ><input
+                    v-model="allActors"
+                    aria-label="Весь состав"
+                    type="checkbox"
+                  />
+                  Весь состав</label
+                >
+                <button
+                  v-if="remainingActors > 0"
+                  type="button"
+                  class="cm-link"
+                  @click="actorLimit += 10"
+                >
+                  Добавить ещё {{ Math.min(10, remainingActors) }}
+                </button>
+              </div>
+              <p
+                v-if="selectedActors.some((actor) => actor.canEdit !== false)"
+                class="cm-hint"
+              >
+                Нажмите на имя с карандашом, чтобы указать русское написание или
+                фото.
+              </p>
+              <p v-else class="cm-hint">
+                Изменить имена и фотографии может автор или администратор.
+              </p>
+            </div>
+            <div id="cast">
+              <button
+                v-for="actor in shownActors"
+                :key="actor.id"
+                class="cast-person"
+                type="button"
+                :disabled="actor.canEdit === false || checkingCast || busy"
+                :aria-label="
+                  actor.canEdit === false
+                    ? actorLabel(actor) + ' (только просмотр)'
+                    : 'Изменить актёра ' + displayedName(actor)
+                "
+                :title="
+                  actor.canEdit === false
+                    ? 'Изменить может автор или администратор'
+                    : undefined
+                "
+                @click="editingActor = actor"
+              >
+                <span class="portrait"
+                  ><BaseIcon name="ph:user" aria-hidden="true" />
+                  <img
+                    v-if="photo(actor)"
+                    :key="photo(actor)"
+                    :src="photo(actor)"
+                    alt=""
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    @error="($event.target as HTMLImageElement).hidden = true"
+                  />
+                </span>
+                <span>{{ actorLabel(actor) }}</span>
+                <BaseIcon
+                  :name="
+                    actor.canEdit === false
+                      ? 'ph:lock-simple'
+                      : drafts[actor.id]
+                      ? 'ph:check'
+                      : 'ph:pencil-simple'
+                  "
+                  :width="16"
+                  :height="16"
+                  aria-hidden="true"
                 />
               </button>
-            </template>
-          </div>
-          <button
-            v-if="untranslated.length"
-            type="button"
-            class="tvdb-link"
-            aria-label="Обновить переводы актёров"
-            :disabled="checkingCast || busy"
-            @click="refreshCast"
+            </div>
+            <button
+              v-if="!showCast && selectedActors.length > 4"
+              class="cm-link more"
+              type="button"
+              @click="showCast = true"
+            >
+              <BaseIcon
+                name="ph:caret-down"
+                :width="16"
+                :height="16"
+                aria-hidden="true"
+              />Показать ещё {{ selectedActors.length - 4 }}
+            </button>
+            <button
+              v-if="untranslated.length"
+              type="button"
+              class="cm-link"
+              aria-label="Обновить переводы актёров"
+              :disabled="checkingCast || busy"
+              @click="refreshCast"
+            >
+              {{ checkingCast ? "Проверяем…" : "Обновить переводы актёров" }}
+            </button>
+            <p v-if="castNotice" class="cm-hint" role="status">
+              {{ castNotice }}
+            </p>
+          </section>
+          <fieldset
+            v-for="{ actor, choices } in castMatches"
+            :key="actor.id"
+            class="tvdb-actor-match"
           >
-            {{ checkingCast ? "Проверяем…" : "Обновить переводы актёров" }}
-          </button>
-          <p v-if="castNotice" class="tvdb-hint" role="status">
-            {{ castNotice }}
-          </p>
-        </AppDisclosure>
-        <fieldset
-          v-for="{ actor, choices } in castMatches"
-          :key="actor.id"
-          class="tvdb-actor-match"
+            <legend>Возможное совпадение</legend>
+            <strong>{{ displayedName(actor) }}</strong>
+            <p class="cm-hint">
+              Если это тот же человек, выберите карточку для привязки к TheTVDB.
+              Сохраним её фильмы и применим ваши правки при добавлении.
+            </p>
+            <label v-for="candidate in choices" :key="candidate.actorId">
+              <input
+                v-model="actorChoices[actor.id]"
+                type="radio"
+                :name="'person-' + actor.id"
+                :value="candidate.actorId"
+              />
+              {{ candidate.name
+              }}{{
+                candidate.movies.length
+                  ? " — " + candidate.movies.join(", ")
+                  : ""
+              }}
+            </label>
+            <label
+              ><input
+                v-model="actorChoices[actor.id]"
+                type="radio"
+                :name="'person-' + actor.id"
+                value=""
+              />Другой человек — создать отдельную карточку</label
+            >
+          </fieldset>
+        </template>
+        <AppDisclosure
+          v-if="isAdmin && !existingId"
+          class="tvdb-confirm__section"
+          label="Совпадение названий для администратора"
         >
-          <legend>{{ displayedName(actor) }} · возможное совпадение</legend>
-          <p class="tvdb-hint">
-            Если это тот же человек, выберите карточку для привязки к TheTVDB.
-            Сохраним её фильмы и применим ваши правки при добавлении.
+          <p class="cm-hint">
+            Если название совпадает с существующей карточкой, но это другое
+            произведение, подтвердите различие. Причина сохранится в журнале
+            действий.
           </p>
-          <label v-for="candidate in choices" :key="candidate.actorId">
-            <input
-              v-model="actorChoices[actor.id]"
-              type="radio"
-              :name="'person-' + actor.id"
-              :value="candidate.actorId"
+          <label class="tvdb-checkbox"
+            ><input v-model="confirmDistinct" type="checkbox" /> Подтверждаю,
+            что это отдельное произведение</label
+          >
+          <label v-if="confirmDistinct" class="cm-field"
+            >Причина различия, сохраняется в журнале
+            <textarea
+              class="fv-native-field"
+              v-model="distinctReason"
+              minlength="10"
+              maxlength="500"
+              required
+              rows="3"
             />
-            {{ candidate.name
-            }}{{
-              candidate.movies.length ? " · " + candidate.movies.join(", ") : ""
-            }}
           </label>
-          <label
-            ><input
-              v-model="actorChoices[actor.id]"
-              type="radio"
-              :name="'person-' + actor.id"
-              value=""
-            />Другой человек · создать отдельную карточку</label
+        </AppDisclosure>
+      </section>
+      <CollectionPanel
+        v-model:status="personal.watchStatus"
+        v-model:later="personal.seeLater"
+        :busy="busy"
+        :disabled="checkingCast"
+        :error="error || requestError"
+        @cancel="emit('back')"
+      >
+        <template v-if="preview.isSerial">
+          <p
+            v-if="personal.watchStatus === WatchStatus.NOT_STARTED"
+            class="cm-hint"
           >
-        </fieldset>
-      </template>
-      <AppDisclosure
-        v-if="isAdmin && !existingId"
-        class="tvdb-confirm__section"
-        label="Совпадение названий · для администратора"
-      >
-        <p class="tvdb-hint">
-          Если название совпадает с существующей карточкой, но это другое
-          произведение, подтвердите различие. Причина сохранится в журнале
-          действий.
-        </p>
-        <label class="tvdb-checkbox"
-          ><input v-model="confirmDistinct" type="checkbox" /> Подтверждаю, что
-          это отдельное произведение</label
-        >
-        <label v-if="confirmDistinct" class="tvdb-field"
-          >Причина различия, сохраняется в журнале
-          <textarea
-            class="fv-native-field"
-            v-model="distinctReason"
-            minlength="10"
-            maxlength="500"
-            required
-            rows="3"
-          />
-        </label>
-      </AppDisclosure>
-      <h3>Ваша коллекция</h3>
-      <WatchStatusSelect v-model="personal.watchStatus" :disabled="busy" />
-      <label class="tvdb-checkbox"
-        ><ASwitch v-model:checked="personal.seeLater" :disabled="busy" />
-        Смотреть позже</label
-      >
-      <template v-if="preview.isSerial">
-        <p class="tvdb-hint">
-          Для положительного прогресса выберите «Смотрю», «Просмотрено» или
-          «Брошено».
-        </p>
-        <p class="tvdb-hint">
-          {{
-            preview.episodeCount === null
-              ? "Количество серий неизвестно. Процент прогресса не рассчитывается."
-              : `Вышло серий: ${preview.episodeCount}. Без спецвыпусков.`
-          }}
-        </p>
-        <div class="tvdb-field">
-          <label for="tvdb-current-episode">Просмотрено серий — всего</label>
-          <NumberField
-            id="tvdb-current-episode"
-            v-model="personal.currentEpisode"
-            label="Просмотрено серий — всего"
-            :disabled="busy"
-            :min="0"
-            :max="Math.min(preview.episodeCount ?? MAX_EPISODES, MAX_EPISODES)"
-          />
-        </div>
-        <div class="tvdb-field">
-          <label for="tvdb-current-season">Текущий сезон, необязательно</label>
-          <NumberField
-            id="tvdb-current-season"
-            v-model="personal.currentSeason"
-            label="Текущий сезон"
-            :disabled="busy"
-            :min="0"
-            :max="Math.min(preview.seasonCount ?? MAX_SEASONS, MAX_SEASONS)"
-          />
-        </div>
-      </template>
-      <p v-if="error" role="alert" class="tvdb-error">{{ error }}</p>
-      <div class="cm-footer">
-        <AButton
-          size="large"
-          class="cm-footer__cancel"
-          :disabled="busy"
-          @click="emit('back')"
-          >Отмена</AButton
-        >
-        <AButton
-          size="large"
-          class="cm-footer__submit"
-          type="primary"
-          html-type="submit"
-          :disabled="checkingCast"
-          :loading="busy"
-          ><BaseIcon name="ph:plus" :width="18" :height="18" />Добавить</AButton
-        >
-      </div>
+            Чтобы указать прогресс, выберите «Смотрю», «Просмотрено» или
+            «Брошено».
+          </p>
+          <p class="cm-hint">
+            {{
+              preview.episodeCount === null
+                ? "Количество серий неизвестно. Процент прогресса не рассчитывается."
+                : `Вышло серий: ${preview.episodeCount}. Без спецвыпусков.`
+            }}
+          </p>
+          <div class="cm-field">
+            <label for="tvdb-current-episode">Просмотрено серий — всего</label>
+            <NumberField
+              id="tvdb-current-episode"
+              v-model="personal.currentEpisode"
+              label="Просмотрено серий — всего"
+              :disabled="busy"
+              :min="0"
+              :max="
+                Math.min(preview.episodeCount ?? MAX_EPISODES, MAX_EPISODES)
+              "
+            />
+          </div>
+          <div class="cm-field">
+            <label for="tvdb-current-season"
+              >Текущий сезон, необязательно</label
+            >
+            <NumberField
+              id="tvdb-current-season"
+              v-model="personal.currentSeason"
+              label="Текущий сезон"
+              :disabled="busy"
+              :min="0"
+              :max="Math.min(preview.seasonCount ?? MAX_SEASONS, MAX_SEASONS)"
+            />
+          </div>
+        </template>
+      </CollectionPanel>
     </fieldset>
   </form>
   <TvdbActorEditor
@@ -647,227 +836,173 @@ function toggleGenre(genre: string): void {
 </template>
 
 <style scoped lang="scss">
-@use "@/styles/movie-form" as *;
 @use "@/styles/media" as *;
-
-.cm-footer {
-  @include movieFormFooter;
-}
-
 .tvdb-confirm {
-  max-width: 760px;
-
-  &__heading {
-    display: grid;
-    grid-template-columns: 84px minmax(0, 1fr);
-    gap: 20px;
-    margin: 24px 0;
-    align-items: start;
-  }
-
-  &__heading > .movie-poster {
-    height: 126px;
-    border-radius: var(--fv-radius-sm);
-  }
-
-  h2 {
-    margin: 0 0 10px;
-    overflow-wrap: anywhere;
-  }
-
-  &__matches {
-    padding: 16px;
-    background: var(--fv-color-bg-secondary);
-    border-radius: var(--fv-radius-sm);
-    margin-bottom: 20px;
-  }
-
-  &__matches label {
-    display: block;
-    margin: 10px 0;
-  }
-
+  min-width: 0;
   fieldset {
-    border: 0;
     margin: 0;
     padding: 0;
+    border: 0;
     min-width: 0;
   }
-
-  &__section {
-    margin: 24px 0;
+  .cm-grid {
+    margin-top: 18px;
   }
-
-  &__metadata {
-    display: grid;
-    gap: 20px;
-  }
-
-  &__metadata .tvdb-field,
-  &__metadata p {
+  p {
     margin: 0;
   }
-
-  &__genre-field {
+  textarea {
+    resize: vertical;
+    min-height: 110px;
+  }
+  .tvdb-confirm__matches,
+  .tvdb-actor-match {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    background: var(--fv-color-accent-soft);
+    padding: 16px;
+    border-radius: var(--fv-radius-md);
+    legend {
+      float: left;
+      font: 500 16px/22px var(--fv-font-ui);
+      color: var(--fv-color-text-primary);
+      max-width: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
+      cursor: pointer;
+    }
+    input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--fv-color-brand-button);
+      flex: none;
+    }
+  }
+  .tvdb-actor-match {
+    margin-top: 0;
+  }
+  .tvdb-confirm__genre-field {
     display: grid;
     gap: 10px;
   }
-
-  &__label {
-    color: var(--fv-color-text-secondary);
-    font-size: 14px;
-    font-weight: 500;
-  }
-
-  &__metadata :deep(.msfield__label) {
-    font-size: 14px;
-  }
-
-  &__metadata :deep(.msfield__control) {
-    min-height: 52px;
-  }
-
-  &__cast-actions {
+  .tvdb-confirm__cast-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 24px;
-  }
-
-  &__cast-actions .tvdb-checkbox {
-    margin: 0;
-  }
-
-  &__cast {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    line-height: 1.6;
-    margin: 12px 0;
-    overflow-wrap: anywhere;
-  }
-
-  :deep(.ant-select-single.ant-select-lg .ant-select-selector) {
-    height: 52px;
-    padding: 0 14px;
-    font-size: 15px;
-  }
-
-  :deep(.ant-select-single.ant-select-lg .ant-select-selection-item) {
-    line-height: 49px;
-  }
-
-  :deep(.ant-select-arrow) {
-    color: var(--fv-color-text-secondary);
+    gap: 8px 16px;
   }
 }
-
-.cast-person {
-  display: inline-flex;
+.data,
+.actors {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.section-head {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.description {
+  white-space: pre-line;
+  line-height: 1.6;
+}
+.genre {
+  font: 500 13px/18px var(--fv-font-ui);
+  letter-spacing: 0;
+  border-radius: 20px;
+  background: var(--fv-color-bg-secondary);
+  padding: 4px 10px;
+}
+.actors {
+  border-top: 1px solid var(--fv-color-border);
+  padding-top: 16px;
+  gap: 12px;
+}
+#cast {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  min-height: 44px;
-  max-width: 100%;
-  padding: 6px 12px;
-  border-radius: var(--fv-radius-sm);
-  border: 1px solid var(--fv-color-border);
-  background: var(--fv-color-bg-primary);
+}
+.cast-person {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--fv-color-bg-secondary);
   color: var(--fv-color-text-primary);
-  font: inherit;
-  text-align: left;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+  border: 1px solid transparent;
+  border-radius: 14px;
   cursor: pointer;
-  svg {
-    color: var(--fv-color-link);
+  text-align: left;
+  overflow-wrap: anywhere;
+  font: 500 14px/20px var(--fv-font-ui);
+  > svg {
+    margin-left: auto;
     flex: none;
   }
-  img {
-    width: 26px;
-    height: 26px;
-    object-fit: cover;
-    border-radius: 50%;
-  }
-  &:hover:not(:disabled):not(.cast-person--locked) {
-    border-color: var(--fv-color-accent);
-  }
-  &--edited {
-    background: var(--fv-color-positive-soft);
-  }
-  &--locked {
-    cursor: default;
+  &:disabled {
+    opacity: 1;
     color: var(--fv-color-text-secondary);
   }
-}
-
-.tvdb-genres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-
-  button {
-    display: inline-flex;
-    align-items: center;
-    height: 36px;
-    padding: 0 16px;
-    border: 1px solid var(--fv-color-border);
-    border-radius: 999px;
-    background: var(--fv-color-bg-primary);
-    color: var(--fv-color-text-primary);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-
-    @include mediaMax(400px) {
-      height: 32px;
-      padding: 0 12px;
-      font-size: 13px;
-    }
-
-    &:hover {
-      background: var(--fv-color-bg-secondary);
+  @include mediaHover {
+    &:enabled:hover {
+      border-color: var(--fv-color-brand);
     }
   }
-
-  button[aria-pressed="true"] {
-    background: var(--fv-color-text-primary);
-    border-color: transparent;
-    color: var(--fv-color-bg-primary);
+}
+.portrait {
+  display: grid;
+  place-items: center;
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--fv-color-bg-primary);
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 }
-
-.tvdb-actor-match {
-  min-width: 0;
-  padding: 12px 16px;
-  margin: 12px 0;
-  border: 1px solid var(--fv-color-border);
-  border-radius: var(--fv-radius-md);
-  overflow-wrap: anywhere;
-  legend {
-    font-weight: 500;
-    max-width: 100%;
-  }
-  label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    cursor: pointer;
-  }
-  input {
-    accent-color: var(--fv-color-brand);
-  }
-}
-
 .tvdb-checkbox {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 18px 0;
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: var(--fv-color-text-primary);
+  gap: 10px;
+  min-height: 40px;
+  font-size: 14px;
   cursor: pointer;
+}
+.tvdb-checkbox input {
+  accent-color: var(--fv-color-brand-button);
+}
+@include mediaMax(1000px) {
+  #cast {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@include mediaMax(767.98px) {
+  .data {
+    gap: 16px;
+  }
+  .tvdb-confirm .cm-grid {
+    margin-top: 12px;
+  }
 }
 </style>

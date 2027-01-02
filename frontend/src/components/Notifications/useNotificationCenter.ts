@@ -19,6 +19,11 @@ import type {
   NotificationView,
 } from "./center.types";
 
+export type NotificationReadTarget = { through: string } & (
+  | { scope: NotificationSection }
+  | { scope: "person"; actorId: string }
+);
+
 export function useNotificationCenter(userId: Ref<string | undefined>) {
   const section = ref<NotificationSection>("people");
   const view = reactive<Record<NotificationSection, NotificationView>>({
@@ -42,6 +47,8 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
     system: 0,
     asOf: new Date().toISOString(),
   });
+  const summaryError = shallowRef("");
+  const refreshing = shallowRef(false);
   const senders = reactive({
     items: [] as NotificationSender[],
     total: 0,
@@ -73,6 +80,7 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
   let eventRequest: AbortController | undefined;
   let summaryRequest: AbortController | undefined;
   let generation = 0;
+  let syncingRead = false;
   let eventContext = "";
   const eventPage = computed({
     get: () =>
@@ -108,7 +116,7 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
     userId.value ? `/users/${userId.value}/notification-center` : ""
   );
 
-  async function loadSenders(): Promise<void> {
+  async function loadSenders(newPage = false): Promise<void> {
     directoryRequest?.abort();
     if (!endpoint.value) return;
 
@@ -133,12 +141,13 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
       if (current.signal.aborted) return;
       senders.items = data.items;
       senders.total = data.total;
-      if (!selected.value && data.items[0]) selected.value = data.items[0];
-      if (!selected.value && section.value === "people") events.phase = "ready";
-      if (selected.value) {
-        const fresh = data.items.find((item) => item.id === selected.value!.id);
 
-        if (fresh) selected.value = fresh;
+      const fresh = data.items.find((item) => item.id === selected.value?.id);
+
+      if (fresh) selected.value = fresh;
+      else if (!selected.value || newPage || !data.total) {
+        selected.value = data.items[0] ?? null;
+        mobileDetail.value = false;
       }
 
       const last = Math.max(1, Math.ceil(data.total / 6));
@@ -231,6 +240,8 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
 
     const current = (summaryRequest = new AbortController());
 
+    refreshing.value = true;
+
     try {
       const { data } = await api.get<NotificationSummary>(
         endpoint.value + "/summary",
@@ -238,13 +249,16 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
       );
 
       if (current.signal.aborted) return;
+      summaryError.value = "";
       Object.assign(summary, data);
       await Promise.all([loadSenders(), loadEvents()]);
     } catch (error) {
       if (!current.signal.aborted)
-        events.error = friendlyRequestError(error, {
+        summaryError.value = friendlyRequestError(error, {
           fallback: "Не удалось обновить уведомления.",
         });
+    } finally {
+      if (!current.signal.aborted) refreshing.value = false;
     }
   }
 
@@ -264,7 +278,14 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
     try {
       await action();
       if (version !== generation) return false;
-      await notifications.hydrate(owner);
+      // hydrate меняет changeVersion. Сводку после записи обновляем один раз здесь.
+      syncingRead = true;
+      try {
+        await notifications.hydrate(owner);
+      } finally {
+        if (version === generation) syncingRead = false;
+      }
+
       if (version !== generation) return false;
       await refresh();
 
@@ -296,23 +317,17 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
     return mutate(() => api.patch(path));
   }
 
-  async function readScope(person = false): Promise<boolean> {
+  async function readScope(target: NotificationReadTarget): Promise<boolean> {
     if (!endpoint.value) return false;
 
-    return mutate(() =>
-      api.post(endpoint.value + "/read", {
-        scope:
-          section.value === "system" ? "system" : person ? "person" : "people",
-        ...(person && selected.value ? { actorId: selected.value.id } : {}),
-        through: summary.asOf,
-      })
-    );
+    return mutate(() => api.post(endpoint.value + "/read", target));
   }
 
   watch(
     userId,
     () => {
       generation++;
+      syncingRead = false;
       directoryRequest?.abort();
       eventRequest?.abort();
       summaryRequest?.abort();
@@ -337,6 +352,8 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
       appliedSearch.system = "";
       for (const id of Object.keys(peoplePages)) delete peoplePages[id];
       mutation.value = { status: "idle" };
+      summaryError.value = "";
+      refreshing.value = false;
       summary.people = 0;
       summary.system = 0;
       void refresh();
@@ -368,7 +385,7 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
     );
   }
 
-  watch([senderPage, senderSearch], () => void loadSenders());
+  watch([senderPage, senderSearch], () => void loadSenders(true));
   watch(
     [
       section,
@@ -382,13 +399,19 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
     () => void loadEvents()
   );
 
-  watch([kind, category, () => unreadOnly[section.value]], () => {
-    eventPage.value = 1;
+  watch([kind, () => unreadOnly.people], () => {
+    for (const id of Object.keys(peoplePages)) peoplePages[id] = 1;
+  });
+
+  watch([category, () => unreadOnly.system], () => {
+    systemPage.value = 1;
   });
 
   watch(
     () => notifications.changeVersion,
-    () => void refresh()
+    () => {
+      if (!syncingRead) void refresh();
+    }
   );
 
   onScopeDispose(() => {
@@ -411,6 +434,8 @@ export function useNotificationCenter(userId: Ref<string | undefined>) {
     kind,
     category,
     summary,
+    summaryError,
+    refreshing,
     senders,
     events,
     saving,

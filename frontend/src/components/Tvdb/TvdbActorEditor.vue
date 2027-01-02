@@ -111,7 +111,7 @@ async function apply(): Promise<void> {
           >Введите имя кириллицей или оставьте поле пустым.</small
         >
         <div>
-          <p>Фото <span>· необязательно</span></p>
+          <p>Фото <span>(необязательно)</span></p>
           <ImagePicker
             v-model="photo"
             purpose="ACTOR_PHOTO"
@@ -151,6 +151,7 @@ async function apply(): Promise<void> {
   </BaseModal>
 </template>
 <style scoped lang="scss">
+@use "@/styles/media" as *;
 .cast-editor {
   display: grid;
   gap: 16px;
@@ -164,7 +165,7 @@ async function apply(): Promise<void> {
   input {
     min-width: 0;
     width: 100%;
-    height: 46px;
+    height: 44px;
     padding: 0 12px;
     border: 1px solid var(--fv-color-border);
     border-radius: var(--fv-radius-sm);
@@ -191,17 +192,19 @@ async function apply(): Promise<void> {
 }
 .cast-action {
   flex: 1;
-  min-height: 46px;
+  min-height: 40px;
+  @include mediaMax(767.98px) {
+    min-height: 44px;
+  }
   padding: 0 10px;
   cursor: pointer;
   border: 0;
-  border-radius: var(--fv-radius-sm);
+  border-radius: 999px;
   color: var(--fv-color-text-primary);
   background: var(--fv-color-bg-secondary);
-  font: inherit;
-  font-weight: 500;
+  font: 500 14px/20px var(--fv-font-ui);
   &--primary {
-    background: var(--fv-color-brand);
+    background: var(--fv-color-brand-button);
     color: #fff;
   }
   &:disabled {

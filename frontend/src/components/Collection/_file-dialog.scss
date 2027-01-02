@@ -1,0 +1,249 @@
+@use "@/styles/media" as *;
+
+@mixin fileDialog {
+  --file-pad: 24px;
+  --file-target: 40px;
+  --file-gap: 18px;
+  --file-muted: color-mix(
+    in srgb,
+    var(--fv-color-text-secondary) 80%,
+    var(--fv-color-bg-inverted)
+  );
+  --file-link: color-mix(
+    in srgb,
+    var(--fv-color-accent) 60%,
+    var(--fv-color-bg-inverted)
+  );
+  --file-hover: color-mix(
+    in srgb,
+    var(--fv-color-accent) 8%,
+    var(--fv-color-bg-primary)
+  );
+  --file-active: color-mix(
+    in srgb,
+    var(--fv-color-accent) 13%,
+    var(--fv-color-bg-primary)
+  );
+  --file-error: color-mix(
+    in srgb,
+    var(--fv-color-negative) 50%,
+    var(--fv-color-bg-inverted)
+  );
+  --file-positive: color-mix(
+    in srgb,
+    var(--fv-color-positive) 40%,
+    var(--fv-color-bg-inverted)
+  );
+  font: 400 15px/1.45 var(--fv-font-ui);
+  overflow-wrap: anywhere;
+
+  .modal__header {
+    padding: 20px var(--file-pad) 14px;
+  }
+  .modal__header-text {
+    font: 700 23px/1.45 var(--fv-font-display);
+    letter-spacing: -0.03em;
+  }
+  .modal__close {
+    width: var(--file-target);
+    height: var(--file-target);
+  }
+  .modal__body {
+    padding: 4px var(--file-pad) 22px;
+    scrollbar-gutter: auto;
+  }
+  .modal__footer {
+    padding: 14px var(--file-pad) max(16px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--fv-color-border);
+    gap: 8px;
+  }
+  @at-root :where(#{&}) :is(button:not(.modal__close), .file-choice) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: var(--file-target);
+    padding: 6px 14px;
+    border: 1px solid transparent;
+    border-radius: 26px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: 500 14px/1.3 var(--fv-font-ui);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  svg {
+    flex: none;
+    display: block;
+  }
+  :where(button, summary, textarea, select):focus-visible {
+    outline: 2px solid var(--fv-color-accent);
+    outline-offset: 2px;
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .file-button {
+    background: var(--fv-color-bg-primary);
+    border-color: var(--fv-color-border);
+    padding-inline: 16px;
+    white-space: nowrap;
+    transition: background var(--fv-motion-fast),
+      border-color var(--fv-motion-fast);
+    @include mediaHover {
+      &:enabled:hover {
+        background: var(--file-hover);
+        border-color: color-mix(
+          in srgb,
+          var(--fv-color-accent) 38%,
+          var(--fv-color-border)
+        );
+      }
+    }
+    &:enabled:active {
+      background: var(--file-active);
+    }
+  }
+  .file-primary {
+    color: white;
+    background: var(--fv-color-brand-button);
+    border-color: transparent;
+    font-weight: 700;
+    min-width: 148px;
+    @include mediaHover {
+      &:enabled:hover {
+        background: color-mix(in srgb, var(--fv-color-brand-button) 90%, black);
+        border-color: transparent;
+      }
+    }
+    &:enabled:active {
+      background: color-mix(in srgb, var(--fv-color-brand-button) 82%, black);
+    }
+  }
+  .file-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 26px;
+    background: var(--fv-color-bg-secondary);
+    button {
+      flex: 1;
+      white-space: nowrap;
+      color: var(--file-muted);
+      padding-inline: 12px;
+      @include mediaHover {
+        &[aria-pressed="false"]:enabled:hover {
+          background: var(--fv-color-bg-hover);
+        }
+      }
+    }
+    button[aria-pressed="true"] {
+      background: var(--fv-color-bg-inverted);
+      color: var(--fv-color-text-inverted);
+      font-weight: 700;
+    }
+  }
+  .file-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--file-hover);
+    color: var(--fv-color-text-primary);
+    border-radius: 16px;
+    font: 500 14px/1.43 var(--fv-font-ui);
+    margin: 0;
+    &[role="alert"] {
+      background: var(--fv-color-negative-soft);
+      color: var(--file-error);
+    }
+    &:focus {
+      outline: none;
+    }
+  }
+  .file-heading {
+    font: 700 16px/1.25 var(--fv-font-display);
+    letter-spacing: -0.02em;
+    color: inherit;
+  }
+  h4.file-heading {
+    margin: 0;
+  }
+  pre {
+    margin: 0;
+    font: 400 13px/1.5 ui-monospace, Menlo, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  @include mediaMax(767.98px) {
+    --file-target: 44px;
+    --file-pad: 18px;
+    --file-gap: 14px;
+    .modal__header {
+      padding: 20px var(--file-pad) 9px;
+    }
+    .modal__header-text {
+      font-size: 19px;
+    }
+    .modal__body {
+      padding-bottom: 14px;
+    }
+    .modal__footer {
+      padding: 12px var(--file-pad) max(14px, env(safe-area-inset-bottom));
+    }
+    .file-button {
+      padding-inline: 13px;
+    }
+    .file-tabs button {
+      padding-inline: 9px;
+    }
+    .file-primary {
+      min-width: 0;
+      flex: auto;
+    }
+  }
+  @include mediaMax(380px) {
+    --file-pad: 14px;
+    --file-gap: 12px;
+    .modal__header-text {
+      font-size: 17px;
+    }
+    .modal__footer {
+      gap: 6px;
+    }
+    .file-button {
+      font-size: 13px;
+      padding-inline: 11px;
+    }
+    .file-tabs button {
+      font-size: 13px;
+      gap: 5px;
+      padding-inline: 7px;
+    }
+    .modal__footer .file-primary svg {
+      display: none;
+    }
+  }
+  @include mediaMaxHeight(520px) {
+    --file-gap: 10px;
+    .modal__header {
+      padding-block: 10px 6px;
+    }
+    .modal__grabber {
+      display: none;
+    }
+    .modal__footer {
+      padding-block: 6px max(8px, env(safe-area-inset-bottom));
+    }
+  }
+  @include mediaReducedMotion {
+    .file-button {
+      transition: none;
+    }
+  }
+}

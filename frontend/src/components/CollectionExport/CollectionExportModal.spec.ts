@@ -137,13 +137,18 @@ describe("Выгрузка коллекции", () => {
     let finishPrint!: () => void;
 
     vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
-    mocks.print.mockReturnValueOnce(new Promise<void>((resolve) => {
-      finishPrint = resolve;
-    }));
+    mocks.print.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishPrint = resolve;
+      })
+    );
 
     await wrapper.get('input[value="pdf"]').setValue(true);
     mocks.get.mockResolvedValueOnce({
-      data: { exportedAt: "2026-10-16T00:00:00Z", movies: [{ title: "Фильм" }] },
+      data: {
+        exportedAt: "2026-10-16T00:00:00Z",
+        movies: [{ title: "Фильм" }],
+      },
       headers: {},
     });
 
@@ -247,6 +252,69 @@ describe("Выгрузка коллекции", () => {
 
     expect(mocks.blobs[0].type).toBe("application/pdf");
     expect(mocks.names[0]).toMatch(/\.pdf$/);
+    expect(mocks.print).not.toHaveBeenCalled();
+  });
+
+  it("показывает всю выгрузку в предпросмотре без автоматического скачивания и сохраняет этот файл", async () => {
+    await click("Предпросмотр");
+    expect(wrapper.get("pre").text()).toContain("Тайтл 22");
+    expect(mocks.blobs).toHaveLength(0);
+    await click("Скачать JSON");
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    expect(await mocks.blobs[0].text()).toBe(payload);
+  });
+
+  it("отменяет предпросмотр предыдущего формата и не показывает запоздалый результат", async () => {
+    let finish!: (value: unknown) => void;
+
+    mocks.get.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+
+    await click("Предпросмотр");
+
+    const signal = mocks.get.mock.calls[0][1].signal as AbortSignal;
+
+    await click("Настройки");
+    await wrapper.get('input[value="pdf"]').setValue(true);
+    mocks.get.mockResolvedValueOnce({
+      data: {
+        exportedAt: "2026-10-16T00:00:00Z",
+        movies: [
+          { title: "Солярис", year: 1972, personalRate: 9, completedAt: null },
+        ],
+      },
+    });
+
+    await click("Предпросмотр");
+    finish({ data: new Blob([payload]) });
+    await flushPromises();
+    expect(signal.aborted).toBe(true);
+    expect(wrapper.text()).toContain("Солярис");
+    expect(wrapper.text()).not.toContain("Тайтл 22");
+    expect(mocks.pdf).not.toHaveBeenCalled();
+  });
+
+  it("не оставляет пустую загрузку после ошибки скачивания при открытом предпросмотре", async () => {
+    mocks.get.mockRejectedValue(new Error("network"));
+    await click("Предпросмотр");
+    await click("Скачать JSON");
+    expect(wrapper.get(".export-preview").attributes("aria-busy")).toBe(
+      "false"
+    );
+
+    expect(wrapper.get(".export-preview").text()).toContain("Повторить");
+    expect(mocks.blobs).toHaveLength(0);
+  });
+
+  it("при блокировке печати объясняет причину и не запрашивает данные", async () => {
+    vi.spyOn(window, "open").mockReturnValue(null);
+    await wrapper.get('input[value="pdf"]').setValue(true);
+    await click("Открыть для печати");
+    expect(wrapper.get('[role="alert"]').text()).toContain("всплывающее окно");
+    expect(mocks.get).not.toHaveBeenCalled();
     expect(mocks.print).not.toHaveBeenCalled();
   });
 });

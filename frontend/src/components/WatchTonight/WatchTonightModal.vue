@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import {
-  blurAfterTouchSelect,
-  selectPopupContainer,
-} from "@/utils/touchSelect";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { useRouter } from "vue-router";
-import {
-  Button as AButton,
-  Select as ASelect,
-  Spin as ASpin,
-} from "ant-design-vue";
+import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import BaseModal from "@/components/BaseModal/BaseModal.vue";
-import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
+import WatchTonightCard from "./WatchTonightCard.vue";
+import WatchTonightFilter from "./WatchTonightFilter.vue";
 import { useMainStore } from "@/state/state";
 import { fetchWatchTonight } from "@/services/watchTonight";
 import type { MovieApiResponse } from "@/stores/movies/types";
@@ -19,14 +12,14 @@ import {
   GenreLabels,
   GenreValues,
 } from "@/components/Genres/constants/genres.constants";
-import { contentTypeLabel } from "@/utils/content-kind";
-import { formatYear, pluralForm, pluralize, PLURAL } from "@/utils";
+import { pluralize } from "@/utils";
 import { createRequestGuard } from "@/utils/requestGuard";
 
 const props = defineProps<{ modelValue: boolean }>();
 const emit = defineEmits<{ "update:modelValue": [value: boolean] }>();
 const main = useMainStore();
 const router = useRouter();
+const content = useTemplateRef<HTMLDivElement>("content");
 const movies = ref<MovieApiResponse[]>([]);
 const selected = ref<MovieApiResponse | null>(null);
 const seen = ref(new Set<string>());
@@ -69,30 +62,50 @@ const remaining = computed(() => filtered.value.length - seen.value.size);
 const allShown = computed(
   () => filtered.value.length > 1 && remaining.value === 0
 );
-const meta = computed(() =>
-  selected.value
-    ? [
-        selected.value.publishDate
-          ? formatYear(selected.value.publishDate)
-          : null,
-        contentTypeLabel(selected.value),
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : ""
+const showFilters = computed(
+  () => phase.value === "ready" && movies.value.length > 0
 );
-const genres = computed(
-  () =>
-    selected.value?.genres
-      .map((value) => {
-        const match = GenreValues.find(
-          (genreValue) => genreValue.toUpperCase() === value.toUpperCase()
-        );
+const availability = computed(() => {
+  if (filtered.value.length === 1) return "Единственный вариант";
+  if (allShown.value) return "Все варианты показаны";
 
-        return match ? GenreLabels[match] : value;
-      })
-      .join(" · ") ?? ""
-);
+  return `Ещё ${pluralize(remaining.value, [
+    "вариант",
+    "варианта",
+    "вариантов",
+  ])} без повторов`;
+});
+const message = computed(() => {
+  if (phase.value === "loading") {
+    return {
+      icon: "ph:circle-dashed",
+      title: "Загружаем список…",
+      text: "Проверяем, что вы отложили и ещё не начали смотреть.",
+    };
+  }
+
+  if (phase.value === "error") {
+    return {
+      icon: "ph:cloud-warning",
+      title: "Не удалось загрузить список",
+      text: "Проверьте соединение и попробуйте ещё раз.",
+    };
+  }
+
+  if (phase.value !== "ready" || selected.value) return null;
+
+  return showFilters.value
+    ? {
+        icon: "ph:magnifying-glass",
+        title: "Нет совпадений",
+        text: "Среди отложенных фильмов и сериалов, которые вы ещё не начали смотреть, нет подходящих. Попробуйте другие фильтры.",
+      }
+    : {
+        icon: "ph:bookmarks-simple",
+        title: "Пока нечего предложить",
+        text: "Отметьте в каталоге то, что хотите посмотреть позже. В подбор попадут только ещё не начатые фильмы и сериалы.",
+      };
+});
 
 function choose(): void {
   const available = filtered.value.filter((movie) => !seen.value.has(movie.id));
@@ -112,6 +125,15 @@ function restart(): void {
 }
 
 watch(filtered, restart);
+watch(
+  selected,
+  () => {
+    const body = content.value?.closest(".modal__body");
+
+    if (body) body.scrollTop = 0;
+  },
+  { flush: "post" }
+);
 
 function invalidate(): void {
   guard.invalidate();
@@ -164,7 +186,17 @@ watch(
 );
 
 onBeforeUnmount(invalidate);
+
+function retry(): void {
+  content.value
+    ?.closest<HTMLElement>('[role="dialog"]')
+    ?.focus({ preventScroll: true });
+
+  void load();
+}
+
 function resetFilters(): void {
+  content.value?.querySelector("select")?.focus({ preventScroll: true });
   kind.value = "any";
   genre.value = "any";
 }
@@ -184,296 +216,470 @@ function navigate(path: string): void {
   >
     <template #title>Что посмотреть сегодня?</template>
     <template #body>
-      <p class="watch-tonight__intro">
-        Выбираем из ещё не начатого в «Буду смотреть».
-      </p>
-      <div v-if="phase === 'loading'" class="watch-tonight__state" role="status">
-        <ASpin />
-        <p>Загружаем список…</p>
-      </div>
-      <div v-else-if="phase === 'error'" class="watch-tonight__state" role="alert">
-        <h3>Не удалось загрузить список</h3>
-        <p>Проверьте соединение и попробуйте ещё раз.</p>
-        <AButton @click="load">Повторить</AButton>
-      </div>
-      <div v-else-if="phase === 'ready' && !movies.length" class="watch-tonight__state">
-        <h3>Добавьте произведения на потом</h3>
-        <p>
-          Отмечайте интересное в каталоге как «Буду смотреть» — тогда здесь
-          появятся варианты.
-        </p>
-        <AButton @click="navigate('/library/catalog')">Открыть каталог</AButton>
-      </div>
-      <template v-else-if="phase === 'ready'">
-        <div class="watch-tonight__filters">
-          <div>
-            <label for="watch-tonight-kind">Тип</label
-            ><ASelect
-              @select="blurAfterTouchSelect"
-              :get-popup-container="selectPopupContainer"
-              :list-height="160"
-              v-model:value="kind"
-              id="watch-tonight-kind"
-              size="large"
-              :options="typeOptions"
-            />
-          </div>
-          <div>
-            <label for="watch-tonight-genre">Жанр</label
-            ><ASelect
-              @select="blurAfterTouchSelect"
-              :get-popup-container="selectPopupContainer"
-              :list-height="160"
-              v-model:value="genre"
-              id="watch-tonight-genre"
-              size="large"
-              :options="genreOptions"
-            />
+      <div ref="content" class="watch-tonight__content">
+        <div v-if="showFilters" class="watch-tonight__filters">
+          <WatchTonightFilter
+            id="watch-tonight-kind"
+            v-model="kind"
+            label="Тип"
+            icon="ph:film-slate"
+            :options="typeOptions"
+          />
+          <WatchTonightFilter
+            id="watch-tonight-genre"
+            v-model="genre"
+            label="Жанр"
+            icon="ph:squares-four"
+            :options="genreOptions"
+          />
+        </div>
+
+        <div v-if="selected && phase === 'ready'" class="watch-tonight__result">
+          <WatchTonightCard
+            :movie="selected"
+            :by-type="kind !== 'any'"
+            :by-genre="genre !== 'any'"
+            aria-live="polite"
+            aria-atomic="true"
+          />
+          <div class="watch-tonight__progress" role="status">
+            <strong>{{ seen.size }} из {{ filtered.length }}</strong>
+            <span class="track" aria-hidden="true">
+              <span
+                :style="{ width: (100 * seen.size) / filtered.length + '%' }"
+              />
+            </span>
+            <span>{{ availability }}</span>
           </div>
         </div>
-        <template v-if="selected">
-          <p class="watch-tonight__count">
-            {{
-              pluralForm(filtered.length, ["Подходит", "Подходят", "Подходят"])
-            }}
-            {{ pluralize(filtered.length, PLURAL.title) }}
-          </p>
-          <div class="watch-tonight__suggestion">
-            <MoviePoster
-              class="watch-tonight__poster"
-              :src="selected.poster?.thumbnailUrl || selected.poster?.url"
-              :seed="selected.id"
-              :title="selected.title"
-              :meta="meta"
-              loading="eager"
+
+        <div
+          v-else-if="message"
+          class="watch-tonight__state"
+          :class="phase"
+          :role="phase === 'error' ? 'alert' : 'status'"
+        >
+          <span class="symbol" aria-hidden="true">
+            <BaseIcon :name="message.icon" :width="32" :height="32" />
+          </span>
+          <h3>{{ message.title }}</h3>
+          <p>{{ message.text }}</p>
+          <button
+            v-if="showFilters"
+            type="button"
+            class="tonight-action primary"
+            @click="resetFilters"
+          >
+            <BaseIcon
+              name="ph:arrow-counter-clockwise"
+              :width="18"
+              :height="18"
             />
-            <div class="watch-tonight__text">
-              <h3>{{ selected.title }}</h3>
-              <p class="watch-tonight__meta">{{ meta }}</p>
-              <p class="watch-tonight__genres">{{ genres }}</p>
-              <p class="watch-tonight__reason">
-                <strong>Почему этот вариант</strong
-                >{{
-                  genre === "any"
-                    ? "Вы отложили его на потом и ещё не начинали."
-                    : "Он в «Буду смотреть», ещё не начат и подходит под выбранный жанр."
-                }}
-              </p>
-            </div>
-          </div>
-          <p class="watch-tonight__availability" role="status">
-            <template v-if="filtered.length === 1"
-              >Это единственное подходящее произведение. Можно изменить
-              фильтры.</template
-            ><template v-else-if="allShown"
-              >Все подходящие варианты показаны. Можно начать подбор
-              заново.</template
-            ><template v-else
-              >Осталось ещё
-              {{ pluralize(remaining, ["вариант", "варианта", "вариантов"]) }}
-              без повторов.</template
-            >
-          </p>
-        </template>
-        <div v-else class="watch-tonight__state">
-          <h3>Попробуйте другие фильтры</h3>
-          <p>
-            В «Буду смотреть» нет ещё не начатых произведений с таким типом и
-            жанром.
-          </p>
-          <AButton @click="resetFilters">Сбросить фильтры</AButton>
+            Сбросить фильтры
+          </button>
         </div>
-      </template>
+      </div>
     </template>
     <template #footer>
       <template v-if="selected && phase === 'ready'">
-        <AButton
+        <button
+          type="button"
+          class="tonight-action"
           :disabled="filtered.length === 1"
           @click="allShown ? restart() : choose()"
-          >{{ allShown ? "Начать заново" : "Другой вариант" }}</AButton
         >
-        <AButton type="primary" @click="navigate(`/detail/${selected.id}`)"
-          >Открыть карточку</AButton
+          <BaseIcon
+            :name="allShown ? 'ph:arrow-counter-clockwise' : 'ph:shuffle'"
+            :width="18"
+            :height="18"
+          />
+          {{ allShown ? "Начать заново" : "Другой вариант" }}
+        </button>
+        <button
+          type="button"
+          class="tonight-action primary"
+          @click="navigate(`/detail/${selected.id}`)"
         >
+          Открыть карточку
+          <BaseIcon name="ph:arrow-right" :width="18" :height="18" />
+        </button>
       </template>
-      <AButton v-else @click="emit('update:modelValue', false)"
-        >Закрыть</AButton
-      >
+      <template v-else>
+        <button
+          type="button"
+          class="tonight-action"
+          @click="emit('update:modelValue', false)"
+        >
+          Закрыть
+        </button>
+        <button
+          v-if="phase === 'error'"
+          type="button"
+          class="tonight-action primary"
+          @click="retry"
+        >
+          <BaseIcon name="ph:arrow-clockwise" :width="18" :height="18" />
+          Повторить
+        </button>
+        <button
+          v-else-if="phase === 'ready' && !movies.length"
+          type="button"
+          class="tonight-action primary"
+          @click="navigate('/library/catalog')"
+        >
+          <BaseIcon name="ph:squares-four" :width="18" :height="18" />
+          Открыть каталог
+        </button>
+      </template>
     </template>
   </BaseModal>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss">
 @use "@/styles/media" as *;
 
-.watch-tonight {
-  font-family: var(--fv-font-ui);
-  font-weight: var(--fv-weight-regular);
+.modal-backdrop:has(> .watch-tonight) {
+  padding: max(30px, env(safe-area-inset-top))
+    max(24px, env(safe-area-inset-right)) max(30px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
+  background: rgba(16, 21, 31, 0.49);
+  backdrop-filter: blur(5px);
 
-  &__intro,
-  &__count,
-  &__availability {
-    color: var(--fv-color-text-secondary);
-    font-size: var(--fv-text-p4-size);
-    line-height: var(--fv-text-p4-lh);
+  @include mediaMax($tablet - 0.02px) {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+      env(safe-area-inset-left);
   }
-
-  &__meta,
-  &__genres,
-  &__reason,
-  &__state p {
-    font-size: var(--fv-text-p3-size);
-    line-height: var(--fv-text-p3-lh);
+  @include mediaMaxHeight(500px) {
+    padding-block: env(safe-area-inset-top) 0;
   }
+}
+.modal.watch-tonight {
+  --tonight-target: 40px;
+  --tonight-pad: 24px;
+  --tonight-gap: 18px;
+  --tonight-muted: color-mix(
+    in srgb,
+    var(--fv-color-text-secondary) 79%,
+    var(--fv-color-bg-inverted)
+  );
+  --tonight-link: color-mix(
+    in srgb,
+    var(--fv-color-accent) 60%,
+    var(--fv-color-bg-inverted)
+  );
+  --tonight-active: color-mix(
+    in srgb,
+    var(--fv-color-accent) 12%,
+    var(--fv-color-bg-primary)
+  );
+  max-width: 590px;
+  max-height: min(850px, 100%);
+  font: 400 15px/1.43 var(--fv-font-ui);
 
-  &__meta,
-  &__reason {
-    color: var(--fv-color-text-secondary);
+  svg {
+    flex: none;
   }
-
-  &__intro {
-    margin: 0;
+  .modal__header {
+    padding: 18px var(--tonight-pad) 14px;
   }
-
-  &__filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin: 20px 0;
-  }
-
-  &__filters > div {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-    font-size: var(--fv-text-p4-size);
-    line-height: var(--fv-text-p4-lh);
-    color: var(--fv-color-text-secondary);
-  }
-
-  &__filters :deep(.ant-select) {
-    width: 100%;
-  }
-
-  &__count {
-    margin: 0 0 14px;
-  }
-
-  &__suggestion {
-    display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
-    gap: 18px;
-    align-items: start;
-  }
-
-  &__poster {
-    aspect-ratio: 2 / 3;
-    height: auto;
-    border-radius: 12px;
-  }
-
-  &__text {
-    min-width: 0;
-  }
-
-  &__text h3 {
-    font-size: var(--fv-text-h3-size);
-    line-height: var(--fv-text-h3-lh);
-    font-weight: var(--fv-weight-medium);
-    margin: 0 0 var(--fv-space-12);
-    overflow-wrap: anywhere;
-  }
-
-  &__meta {
-    margin: 0 0 var(--fv-space-8);
-  }
-
-  &__genres {
-    margin: 0 0 var(--fv-space-16);
-  }
-
-  &__reason {
-    margin: 0;
-  }
-
-  &__reason strong {
+  .modal__header-text {
     display: block;
-    font-weight: var(--fv-weight-medium);
-    color: var(--fv-color-text-primary);
-    margin-bottom: var(--fv-space-8);
+    overflow: visible;
+    font: 700 23px/1.4 var(--fv-font-display);
+    letter-spacing: -0.03em;
+    text-wrap: pretty;
   }
-
-  &__availability {
-    margin: var(--fv-space-24) 0 0;
+  .modal__close {
+    width: var(--tonight-target);
+    height: var(--tonight-target);
+    color: var(--tonight-muted);
   }
-
-  &__state {
-    text-align: center;
-    padding: var(--fv-space-24) 0 0;
+  .modal__body {
+    padding: 4px var(--tonight-pad) 20px;
+    scrollbar-gutter: auto;
   }
-
-  &__state h3 {
-    font-size: var(--fv-text-h4-size);
-    line-height: var(--fv-text-h4-lh);
-    font-weight: var(--fv-weight-medium);
-    margin: 0 0 var(--fv-space-12);
-  }
-
-  &__state p {
-    margin: 0 0 var(--fv-space-20);
-    color: var(--fv-color-text-secondary);
-  }
-
-  &__state p:last-child {
-    margin-bottom: 0;
-  }
-
-  @include mediaMax(400px) {
-    &__filters {
-      grid-template-columns: minmax(0, 1fr);
+  .modal__footer {
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 14px var(--tonight-pad) max(16px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--fv-color-border);
+    .tonight-action {
+      min-width: 124px;
+      &.primary {
+        min-width: 172px;
+      }
     }
+  }
+  &:has(.watch-tonight__result) .modal__footer .tonight-action {
+    flex: 1;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--fv-color-accent);
+    outline-offset: 2px;
+  }
 
-    &__suggestion {
-      grid-template-columns: 80px minmax(0, 1fr);
-      gap: 14px;
+  @include mediaMax($tablet - 0.02px) {
+    --tonight-target: 44px;
+    --tonight-pad: 18px;
+    --tonight-gap: 14px;
+    max-width: 540px;
+    max-height: min(94%, calc(100% - 6px));
+
+    .modal__grabber::after {
+      left: 21px;
+      width: 38px;
+      background: color-mix(in srgb, var(--tonight-muted) 45%, transparent);
     }
+    .modal__header {
+      gap: 8px;
+      min-height: 72px;
+      padding-block: 14px 6px;
+    }
+    .modal__header-text {
+      font-size: clamp(18px, 5.1vw, 21px);
+    }
+    .modal__body {
+      padding-bottom: 16px;
+    }
+    .modal__footer {
+      padding-block: 12px max(14px, env(safe-area-inset-bottom));
+      gap: 8px;
+      .tonight-action {
+        min-width: 0;
+        flex: 1;
+        padding-inline: 10px;
+        gap: 6px;
+        &.primary {
+          min-width: 0;
+          flex: 1.1;
+        }
+      }
+    }
+  }
+  @include mediaMax(399px) {
+    .modal__footer .tonight-action {
+      padding-inline: 6px;
+    }
+  }
+  @include mediaMax(374px) {
+    --tonight-pad: 14px;
+    --tonight-gap: 12px;
+    .modal__header-text {
+      font-size: 18px;
+    }
+    .modal__footer {
+      flex-direction: column-reverse;
+      .tonight-action,
+      .tonight-action.primary {
+        flex: none;
+      }
+    }
+  }
+  @include mediaMaxHeight(500px) {
+    --tonight-pad: 16px;
+    --tonight-gap: 10px;
+    max-height: calc(100% - 4px);
 
-    &__text h3 {
-      font-size: var(--fv-text-h4-size);
-      line-height: var(--fv-text-h4-lh);
+    .modal__grabber {
+      display: none;
+    }
+    .modal__header {
+      min-height: 0;
+      padding-block: 5px 3px;
+    }
+    .modal__header-text {
+      font-size: 18px;
+    }
+    .modal__body {
+      padding-block: 3px 8px;
+    }
+    .modal__footer {
+      padding-block: 6px max(6px, env(safe-area-inset-bottom));
+    }
+    @include mediaMin(500px) {
+      max-width: 738px;
     }
   }
 }
 </style>
 
-<style lang="scss">
+<style scoped lang="scss">
 @use "@/styles/media" as *;
 
-.watch-tonight .modal__body {
-  padding-bottom: var(--fv-space-24);
-}
-
-.watch-tonight .modal__footer {
-  flex-wrap: wrap;
-}
-
-.watch-tonight .modal__footer > .ant-btn {
-  flex: 1;
-  min-width: 0;
-}
-
-@include mediaMax(480px) {
-  .watch-tonight .modal__footer {
-    flex-direction: column-reverse;
+.tonight-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--tonight-target);
+  max-width: 100%;
+  padding: 7px 16px;
+  border: 1px solid var(--fv-color-border);
+  border-radius: 999px;
+  background: var(--fv-color-bg-primary);
+  color: var(--fv-color-text-primary);
+  font: 500 14px/1.3 var(--fv-font-ui);
+  cursor: pointer;
+  &.primary {
+    background: var(--fv-color-brand-button);
+    border-color: transparent;
+    color: white;
+    font-weight: 700;
   }
+  &:disabled {
+    opacity: 0.52;
+    cursor: default;
+  }
+  @include mediaHover {
+    &:enabled:hover {
+      background: var(--tonight-active);
+      color: var(--tonight-link);
+    }
+    &.primary:enabled:hover {
+      background: color-mix(in srgb, var(--fv-color-brand-button) 90%, black);
+      color: white;
+    }
+  }
+  &:enabled:active {
+    filter: brightness(0.91);
+  }
+}
+.watch-tonight__content,
+.watch-tonight__result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tonight-gap);
+}
+.watch-tonight__filters {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.22fr);
+  gap: 10px;
+}
+.watch-tonight__progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--tonight-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
 
-  .watch-tonight .modal__footer > .ant-btn {
-    flex: none;
-    width: 100%;
-    white-space: normal;
-    height: auto;
-    min-height: 44px;
+  strong {
+    white-space: nowrap;
+    font-weight: 700;
+    color: var(--fv-color-text-primary);
+  }
+  .track {
+    flex: 1;
+    overflow: hidden;
+    border-radius: 4px;
+    height: 4px;
+    background: var(--fv-color-border);
+    span {
+      display: block;
+      height: 100%;
+      min-width: 9px;
+      border-radius: inherit;
+      background: var(--fv-color-brand-button);
+    }
+  }
+}
+.watch-tonight__state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px 4px 26px;
+  text-align: center;
+  h3 {
+    margin: 0;
+    font: 700 21px/1.2 var(--fv-font-display);
+    letter-spacing: -0.03em;
+  }
+  p {
+    margin: 0;
+    max-width: 360px;
+    color: var(--tonight-muted);
+    text-wrap: balance;
+  }
+  .symbol {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 5px;
+    border-radius: 21px;
+    color: var(--tonight-link);
+    background: var(--tonight-active);
+  }
+  &.error .symbol {
+    color: color-mix(
+      in srgb,
+      var(--fv-color-negative) 53%,
+      var(--fv-color-bg-inverted)
+    );
+    background: var(--fv-color-negative-soft);
+  }
+  &.loading :deep(svg) {
+    animation: uiSpinnerSpin 1.4s linear infinite;
+    @include mediaReducedMotion {
+      animation: none;
+    }
+  }
+  .tonight-action {
+    margin-top: 6px;
+  }
+}
+@include mediaTablet {
+  .watch-tonight__content:has(.watch-tonight__result) {
+    gap: 16px;
+  }
+}
+@include mediaMax($tablet - 0.02px) {
+  .watch-tonight__filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+    gap: 8px;
+  }
+  .watch-tonight__progress {
+    gap: 10px;
+  }
+  .watch-tonight__state {
+    padding: 14px 0 18px;
+    h3 {
+      font-size: 19px;
+    }
+  }
+}
+@include mediaMax(374px) {
+  .watch-tonight__progress {
+    gap: 7px;
+    font-size: 13px;
+  }
+}
+@include mediaMaxHeight(500px) {
+  @include mediaMin(500px) {
+    .watch-tonight__content:has(.watch-tonight__filters) {
+      grid-template-columns: 146px minmax(0, 1fr);
+      gap: 14px;
+    }
+    .watch-tonight__filters {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      gap: 6px;
+    }
+    .watch-tonight__progress {
+      font-size: 13px;
+      line-height: 17px;
+    }
+  }
+  .watch-tonight__state {
+    padding: 4px;
+    gap: 5px;
+    .symbol {
+      display: none;
+    }
+    .tonight-action {
+      margin-top: 2px;
+    }
   }
 }
 </style>

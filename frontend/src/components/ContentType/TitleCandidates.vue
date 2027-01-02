@@ -113,7 +113,7 @@ function countries(movie: Candidate): string {
               >{{ movie.title }}</a
             >
             <span
-              >{{ contentTypeLabel(movie) }} ·
+              >{{ contentTypeLabel(movie) }},
               {{
                 movie.publishDate
                   ? new Date(movie.publishDate).getUTCFullYear()

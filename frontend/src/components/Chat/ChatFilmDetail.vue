@@ -9,11 +9,10 @@ import {
   type UserMovie,
 } from "@/stores/movies/types/movies.types";
 import { GenreLabels } from "@/components/Genres/constants/genres.constants";
-import { formatAverageRating, formatYear } from "@/utils";
-import BaseModal from "@/components/BaseModal/BaseModal.vue";
+import FilmPreviewDialog from "@/components/Catalog/FilmPreviewDialog.vue";
+import CatalogPreviewHero from "@/components/Catalog/CatalogPreviewHero.vue";
 import ConfirmDialog from "@/components/ConfirmDialog/ConfirmDialog.vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
-import MoviePoster from "@/components/MoviePoster/MoviePoster.vue";
 import type { ChatFilm } from "./chat-model";
 
 const props = defineProps<{ film: ChatFilm; owner: string }>();
@@ -28,13 +27,19 @@ const filmId = computed(() => props.film.id);
 const movie = useChatMovie(filmId);
 const confirmRemove = shallowRef(false);
 const latestRating = shallowRef<number | null | undefined>();
-const rating = computed(() =>
-  formatAverageRating(
+
+const preview = computed(() => ({
+  id: props.film.id,
+  title: props.film.title,
+  isSerial: props.film.isSerial,
+  publishDate: props.film.publishDate,
+  contentKind: movie.value?.contentKind,
+  imageUrl: props.film.poster?.url || movie.value?.imageUrl,
+  averageRating:
     latestRating.value === undefined
       ? props.film.averageRating
-      : latestRating.value
-  )?.replace(".", ",")
-);
+      : latestRating.value,
+}));
 const genre = computed(() => movie.value?.genres?.[0]);
 const entry = ref<ChatFilm["entry"] | UserMovie>(props.film.entry);
 const saving = shallowRef(false);
@@ -122,41 +127,16 @@ async function save(
 }
 </script>
 <template>
-  <BaseModal v-model="open" headerless :aria-label="film.title" hide-footer>
-    <template #cover>
-      <div class="feature">
-        <MoviePoster
-          class="poster"
-          :src="film.poster?.url"
-          :seed="film.id"
-          :title="film.title"
-          priority
-        />
-        <span v-if="rating" class="rating"
-          ><BaseIcon name="ph:star-fill" :width="15" :height="15" />{{
-            rating
-          }}</span
-        >
-        <button
-          class="close"
-          type="button"
-          aria-label="Закрыть"
-          @click="open = false"
-        >
-          <BaseIcon name="ph:x" />
-        </button>
-        <h2>{{ film.title }}</h2>
+  <FilmPreviewDialog v-model="open" compact :label="film.title">
+    <template #default>
+      <CatalogPreviewHero :movie="preview" compact />
+      <div class="summary" :aria-busy="saving">
         <div class="meta">
-          <span v-if="film.publishDate">{{ formatYear(film.publishDate) }}</span
-          ><span v-if="genre">{{ GenreLabels[genre] ?? genre }}</span
-          ><RouterLink :to="{ name: 'detail', params: { id: film.id } }"
+          <span v-if="genre">{{ GenreLabels[genre] ?? genre }}</span>
+          <RouterLink :to="{ name: 'detail', params: { id: film.id } }"
             >Подробнее</RouterLink
           >
         </div>
-      </div>
-    </template>
-    <template #body>
-      <div class="summary" :aria-busy="saving">
         <p v-if="movie?.description">{{ movie.description }}</p>
         <div v-if="entry" class="status">
           <span
@@ -168,7 +148,7 @@ async function save(
             :disabled="saving"
             @click="save('later')"
           >
-            Хочу посмотреть
+            Смотреть позже
           </button>
           <button
             type="button"
@@ -211,31 +191,34 @@ async function save(
         >
           <BaseIcon name="ph:chat-circle" />К сообщению
         </button>
-        <div class="actions">
-          <button
-            v-if="!entry"
-            type="button"
-            :disabled="saving"
-            @click="save('add')"
-          >
-            <BaseIcon name="ph:bookmarks-simple" />В коллекцию
-          </button>
-          <button
-            v-else
-            type="button"
-            aria-label="Удалить из коллекции"
-            :disabled="saving"
-            @click="confirmRemove = true"
-          >
-            <BaseIcon name="ph:trash" />Из коллекции
-          </button>
-          <button type="button" class="share" @click="emit('share', film)">
-            <BaseIcon name="ph:paper-plane-right" />В чат
-          </button>
-        </div>
       </div>
     </template>
-  </BaseModal>
+    <template #footer>
+      <div class="actions">
+        <button
+          v-if="!entry"
+          type="button"
+          :disabled="saving"
+          @click="save('add')"
+        >
+          <BaseIcon :width="18" :height="18" name="ph:bookmarks-simple" />В
+          коллекцию
+        </button>
+        <button
+          v-else
+          type="button"
+          aria-label="Удалить из коллекции"
+          :disabled="saving"
+          @click="confirmRemove = true"
+        >
+          <BaseIcon :width="18" :height="18" name="ph:trash" />Из коллекции
+        </button>
+        <button type="button" class="share" @click="emit('share', film)">
+          <BaseIcon :width="18" :height="18" name="ph:paper-plane-right" />В чат
+        </button>
+      </div>
+    </template>
+  </FilmPreviewDialog>
   <ConfirmDialog
     v-if="confirmRemove"
     v-model="confirmRemove"
@@ -248,50 +231,22 @@ async function save(
 </template>
 <style scoped lang="scss">
 @use "@/styles/media" as *;
-.feature {
-  background: #242730;
-  color: white;
-  padding: 22px;
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: clamp(170px, 28dvh, 250px);
-  box-sizing: border-box;
-  overflow: hidden;
-  flex: none;
-}
-.poster,
-.feature:after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-}
-.feature:after {
-  content: "";
-  background: linear-gradient(transparent 15%, #060609ee);
-}
-h2 {
-  font: 500 26px/1.1 var(--fv-font-display);
-  color: white;
-  margin: 45px 0 10px;
-  overflow-wrap: anywhere;
-}
+
 .meta {
   display: flex;
+  align-items: center;
   gap: 14px;
   flex-wrap: wrap;
+  justify-content: space-between;
   font-size: 14px;
-}
-.meta a {
-  color: white;
-  text-decoration: underline;
+  margin-bottom: 12px;
+  a {
+    color: var(--fv-color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 button,
-.rating,
 .status span {
   display: inline-flex;
   align-items: center;
@@ -307,32 +262,13 @@ button,
 button:disabled {
   cursor: default;
 }
-.close,
-.rating {
-  position: absolute;
-  top: 14px;
-  background: #17171b99;
-  backdrop-filter: blur(8px);
-}
-.close {
-  right: 14px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-}
-.rating {
-  left: 14px;
-  border-radius: 10px;
-  padding: 5px 9px;
-  cursor: default;
-}
-.rating :deep(svg),
+
 .active,
 .scores button:hover {
-  color: #eda520;
+  color: var(--fv-color-warning);
 }
 .summary {
-  padding: 18px 22px 22px;
+  padding: var(--preview-gap) var(--preview-pad) 0;
   font-size: 15px;
   text-align: left;
   overflow-wrap: anywhere;
@@ -396,45 +332,35 @@ small,
   padding: 8px;
   margin: 0 auto 10px;
 }
+
 .actions {
+  width: 100%;
   gap: 10px;
 }
 .actions button {
   flex: 1;
+  min-width: 0;
   background: var(--fv-color-bg-secondary);
-  border-radius: 12px;
-  min-height: 46px;
-  font-weight: 500;
+  border-radius: 999px;
+  min-height: var(--preview-action);
+  font: 500 14px/20px var(--fv-font-ui);
+  padding: 4px;
+  svg {
+    flex: none;
+  }
 }
 .actions .share {
   background: var(--fv-color-brand-button);
   color: white;
 }
-@include mediaMax($tablet) {
-  .summary {
-    padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
-  }
-  .feature {
-    min-height: clamp(145px, 24dvh, 210px);
-    padding: 16px;
-  }
-}
-@include mediaMaxHeight(480px) {
-  .feature {
-    min-height: 110px;
-    padding: 12px;
-  }
-  h2 {
-    font-size: 19px;
-    margin: 36px 0 6px;
-  }
-  .summary {
-    padding-block: 12px;
-  }
+button:focus-visible {
+  outline: 2px solid var(--fv-color-accent);
+  outline-offset: 2px;
 }
 @include mediaMax(410px) {
   .status {
     font-size: 12px;
+    flex-wrap: wrap;
   }
   .summary {
     font-size: 14px;
@@ -442,11 +368,8 @@ small,
   .scores {
     gap: 1px;
   }
-  h2 {
-    font-size: 22px;
-  }
-  .actions button {
-    font-size: 13px;
+  .scores :deep(svg) {
+    max-width: 100%;
   }
 }
 </style>

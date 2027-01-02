@@ -92,7 +92,24 @@ const actorInitials = (name: string): string =>
       class="catalog-preview__actor"
     >
       <div class="catalog-preview__actor-avatar">
-        <BaseIcon name="ph:user" :width="18" :height="18" />
+        <img
+          v-if="
+            (actor.imageThumbnailUrl || actor.imageUrl) &&
+            !actorPhotoErrors.has(actor.id)
+          "
+          :src="actor.imageThumbnailUrl || actor.imageUrl || undefined"
+          alt=""
+          loading="lazy"
+          referrerpolicy="no-referrer"
+          @error="actorPhotoErrors.add(actor.id)"
+        />
+        <BaseIcon
+          v-else
+          name="ph:user"
+          :width="18"
+          :height="18"
+          aria-hidden="true"
+        />
       </div>
       <span>{{ actor.name }}</span>
     </div>
@@ -232,58 +249,71 @@ const actorInitials = (name: string): string =>
 }
 
 .catalog-preview__actors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.catalog-preview__actors-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  margin-top: 12px;
-  padding: 10px 16px;
-  border: 1px solid var(--fv-color-border);
-  border-radius: var(--fv-radius-sm);
-  background: var(--fv-color-bg-primary);
-  color: var(--fv-color-text-primary);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: 2px solid var(--fv-color-accent);
-    outline-offset: -2px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  @include mediaMax(920px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @include mediaMin(375px) {
+    @include mediaMax($tablet - 0.02px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
   }
 }
-
-.catalog-preview__actor {
+.catalog-preview__actors-toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 44px;
-  padding: 0 13px 0 7px;
-  border-radius: 999px;
-  background: var(--fv-color-bg-primary);
-  font-size: 14px;
-  font-weight: 500;
+  cursor: pointer;
+  background: none;
+  color: var(--fv-color-text-secondary);
+  padding: 0;
+  border: 0;
+  font: 500 14px/20px var(--fv-font-ui);
+  min-height: 44px;
+  align-self: start;
+  &:focus-visible {
+    outline: 2px solid var(--fv-color-accent);
+    outline-offset: 2px;
+  }
+  &:hover {
+    color: var(--fv-color-text-primary);
+  }
 }
-
-.catalog-preview__actor-avatar {
+.catalog-preview__actor {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
+  gap: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 500 14px/20px var(--fv-font-ui);
+  @include mediaMax($tablet - 0.02px) {
+    font-size: 13px;
+    gap: 7px;
+  }
+}
+.catalog-preview__actor-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
+  overflow: hidden;
   background: var(--fv-color-bg-secondary);
   color: var(--fv-color-text-secondary);
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  @include mediaMax($tablet - 0.02px) {
+    width: 30px;
+    height: 30px;
+  }
 }
-
 @include mediaMax($tablet - 0.02px) {
   .actors-grid {
     gap: 8px;

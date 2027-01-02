@@ -198,7 +198,6 @@ describe("Загрузка коллекции после прямого откр
           CollectionFiltersBar: true,
           ConfirmDialog: true,
           WatchTonightModal: true,
-          "a-auto-complete": true,
           "a-input": true,
         },
       },
@@ -226,7 +225,6 @@ describe("Загрузка коллекции после прямого откр
           StateBlock: true,
           CollectionFiltersBar: true,
           WatchTonightModal: true,
-          "a-auto-complete": true,
           "a-button": true,
           "a-input": true,
         },
@@ -267,7 +265,6 @@ describe("Загрузка коллекции после прямого откр
           PosterGridSkeleton: true,
           StateBlock: true,
           CollectionFiltersBar: true,
-          "a-auto-complete": true,
           "a-button": true,
           "a-input": true,
         },
@@ -305,7 +302,6 @@ describe("Загрузка коллекции после прямого откр
           PosterGridSkeleton: true,
           StateBlock: true,
           CollectionFiltersBar: true,
-          "a-auto-complete": true,
           "a-button": true,
           "a-input": true,
         },
@@ -341,7 +337,6 @@ describe("Загрузка коллекции после прямого откр
           PosterGridSkeleton: true,
           StateBlock: true,
           CollectionFiltersBar: true,
-          "a-auto-complete": true,
           "a-button": true,
           "a-input": true,
         },
@@ -397,12 +392,7 @@ describe("Загрузка коллекции после прямого откр
           PosterGridSkeleton: true,
           StateBlock: true,
           CollectionFiltersBar: true,
-          "a-auto-complete": {
-            name: "AutoCompleteStub",
-            props: ["options"],
-            emits: ["search"],
-            template: "<div/>",
-          },
+          teleport: true,
           "a-button": true,
           "a-input": true,
         },
@@ -412,18 +402,22 @@ describe("Загрузка коллекции после прямого откр
     await flushPromises();
     await wrapper.get(".quick-add-fab__button").trigger("click");
 
-    const autocomplete = wrapper.findComponent({ name: "AutoCompleteStub" });
+    const input = wrapper.get(".quick-search input");
 
-    autocomplete.vm.$emit("search", "Фильм");
+    await input.setValue("Фильм");
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    expect(autocomplete.props("options")).toEqual([
-      {
-        value: "unloaded",
-        label: "Фильм • фильм • год не указан • уже в коллекции",
-        disabled: true,
-      },
-    ]);
+
+    const rows = wrapper.findAll(".quick-option");
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].attributes("value")).toBe("unloaded");
+    expect(rows[0].get(".quick-option__title").text()).toBe("Фильм");
+    expect(rows[0].get(".quick-option__meta > span").text()).toBe("Фильм");
+    expect(rows[0].text()).toContain("Год не указан");
+    expect(rows[0].text()).toContain("Уже в коллекции");
+    expect(rows[0].attributes("disabled")).toBeDefined();
+    expect(rows[0].text()).not.toMatch(/[•·]/);
 
     expect(
       mocks.fetch.mock.calls.some(
@@ -432,9 +426,9 @@ describe("Загрузка коллекции после прямого откр
       )
     ).toBe(true);
 
-    autocomplete.vm.$emit("search", "Новый запрос");
+    await input.setValue("Новый запрос");
     await nextTick();
-    expect(autocomplete.props("options")).toEqual([]);
+    expect(wrapper.findAll(".quick-option")).toHaveLength(0);
   });
 
   it("не заменяет новые подсказки поздним ответом старого поиска", async () => {
@@ -470,12 +464,7 @@ describe("Загрузка коллекции после прямого откр
           PosterGridSkeleton: true,
           StateBlock: true,
           CollectionFiltersBar: true,
-          "a-auto-complete": {
-            name: "AutoCompleteStub",
-            props: ["options"],
-            emits: ["search"],
-            template: "<div/>",
-          },
+          teleport: true,
           "a-button": true,
           "a-input": true,
         },
@@ -485,11 +474,11 @@ describe("Загрузка коллекции после прямого откр
     await flushPromises();
     await wrapper.get(".quick-add-fab__button").trigger("click");
 
-    const autocomplete = wrapper.findComponent({ name: "AutoCompleteStub" });
+    const input = wrapper.get(".quick-search input");
 
-    autocomplete.vm.$emit("search", "old");
+    await input.setValue("old");
     await vi.advanceTimersByTimeAsync(300);
-    autocomplete.vm.$emit("search", "new");
+    await input.setValue("new");
     await vi.advanceTimersByTimeAsync(300);
     finish({
       status: 200,
@@ -498,7 +487,7 @@ describe("Загрузка коллекции после прямого откр
 
     await flushPromises();
     expect(
-      autocomplete.props("options").map((item: { value: string }) => item.value)
+      wrapper.findAll(".quick-option").map((item) => item.attributes("value"))
     ).toEqual(["new"]);
   });
 
@@ -526,12 +515,6 @@ describe("Загрузка коллекции после прямого откр
           PosterGridSkeleton: true,
           StateBlock: true,
           CollectionFiltersBar: true,
-          "a-auto-complete": {
-            name: "AutoCompleteStub",
-            props: ["options", "getPopupContainer"],
-            emits: ["search", "select"],
-            template: `<div ref="trigger"><Teleport v-if="options.length" :to="getPopupContainer ? getPopupContainer($refs.trigger) : 'body'"><button data-test="quick-add-option" @click="$emit('select',options[0].value)">{{options[0].label}}</button></Teleport></div>`,
-          },
           "a-button": true,
           "a-input": true,
         },
@@ -540,15 +523,17 @@ describe("Загрузка коллекции после прямого откр
 
     await flushPromises();
     await wrapper.get(".quick-add-fab__button").trigger("click");
-    wrapper
-      .findComponent({ name: "AutoCompleteStub" })
-      .vm.$emit("search", "Новый");
+
+    const input = document.querySelector<HTMLInputElement>(
+      ".quick-search input"
+    )!;
+
+    input.value = "Новый";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
 
     await vi.advanceTimersByTimeAsync(300);
 
-    const option = document.querySelector<HTMLButtonElement>(
-      '[data-test="quick-add-option"]'
-    );
+    const option = document.querySelector<HTMLButtonElement>(".quick-option");
 
     expect(option).not.toBeNull();
     if (!option) throw new Error("Нет подсказки");

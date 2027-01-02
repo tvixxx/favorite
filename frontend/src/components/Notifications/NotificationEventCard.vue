@@ -7,11 +7,9 @@ import {
   ref,
   watch,
 } from "vue";
-import { Tooltip } from "ant-design-vue";
-import { useMediaQuery } from "@vueuse/core";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
 import { useDateTime } from "@/composable/useDateTime";
-import type { NotificationEvent } from "./center.types";
+import { systemCategories, type NotificationEvent } from "./center.types";
 import { safeNotificationActions } from "./notification-actions";
 
 const props = defineProps<{
@@ -29,18 +27,40 @@ defineEmits<{
 
 const text = ref<HTMLElement | null>(null);
 const truncated = ref(false);
-const desktopPointer = useMediaQuery("(hover: hover) and (pointer: fine)");
+
 const actions = computed(() => safeNotificationActions(props.item.actions));
-const { formatInstant } = useDateTime();
+const { dateKey, formatInstant } = useDateTime();
 const kind = computed(() =>
   props.item.source === "system"
-    ? { NEWS: "Новости", SERVICE: "Работа сервиса", RELEASE: "Обновление" }[
-        props.item.category ?? "NEWS"
-      ]
+    ? systemCategories.find(
+        (option) => option.id === (props.item.category ?? "NEWS")
+      )
     : props.item.type === "CHAT_MESSAGE"
-    ? "Сообщение"
-    : "Дружба"
+    ? { label: "Сообщение", icon: "ph:chat-circle" }
+    : { label: "Дружба", icon: "ph:user-plus" }
 );
+const stamp = computed(() => {
+  const value = props.item.createdAt;
+  const time = formatInstant(value, { hour: "2-digit", minute: "2-digit" });
+  const day = dateKey(value);
+  const today = dateKey(new Date());
+
+  if (!day || !today) return formatInstant(value);
+
+  const days = (Date.parse(today) - Date.parse(day)) / 86400000;
+  const label =
+    days === 0
+      ? "Сегодня"
+      : days === 1
+      ? "Вчера"
+      : formatInstant(value, {
+          day: "numeric",
+          month: "short",
+          year: today.slice(0, 4) !== day.slice(0, 4) ? "numeric" : undefined,
+        });
+
+  return label + " " + time;
+});
 let observer: ResizeObserver | undefined;
 
 function measure(): void {
@@ -68,70 +88,37 @@ onBeforeUnmount(() => observer?.disconnect());
   <article
     class="notification-event"
     :class="{ 'is-read': !!item.readAt, 'is-compact': compact }"
+    :aria-label="item.readAt ? 'Прочитано' : 'Непрочитано'"
   >
-    <span
-      class="notification-event__dot"
-      :aria-label="item.readAt ? 'Прочитано' : 'Непрочитано'"
-    />
-    <div class="notification-event__body">
-      <div class="notification-event__meta">
-        <span>{{ kind }}</span
-        ><time :datetime="item.createdAt">{{
-          formatInstant(item.createdAt, {
-            day: "2-digit",
-            month: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          })
-        }}</time>
-      </div>
-      <h3 v-if="item.source === 'system'">{{ item.title }}</h3>
-      <Tooltip
-        :title="truncated && desktopPointer ? item.body : undefined"
-        placement="topLeft"
-        :trigger="['hover', 'focus']"
-        :overlay-style="{
-          maxWidth: 'min(480px, calc(100vw - 32px))',
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-        }"
+    <button
+      class="story"
+      type="button"
+      :disabled="disabled"
+      @click="$emit('full', item)"
+    >
+      <span class="meta"
+        ><BaseIcon
+          :name="kind?.icon ?? 'ph:bell'"
+          :width="17"
+          :height="17"
+        /><strong>{{ kind?.label ?? "Система" }}</strong
+        ><time
+          :datetime="item.createdAt"
+          :title="formatInstant(item.createdAt)"
+          >{{ stamp }}</time
+        ></span
       >
-        <p
-          ref="text"
-          class="notification-event__text"
-          :tabindex="truncated ? 0 : undefined"
-        >
-          {{ item.body }}
-        </p>
-      </Tooltip>
-      <div class="notification-event__actions">
-        <button
-          v-if="truncated"
-          type="button"
-          :disabled="disabled"
-          @click="$emit('full', item)"
-        >
-          Полный текст
-        </button>
-        <button
-          v-for="action in actions"
-          :key="action.path"
-          type="button"
-          :disabled="disabled"
-          @click="$emit('navigate', item, action.path)"
-        >
-          {{ action.label }}
-        </button>
-        <button
-          v-if="item.category === 'RELEASE'"
-          type="button"
-          :disabled="disabled"
-          @click="$emit('update', item)"
-        >
-          Проверить обновление
-        </button>
-      </div>
-    </div>
+      <strong class="event-title" v-if="item.source === 'system'">{{
+        item.title
+      }}</strong>
+      <span
+        class="notification-event__text"
+        ref="text"
+        :title="truncated ? item.body : undefined"
+        >{{ item.body }}</span
+      >
+      <span v-if="truncated && !compact" class="expand">Полный текст</span>
+    </button>
     <button
       v-if="!item.readAt"
       type="button"
@@ -141,108 +128,191 @@ onBeforeUnmount(() => observer?.disconnect());
       :disabled="disabled"
       @click="$emit('read', item)"
     >
-      <BaseIcon name="ph:check" :width="18" />
+      <BaseIcon name="ph:check" :width="18" :height="18" />
     </button>
+    <div v-if="actions.length || item.category === 'RELEASE'" class="actions">
+      <button
+        v-for="action in actions"
+        :key="action.path"
+        type="button"
+        :disabled="disabled"
+        @click="$emit('navigate', item, action.path)"
+      >
+        {{ action.label
+        }}<BaseIcon name="ph:arrow-up-right" :width="15" :height="15" />
+      </button>
+      <button
+        v-if="item.category === 'RELEASE'"
+        type="button"
+        :disabled="disabled"
+        @click="$emit('update', item)"
+      >
+        <BaseIcon name="ph:arrow-clockwise" :width="18" :height="18" />Проверить
+        обновление
+      </button>
+    </div>
   </article>
 </template>
 <style scoped lang="scss">
 @use "@/styles/media" as *;
-
 .notification-event {
-  display: grid;
-  grid-template-columns: 6px minmax(0, 1fr) auto;
-  gap: 10px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--fv-color-border);
-  color: var(--fv-color-text-primary);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
-  &:last-child {
-    border-bottom: 0;
-  }
-  &__dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--fv-color-brand);
-    margin-top: 8px;
-  }
-  &.is-read &__dot {
-    background: var(--fv-color-border);
-  }
-  &__meta {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    color: var(--fv-color-text-secondary);
-    font-size: 11px;
-    margin-bottom: 6px;
-  }
-  h3 {
-    font-size: 14px;
-    margin: 0 0 6px;
-  }
-  &__text {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-    font-size: 14px;
-    line-height: 1.5;
-    margin: 0;
-  }
-  &.is-read &__text {
-    color: var(--fv-color-text-secondary);
-  }
-  &__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 14px;
-    margin-top: 6px;
-  }
-  &__actions button {
-    padding: 4px 0;
-    background: transparent;
-    border: 0;
-    color: var(--fv-color-link);
-    font: inherit;
-    font-size: 12px;
-    min-height: 32px;
-    text-align: left;
-    cursor: pointer;
+  border-radius: 18px;
+  padding: 0 10px 4px;
+  background: color-mix(
+    in srgb,
+    var(--fv-color-accent) 5%,
+    var(--fv-color-bg-primary)
+  );
+  border: 1px solid transparent;
+  &.is-read {
+    background: var(--fv-color-bg-primary);
+    border-color: var(--fv-color-border);
   }
   &__read {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 36px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--fv-color-text-secondary);
-    cursor: pointer;
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: var(--target);
+    height: var(--target);
+    padding: 0;
+    background: var(--fv-color-bg-primary);
+    color: var(--link);
+    border: 1px solid var(--fv-color-border);
   }
-  button:disabled {
-    cursor: default;
+  &__text,
+  &.is-compact .event-title {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines, 3);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
   &.is-compact {
-    padding: 11px 0;
+    --lines: 1;
+    border-radius: 14px;
   }
-  &.is-compact &__text {
-    -webkit-line-clamp: 2;
+  &:not(.is-read) .story {
+    padding-right: calc(var(--target) + 9px);
+    min-height: calc(var(--target) + 12px);
+  }
+  &.is-read &__text {
+    color: var(--muted);
+  }
+}
+.story {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  width: 100%;
+  padding: 13px 6px 3px;
+  gap: 6px;
+  border-radius: 13px;
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 400;
+  &:last-child,
+  .notification-event:not(:has(.actions)) & {
+    padding-bottom: 10px;
+  }
+}
+.is-compact .story {
+  gap: 3px;
+  padding-top: 9px;
+  font-size: 14px;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 2px 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--link);
+}
+.is-read .meta {
+  color: var(--muted);
+}
+.meta strong {
+  font-weight: 500;
+}
+.meta time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.event-title {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: auto;
+  max-width: 100%;
+}
+.actions button,
+.expand {
+  padding: 0 7px;
+  gap: 6px;
+  color: var(--link);
+  font-size: 14px;
+  font-weight: 500;
+}
+.expand {
+  padding: 0;
+}
+.notification-event:focus-within {
+  background: var(--hover);
+}
+.notification-event__read:focus-visible {
+  background: var(--fv-color-bg-inverted);
+  color: var(--fv-color-text-inverted);
+}
+@include mediaHover {
+  .notification-event:hover {
+    background: var(--hover);
+  }
+  .notification-event__read:not(:disabled):hover {
+    background: var(--fv-color-bg-inverted);
+    color: var(--fv-color-text-inverted);
+    border-color: transparent;
+  }
+  .actions button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@container (max-width:620px) {
+  .meta {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .event-title {
+    font-size: 15px;
+  }
+  .story {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .actions button {
     font-size: 13px;
   }
 }
-@include mediaMax(767px) {
+@container (max-width:425px) {
   .notification-event {
-    gap: 8px;
-    &__text {
-      font-size: 13px;
-    }
-    &__read {
-      width: 28px;
-    }
+    padding-inline: 6px;
+  }
+}
+@container (max-width:299px) {
+  .meta time {
+    margin-left: 0;
   }
 }
 </style>

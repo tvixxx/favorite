@@ -211,6 +211,7 @@ describe("Переключатели персональных настроек",
 
   it("выбирает основную аналитику, оставляя счётчики в предпросмотре", async () => {
     await open();
+    await wrapper.get('[aria-label="Вид аналитики"]').trigger("click");
     await wrapper.get('input[value="basic"]').setValue(true);
     await flushPromises();
     expect(
@@ -252,6 +253,62 @@ describe("Переключатели персональных настроек",
     ).toBe("false");
 
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("при сбое повтора сохраняет прежний выбор и позволяет отменить попытку", async () => {
+    await open("personal");
+    mocks.fetch.mockRejectedValueOnce(new Error("offline"));
+
+    await wrapper.get("#preference-collectionFilesEnabled").trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toContain("Повторить");
+    expect(
+      wrapper
+        .get("#preference-collectionFilesEnabled")
+        .attributes("aria-checked")
+    ).toBe("false");
+
+    mocks.fetch.mockRejectedValueOnce(new Error("offline"));
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+    expect(mocks.fetch.mock.calls.at(-1)?.[1].data).toEqual({
+      collectionFilesEnabled: true,
+    });
+
+    expect(
+      wrapper
+        .get("#preference-collectionFilesEnabled")
+        .attributes("aria-checked")
+    ).toBe("false");
+
+    const attempts = mocks.fetch.mock.calls.length;
+
+    await wrapper.get('[role="alert"] button:last-child').trigger("click");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(mocks.fetch).toHaveBeenCalledTimes(attempts);
+  });
+
+  it("добавляет папку в пример только после подтверждения сервера", async () => {
+    await open("personal");
+
+    let done!: (reply: unknown) => void;
+
+    mocks.fetch.mockReturnValueOnce(
+      new Promise((resolve) => {
+        done = resolve;
+      })
+    );
+
+    await wrapper.get("#preference-collectionFilesEnabled").trigger("click");
+    expect(
+      wrapper.find('[data-preview="collectionFilesEnabled"]').exists()
+    ).toBe(false);
+
+    done({ status: 200, data: { ...profile, collectionFilesEnabled: true } });
+    await flushPromises();
+    expect(
+      wrapper.get('[data-preview="collectionFilesEnabled"]').isVisible()
+    ).toBe(true);
   });
 
   it("показывает нужные значения по умолчанию и сохраняет выбор после нового входа", async () => {

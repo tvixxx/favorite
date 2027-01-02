@@ -19,7 +19,7 @@ const film = computed(() =>
 );
 const genre = computed(() => film.value?.genres?.[0]);
 const rating = computed(() =>
-  formatAverageRating(film.value?.averageRating)?.replace(".", ",")
+  formatAverageRating(film.value?.averageRating)
 );
 </script>
 <template>

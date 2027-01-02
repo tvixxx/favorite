@@ -1,50 +1,66 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onScopeDispose,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
-import PersonalSettings from "@/components/PersonalSettings/PersonalSettings.vue";
+import PersonalSettings, {
+  type SaveStatus,
+} from "@/components/PersonalSettings/PersonalSettings.vue";
 import { useMainStore } from "@/state/state";
+
+const props = defineProps<{ fromFeedback?: boolean }>();
+
+defineEmits<{ back: [] }>();
 
 const route = useRoute();
 const router = useRouter();
 const store = useMainStore();
 const sections = [
-  {
-    id: "appearance",
-    title: "Вид приложения",
-    description: "Что показывать в медиатеке и профиле",
-    icon: "ph:eye",
-    count: "7 настроек",
-  },
-  {
-    id: "personal",
-    title: "Персональные настройки",
-    description: "Инструменты для работы с коллекцией",
-    icon: "ph:gear",
-    count: "3 настройки",
-  },
-  {
-    id: "notifications",
-    title: "Уведомления",
-    description: "Какие события присылать в приложении",
-    icon: "ph:bell",
-    count: "3 настройки",
-  },
+  { id: "appearance", title: "Вид приложения", icon: "ph:eye" },
+  { id: "personal", title: "Коллекция", icon: "ph:folder" },
+  { id: "notifications", title: "Уведомления", icon: "ph:bell" },
 ] as const;
 const selected = computed(
   () =>
     sections.find((section) => section.id === route.query.section) ??
     sections[0]
 );
+const saveStatus = shallowRef<SaveStatus>("idle");
+const busy = computed(
+  () => store.isUpdatingProfile || saveStatus.value === "saving"
+);
+const status = computed(() => (busy.value ? "saving" : saveStatus.value));
+const descriptions = {
+  idle: "Автосохранение",
+  saving: "Сохраняем…",
+  saved: "Сохранено",
+  error: "Не сохранено",
+};
 const content = useTemplateRef<HTMLDivElement>("content");
 let animation: Animation | undefined;
 
-function chooseSection(section: (typeof sections)[number]["id"]): void {
-  if (store.isUpdatingProfile || selected.value.id === section) return;
-  void router.replace({
-    name: "profile-settings",
-    query: section === "appearance" ? {} : { section },
+async function chooseSection(
+  section: (typeof sections)[number]["id"]
+): Promise<void> {
+  if (busy.value || selected.value.id === section) return;
+
+  await router.replace({
+    query: section === "appearance" && !props.fromFeedback ? {} : { section },
   });
+}
+
+async function showFiles(): Promise<void> {
+  await chooseSection("personal");
+  await nextTick();
+  content.value
+    ?.querySelector<HTMLButtonElement>("#preference-collectionFilesEnabled")
+    ?.focus({ preventScroll: true });
 }
 
 watch(
@@ -66,296 +82,243 @@ onScopeDispose(() => animation?.cancel());
 
 <template>
   <main class="additional-settings" aria-labelledby="additional-settings-title">
-    <RouterLink to="/profile" class="additional-settings__back"
-      ><BaseIcon name="ph:arrow-left" :width="18" :height="18" />В
-      профиль</RouterLink
-    >
-    <header class="additional-settings__heading">
-      <div>
-        <h1 id="additional-settings-title">Дополнительные настройки</h1>
-        <p>Вид приложения, инструменты коллекции и уведомления.</p>
-      </div>
-      <span class="additional-settings__save-hint"
-        ><BaseIcon name="ph:check" :width="16" :height="16" />Сохраняются
-        автоматически</span
+    <div class="subnav">
+      <button
+        v-if="fromFeedback"
+        type="button"
+        class="additional-settings__back text-link"
+        :disabled="busy"
+        @click="$emit('back')"
       >
-    </header>
-    <div class="additional-settings__shell">
-      <nav
-        class="additional-settings__categories"
-        aria-label="Категории настроек"
+        <BaseIcon name="ph:arrow-left" :width="18" :height="18" />К сообщению
+      </button>
+      <RouterLink
+        v-else
+        to="/profile"
+        class="additional-settings__back text-link"
       >
-        <h2>Разделы настроек</h2>
-        <p>Выберите, что настроить</p>
-        <button
-          v-for="section in sections"
-          :key="section.id"
-          type="button"
-          :aria-label="section.title"
-          :aria-pressed="selected.id === section.id"
-          :disabled="store.isUpdatingProfile"
-          @click="chooseSection(section.id)"
-        >
-          <BaseIcon :name="section.icon" :width="20" :height="20" /><span
-            >{{ section.title }}<small>{{ section.count }}</small></span
-          >
-        </button>
-      </nav>
-      <section
-        class="additional-settings__detail"
-        :aria-labelledby="`settings-${selected.id}-title`"
-      >
-        <header class="additional-settings__selected">
-          <span class="additional-settings__icon"
-            ><BaseIcon :name="selected.icon" :width="22" :height="22"
-          /></span>
-          <div>
-            <h2 :id="`settings-${selected.id}-title`">{{ selected.title }}</h2>
-            <p>{{ selected.description }}</p>
-          </div>
-        </header>
-        <div ref="content" class="additional-settings__content">
-          <PersonalSettings :section="selected.id" />
-        </div>
-      </section>
+        <BaseIcon name="ph:arrow-left" :width="18" :height="18" />В профиль
+      </RouterLink>
+      <span class="save-hint" :class="status" role="status">
+        <BaseIcon
+          :name="
+            status === 'saving'
+              ? 'ph:circle-dashed'
+              : status === 'error'
+              ? 'ph:warning-circle'
+              : 'ph:check'
+          "
+          :width="16"
+          :height="16"
+        />
+        {{ descriptions[status] }}
+      </span>
     </div>
-    <p class="additional-settings__note">
-      Выбор сохраняется в вашем аккаунте и доступен после входа на других
-      устройствах.
+
+    <header class="page-title">
+      <h1 id="additional-settings-title">Настройки</h1>
+      <button
+        v-if="selected.id !== 'personal'"
+        type="button"
+        class="files-shortcut"
+        aria-label="Импорт и экспорт"
+        :disabled="busy"
+        @click="showFiles"
+      >
+        <BaseIcon name="ph:folder" :width="18" :height="18" />
+        <span>Импорт<span class="wide"> и экспорт</span></span>
+      </button>
+    </header>
+
+    <nav
+      class="additional-settings__categories"
+      aria-label="Категории настроек"
+    >
+      <button
+        v-for="section in sections"
+        :key="section.id"
+        type="button"
+        :aria-label="section.title"
+        :aria-pressed="selected.id === section.id"
+        :disabled="busy"
+        @click="chooseSection(section.id)"
+      >
+        <BaseIcon :name="section.icon" :width="18" :height="18" />
+        <span v-if="section.id === 'appearance'"
+          >Вид<span class="wide"> приложения</span></span
+        >
+        <span v-else>{{ section.title }}</span>
+      </button>
+    </nav>
+
+    <div ref="content" class="additional-settings__content">
+      <PersonalSettings :section="selected.id" @status="saveStatus = $event" />
+    </div>
+    <p class="endnote">
+      <BaseIcon name="ph:user" :width="17" :height="17" />
+      Ваш выбор привязан к аккаунту и доступен на других устройствах.
     </p>
   </main>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss">
 @use "@/styles/media" as *;
+@use "@/styles/account-page" as *;
+
+.modal.layout-picker {
+  @include accountDialog;
+}
 .additional-settings {
-  width: 100%;
-  min-width: 0;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 28px 32px 40px;
-  &__back {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    margin-bottom: 12px;
-    color: var(--fv-color-text-secondary);
-    font-size: var(--fv-text-p4-size);
-    line-height: var(--fv-text-p4-lh);
-  }
-  &__heading {
+  @include accountPage(1192px);
+  .save-hint,
+  .endnote {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    margin-bottom: 24px;
-    h1 {
-      margin: 0 0 8px;
-      font-size: 30px;
-      line-height: 36px;
-    }
-    p {
-      margin: 0;
-      color: var(--fv-color-text-secondary);
-      font-size: var(--fv-text-p4-size);
-      line-height: var(--fv-text-p4-lh);
-    }
-  }
-  &__save-hint {
-    display: inline-flex;
     align-items: center;
     gap: 6px;
-    flex-shrink: 0;
-    color: var(--fv-color-text-secondary);
-    font-size: var(--fv-text-caption-size);
-    line-height: var(--fv-text-caption-lh);
-    :deep(svg) {
-      color: var(--fv-color-positive);
+    font-size: 14px;
+    color: var(--account-muted);
+  }
+  .endnote {
+    justify-content: center;
+    margin-top: 18px;
+  }
+  .save-hint {
+    svg {
+      color: color-mix(
+        in srgb,
+        var(--fv-color-positive) 41%,
+        var(--fv-color-bg-inverted)
+      );
+    }
+    &.error,
+    &.error svg {
+      color: var(--account-danger);
+    }
+    &.saving,
+    &.saving svg {
+      color: var(--account-link);
+    }
+    &.saving svg {
+      animation: uiSpinnerSpin 1s linear infinite;
+      @include mediaReducedMotion {
+        animation: none;
+      }
     }
   }
-  &__shell {
-    display: grid;
-    grid-template-columns: 260px minmax(0, 1fr);
-    align-items: start;
-    min-width: 0;
-    border: 1px solid var(--fv-color-border);
-    border-radius: 18px;
+  .files-shortcut {
+    padding: 7px 16px;
     background: var(--fv-color-bg-primary);
-    box-shadow: var(--fv-shadow-low);
-    overflow: clip;
+    border: 1px solid var(--fv-color-border);
+    white-space: nowrap;
+    @include mediaHover {
+      &:enabled:hover {
+        background: var(--account-active);
+      }
+    }
   }
   &__categories {
-    align-self: stretch;
-    padding: 20px 16px;
-    border-right: 1px solid var(--fv-color-border);
-    background: var(--fv-color-bg-secondary);
-    h2 {
-      font: 700 17px/24px var(--fv-font-ui);
-      margin: 0 0 8px;
-    }
-    > p {
-      margin: 0 0 16px;
-      color: var(--fv-color-text-secondary);
-      font-size: 12px;
-      line-height: 16px;
-    }
+    display: flex;
+    width: fit-content;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 28px;
+    background: var(--fv-color-bg-primary);
+    box-shadow: var(--fv-shadow-card);
+    margin-bottom: var(--account-gap);
+
     button {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      width: 100%;
-      min-height: 64px;
-      padding: 12px 10px;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      background: transparent;
-      color: var(--fv-color-text-secondary);
-      text-align: left;
-      font: inherit;
-      font-size: 14px;
-      line-height: 20px;
-      cursor: pointer;
-      :deep(svg) {
-        flex-shrink: 0;
-      }
-      > span {
-        min-width: 0;
-      }
-      small {
-        display: block;
-        color: var(--fv-color-text-tertiary);
-        font-size: 12px;
-        line-height: 16px;
-        margin-top: 2px;
+      padding-inline: 19px;
+      color: var(--account-muted);
+
+      @include mediaTablet {
+        font-weight: 700;
       }
       &[aria-pressed="true"] {
-        background: var(--fv-color-bg-primary);
-        border-color: var(--fv-color-border);
-        color: var(--fv-color-text-primary);
+        color: var(--fv-color-text-inverted);
+        background: var(--fv-color-bg-inverted);
+        font-weight: 700;
       }
-      &:disabled {
-        cursor: wait;
-        opacity: 0.5;
-      }
-    }
-  }
-  &__detail {
-    min-width: 0;
-
-    @include mediaMin(768px) {
-      position: relative;
-
-      &:has(.layout-reset) .additional-settings__selected {
-        padding-right: 180px;
-      }
-
-      :deep(.layout-reset) {
-        position: absolute;
-        right: 22px;
-        top: 22px;
-      }
-    }
-  }
-  &__selected {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 20px 22px;
-    border-bottom: 1px solid var(--fv-color-border);
-    h2 {
-      margin: 0 0 4px;
-      font: 700 17px/24px var(--fv-font-ui);
-    }
-    p {
-      margin: 0;
-      color: var(--fv-color-text-secondary);
-      font-size: 12px;
-      line-height: 16px;
-    }
-  }
-  &__icon {
-    width: 40px;
-    height: 40px;
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    border-radius: var(--fv-radius-sm);
-    color: var(--fv-color-accent);
-    background: var(--fv-color-accent-soft);
-  }
-  &__content {
-    min-width: 0;
-    padding: 20px 22px;
-  }
-  &__note {
-    margin: 16px 0 0;
-    color: var(--fv-color-text-secondary);
-    font-size: var(--fv-text-p4-size);
-    line-height: var(--fv-text-p4-lh);
-  }
-  button:focus-visible,
-  &__back:focus-visible {
-    outline: 2px solid var(--fv-color-accent);
-    outline-offset: 2px;
-  }
-}
-@include mediaMax(1000px) {
-  .additional-settings__shell {
-    grid-template-columns: 220px minmax(0, 1fr);
-  }
-}
-@include mediaMax(767px) {
-  .additional-settings {
-    padding: 24px var(--fv-gutter-mobile);
-    &__heading {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 12px;
-      h1 {
-        font-size: 25px;
-        line-height: 30px;
-      }
-    }
-    &__shell {
-      display: block;
-    }
-    &__categories {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 4px;
-      padding: 8px;
-      border: 0;
-      border-bottom: 1px solid var(--fv-color-border);
-      > h2,
-      > p,
-      button small,
-      button :deep(svg) {
-        display: none;
-      }
-      button {
-        position: relative;
-        justify-content: center;
-        text-align: center;
-        min-height: 48px;
-        padding: 8px 4px;
-        font-size: 12px;
-        line-height: 16px;
-        &[aria-pressed="true"]::after {
-          content: "";
-          position: absolute;
-          left: 8px;
-          right: 8px;
-          bottom: 0;
-          height: 3px;
-          border-radius: 2px;
-          background: var(--fv-color-brand);
+      @include mediaHover {
+        &[aria-pressed="false"]:enabled:hover {
+          background: var(--account-active);
+          color: var(--account-link);
         }
       }
     }
-    &__selected,
-    &__content {
-      padding: 16px;
+  }
+  .panel {
+    padding-block: 14px 12px;
+  }
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 40px;
+    margin-bottom: 8px;
+    > svg {
+      color: var(--account-muted);
+    }
+  }
+  .switch-target {
+    display: grid;
+    place-items: center;
+    min-height: var(--account-target);
+    width: 48px;
+    flex: none;
+    cursor: pointer;
+  }
+  @include mediaMax($tablet - 0.02px) {
+    .panel {
+      padding-block: 9px;
+    }
+    .panel-heading {
+      min-height: 36px;
+      margin-bottom: 4px;
+    }
+    .save-hint,
+    .endnote {
+      font-size: 13px;
+    }
+    .endnote {
+      justify-content: flex-start;
+      align-items: flex-start;
+      margin-top: 14px;
+    }
+    .files-shortcut {
+      padding-inline: 12px;
+    }
+    .wide,
+    &__categories svg {
+      display: none;
+    }
+    &__categories {
+      display: grid;
+      grid-template-columns: 0.73fr 1.07fr 1.27fr;
+      gap: 3px;
+      width: 100%;
+      padding: 3px;
+      button {
+        justify-content: center;
+        min-width: 0;
+        padding: 4px 3px;
+      }
+    }
+  }
+  @include mediaMax($mobileXL - 0.02px) {
+    .files-shortcut {
+      font-size: 13px;
+      gap: 5px;
+      padding-inline: 10px;
+    }
+    &__categories button {
+      font-size: 13px;
+    }
+    .panel-heading {
+      gap: 6px;
+    }
+    .save-hint {
+      font-size: 12px;
     }
   }
 }
