@@ -66,6 +66,7 @@ async function open(path = "/profile/settings") {
 
   await router.push(path);
   wrapper = mount(AdditionalSettingsPage, {
+    attachTo: document.body,
     global: { plugins: [router], stubs: { BaseIcon: true } },
   });
 
@@ -75,6 +76,97 @@ async function open(path = "/profile/settings") {
 }
 
 describe("Дополнительные настройки", () => {
+  it("показывает текущие виды и раскрывает только выбранную настройку", async () => {
+    await open();
+
+    const summaries = wrapper.findAll(".layout-summary");
+
+    expect(summaries.map((button) => button.text())).toEqual([
+      expect.stringContaining("Обложки"),
+      expect.stringContaining("Мультивыбор"),
+      expect.stringContaining("По имени"),
+    ]);
+
+    expect(
+      wrapper.findAll(".layout-grid").filter((group) => group.isVisible())
+    ).toHaveLength(0);
+
+    await summaries[1].trigger("click");
+    expect(summaries[1].attributes("aria-expanded")).toBe("true");
+    expect(wrapper.get("#hint-INLINE").isVisible()).toBe(true);
+    expect(wrapper.get("#options-listAddMode").text()).toContain("В карточке");
+    await wrapper.get('[aria-label="Вид аналитики"]').trigger("click");
+    expect(wrapper.get(".visibility-settings__mode").isVisible()).toBe(true);
+    expect(wrapper.get(".visibility-settings__mode").text()).toContain(
+      "Основная"
+    );
+
+    expect(summaries[1].attributes("aria-expanded")).toBe("false");
+    expect(wrapper.get("#hint-INLINE").isVisible()).toBe(false);
+    expect(mocks.main.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("открывает импорт первым в коллекции без включения настройки", async () => {
+    const router = await open();
+
+    await wrapper.get('[aria-label="Импорт и экспорт"]').trigger("click");
+    await flushPromises();
+
+    expect(router.currentRoute.value.query.section).toBe("personal");
+    expect(
+      wrapper.findAll("[data-tour^='setting-']")[0].attributes("data-tour")
+    ).toBe("setting-collectionFilesEnabled");
+
+    expect(
+      wrapper
+        .get("#preference-collectionFilesEnabled")
+        .attributes("aria-checked")
+    ).toBe("false");
+
+    expect(mocks.main.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("блокирует переключение раздела и сброс на время сохранения", async () => {
+    const router = await open();
+
+    mocks.main.isUpdatingProfile = true;
+    await flushPromises();
+    expect(
+      wrapper.get('[aria-label="Импорт и экспорт"]').attributes("disabled")
+    ).toBeDefined();
+
+    expect(wrapper.get('[role="status"]').text()).toContain("Сохраняем");
+    await wrapper.get("nav button:nth-of-type(3)").trigger("click");
+    expect(router.currentRoute.value.query.section).toBeUndefined();
+    expect(
+      wrapper.get(".restore-layouts").attributes("disabled")
+    ).toBeDefined();
+  });
+
+  it("позволяет отменить ошибку с клавиатуры и продолжить с исходного переключателя", async () => {
+    await open("/profile/settings?section=personal");
+    mocks.main.updateProfile.mockRejectedValueOnce(new Error("offline"));
+
+    const toggle = wrapper.get<HTMLButtonElement>(
+      "#preference-collectionFilesEnabled"
+    );
+
+    toggle.element.focus();
+    await toggle.trigger("click");
+    await flushPromises();
+
+    const alert = wrapper.get('[role="alert"]');
+    const cancelButton = alert.get<HTMLButtonElement>("button:last-child");
+
+    expect(document.activeElement).toBe(alert.get("button").element);
+    cancelButton.element.focus();
+    await cancelButton.trigger("click");
+    await flushPromises();
+    expect(document.activeElement).toBe(toggle.element);
+    expect(toggle.attributes("aria-checked")).toBe("false");
+    expect(mocks.main.updateProfile).toHaveBeenCalledTimes(1);
+  });
+
   it("предлагает только согласованные варианты и сохраняет три независимых выбора", async () => {
     await open();
 
@@ -92,6 +184,12 @@ describe("Дополнительные настройки", () => {
       ["listAddMode", "INLINE"],
       ["actorsLayout", "FILMS"],
     ]) {
+      const summary = wrapper.get(`[aria-controls="options-${key}"]`);
+
+      if (summary.attributes("aria-expanded") !== "true") {
+        await summary.trigger("click");
+      }
+
       await wrapper.get('input[value="' + value + '"]').setValue(true);
       await flushPromises();
       expect(mocks.main.updateProfile).toHaveBeenLastCalledWith({
@@ -111,6 +209,7 @@ describe("Дополнительные настройки", () => {
   it("при отказе сервера показывает сохранённый вид и повторяет только неудачную смену", async () => {
     await open();
     mocks.main.updateProfile.mockRejectedValueOnce(new Error("network"));
+    await wrapper.get('[aria-controls="options-listAddMode"]').trigger("click");
     await wrapper.get('input[value="INLINE"]').setValue(true);
     await flushPromises();
     expect(

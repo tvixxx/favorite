@@ -10,23 +10,27 @@ import {
   type UserPreferenceKey,
   type UserPreferences,
 } from "@/utils/userPreferences";
+import PreferenceError from "./PreferenceError.vue";
 
 defineProps<{
   user: Partial<UserPreferences> | null | undefined;
   disabled: boolean;
-  pending: UserPreferenceKey | null;
-  error?: string;
-  errorKey?: UserPreferenceKey;
+  expanded: keyof UserPreferences | null;
+  pending: keyof UserPreferences | "defaults" | null;
+  errorKey?: keyof UserPreferences | "defaults";
 }>();
 
 defineEmits<{
   change: [key: UserPreferenceKey, checked: boolean];
+  toggle: [key: UserPreferenceKey];
   retry: [];
+  cancel: [];
 }>();
 
 const items = [
   {
     key: "showActorsSection",
+    icon: "ph:users",
     title: "Раздел «Актёры»",
     label: "Раздел «Актёры»",
     description:
@@ -34,6 +38,7 @@ const items = [
   },
   {
     key: "showAchievements",
+    icon: "ph:trophy",
     title: "Достижения",
     label: "Показывать достижения",
     description:
@@ -41,13 +46,15 @@ const items = [
   },
   {
     key: "showDetailedAnalytics",
-    title: "Подробная аналитика",
+    icon: "ph:chart-line-up",
+    title: "Аналитика",
     label: "Подробная аналитика",
     description:
       "Тренды и топ жанров. Основные счётчики коллекции остаются всегда.",
   },
   {
     key: "showCommunityTops",
+    icon: "ph:medal-fill",
     title: "Топы сообщества",
     label: "Топы сообщества",
     description:
@@ -57,21 +64,47 @@ const items = [
 </script>
 
 <template>
-  <section class="visibility-settings" aria-label="Настройки вида приложения">
+  <section class="visibility-settings panel" aria-label="Видимость">
+    <div class="panel-heading">
+      <h2>Видимость</h2>
+      <BaseIcon name="ph:eye" />
+    </div>
     <article
       v-for="item in items"
       :key="item.key"
       class="visibility-settings__card"
     >
       <div class="visibility-settings__heading">
-        <div class="visibility-settings__text">
-          <h3>{{ item.title }}</h3>
-          <p>{{ item.description }}</p>
-        </div>
+        <button
+          type="button"
+          class="show-preview"
+          :aria-label="
+            item.key === 'showDetailedAnalytics'
+              ? 'Вид аналитики'
+              : 'Пример. ' + item.title
+          "
+          :aria-expanded="expanded === item.key"
+          :aria-controls="'options-' + item.key"
+          :disabled="disabled"
+          @click="$emit('toggle', item.key)"
+        >
+          <BaseIcon :name="item.icon" :width="19" :height="19" />
+          <span>
+            {{ item.title }}
+            <small v-if="item.key === 'showDetailedAnalytics'">{{
+              getUserPreference(user, item.key) ? "Подробная" : "Основная"
+            }}</small>
+          </span>
+          <BaseIcon
+            :name="expanded === item.key ? 'ph:caret-up' : 'ph:caret-down'"
+            :width="16"
+            :height="16"
+          />
+        </button>
         <label
           v-if="item.key !== 'showDetailedAnalytics'"
           :for="`visibility-${item.key}`"
-          class="visibility-settings__switch-target"
+          class="switch-target"
         >
           <ASwitch
             :id="`visibility-${item.key}`"
@@ -83,158 +116,81 @@ const items = [
           />
         </label>
       </div>
-      <ARadioGroup
-        v-if="item.key === 'showDetailedAnalytics'"
-        class="visibility-settings__modes"
-        aria-label="Вид аналитики"
-        :value="getUserPreference(user, item.key) ? 'detailed' : 'basic'"
-        :disabled="disabled"
-        @update:value="$emit('change', item.key, $event === 'detailed')"
-      >
-        <ARadio value="basic" class="visibility-settings__mode"
-          ><span>Основная</span><small>Только счётчики коллекции</small></ARadio
-        >
-        <ARadio value="detailed" class="visibility-settings__mode"
-          ><span>Подробная</span
-          ><small>С трендами и топом жанров</small></ARadio
-        >
-      </ARadioGroup>
       <div
-        class="visibility-settings__preview"
-        :data-preview="item.key"
-        aria-live="polite"
+        v-show="expanded === item.key"
+        :id="'options-' + item.key"
+        class="details"
       >
-        <template v-if="item.key === 'showAchievements'">
-          <span class="visibility-settings__preview-title">Ваш профиль</span>
-          <Transition name="preview-reveal"
-            ><div
-              v-if="getUserPreference(user, item.key)"
-              class="preview-reveal"
-              data-preview-detail
-            >
-              <div>
-                <span class="visibility-settings__preview-detail"
-                  ><BaseIcon
-                    name="ph:trophy"
-                    :width="16"
-                    :height="16"
-                  />Достижения</span
-                >
-              </div>
-            </div></Transition
+        <ARadioGroup
+          v-if="item.key === 'showDetailedAnalytics'"
+          class="visibility-settings__modes"
+          aria-label="Подробность аналитики"
+          :value="getUserPreference(user, item.key) ? 'detailed' : 'basic'"
+          :disabled="disabled"
+          @update:value="$emit('change', item.key, $event === 'detailed')"
+        >
+          <ARadio value="basic" class="visibility-settings__mode"
+            >Основная</ARadio
           >
-          <span class="visibility-settings__preview-base"
-            >Основные счётчики коллекции</span
+          <ARadio value="detailed" class="visibility-settings__mode"
+            >Подробная</ARadio
           >
-          <p>
-            {{
-              getUserPreference(user, item.key)
-                ? "Блок достижений виден"
-                : "Блок достижений скрыт, награды сохраняются"
-            }}
-          </p>
-        </template>
-        <template v-else-if="item.key === 'showDetailedAnalytics'">
-          <span class="visibility-settings__preview-title"
-            >Статистика профиля</span
-          >
-          <span class="visibility-settings__preview-base"
-            >Основные счётчики коллекции</span
-          >
-          <Transition name="preview-reveal"
-            ><div
-              v-if="getUserPreference(user, item.key)"
-              class="preview-reveal"
-              data-preview-detail
-            >
-              <div>
-                <span class="visibility-settings__preview-detail"
-                  ><BaseIcon
-                    name="ph:chart-line-up"
-                    :width="16"
-                    :height="16"
-                  />Тренды и топ жанров</span
-                >
-              </div>
-            </div></Transition
-          >
-          <p>
-            {{
-              getUserPreference(user, item.key)
-                ? "Подробная аналитика видна"
-                : "Подробная аналитика скрыта"
-            }}
-          </p>
-        </template>
-        <template v-else-if="item.key === 'showCommunityTops'">
-          <span class="visibility-settings__preview-title">Основное меню</span>
-          <div class="visibility-settings__preview-menu">
-            <span>Медиатека</span>
-            <Transition name="preview-pill"
-              ><div
+        </ARadioGroup>
+        <div
+          class="visibility-settings__preview"
+          :data-preview="item.key"
+          aria-live="polite"
+        >
+          <div class="example">
+            <template v-if="item.key === 'showActorsSection'">
+              <span>Коллекция</span>
+              <span>Каталог</span>
+              <span v-if="getUserPreference(user, item.key)" data-preview-detail
+                >Актёры</span
+              >
+              <span>Списки</span>
+            </template>
+            <template v-else-if="item.key === 'showCommunityTops'">
+              <span>Медиатека</span>
+              <span v-if="getUserPreference(user, item.key)" data-preview-detail
+                >Топ</span
+              >
+              <span>Общение</span>
+            </template>
+            <template v-else>
+              <span>Основные счётчики коллекции</span>
+              <span
                 v-if="getUserPreference(user, item.key)"
-                class="preview-pill"
                 data-preview-detail
               >
-                <div>
-                  <span class="visibility-settings__preview-detail">Топ</span>
-                </div>
-              </div></Transition
-            >
-            <span>Общение</span>
+                {{
+                  item.key === "showAchievements"
+                    ? "Достижения"
+                    : "Тренды и жанры"
+                }}
+              </span>
+            </template>
           </div>
           <p>
-            {{
-              getUserPreference(user, item.key)
-                ? "Топы доступны из меню"
-                : "Пункт «Топ» скрыт из меню"
-            }}
+            <template v-if="!getUserPreference(user, item.key)">
+              {{
+                item.key === "showDetailedAnalytics"
+                  ? "Подробная аналитика скрыта."
+                  : "Раздел скрыт."
+              }}
+            </template>
+            {{ item.description }}
           </p>
-        </template>
-        <template v-else>
-          <span class="visibility-settings__preview-title"
-            >Разделы медиатеки</span
-          >
-          <div class="visibility-settings__preview-menu">
-            <span>Коллекция</span><span>Каталог</span>
-            <Transition name="preview-pill"
-              ><div
-                v-if="getUserPreference(user, item.key)"
-                class="preview-pill"
-                data-preview-detail
-              >
-                <div>
-                  <span class="visibility-settings__preview-detail"
-                    >Актёры</span
-                  >
-                </div>
-              </div></Transition
-            >
-            <span>Списки</span>
-          </div>
-          <p>
-            {{
-              getUserPreference(user, item.key)
-                ? "Вкладка «Актёры» видна"
-                : "Вкладка «Актёры» скрыта, актёрский состав остаётся"
-            }}
-          </p>
-        </template>
+        </div>
       </div>
-      <div
-        v-if="error && errorKey === item.key"
-        class="visibility-settings__error"
-        role="alert"
-      >
-        <span>{{ error }}</span>
-        <button type="button" :disabled="disabled" @click="$emit('retry')">
-          Повторить
-        </button>
-      </div>
+      <PreferenceError
+        v-if="errorKey === item.key"
+        @retry="$emit('retry')"
+        @cancel="$emit('cancel')"
+      />
     </article>
     <p class="visibility-settings__hint">
-      Меняется только ваш интерфейс. Эти настройки не меняют видимость профиля
-      для других.
+      Только для вас. Другие пользователи видят ваш профиль как обычно.
     </p>
   </section>
 </template>
@@ -242,228 +198,167 @@ const items = [
 <style scoped lang="scss">
 @use "@/styles/media" as *;
 .visibility-settings {
-  display: grid;
-  gap: var(--fv-space-16);
-
-  h3 {
-    margin: 0;
-    font-size: var(--fv-text-p3-size);
-    line-height: var(--fv-text-p3-lh);
-    font-weight: var(--fv-weight-medium);
-  }
-  :where(p) {
-    margin: 0;
-    font-size: var(--fv-text-p4-size);
-    line-height: var(--fv-text-p4-lh);
-    color: var(--fv-color-text-secondary);
-  }
-  &__hint {
-    margin-top: var(--fv-space-8);
-  }
-  &__card {
-    display: grid;
-    gap: var(--fv-space-16);
-    padding: var(--fv-space-16);
-    border: 1px solid var(--fv-color-border);
-    border-radius: var(--fv-radius-md);
-    min-width: 0;
+  &__card + &__card {
+    border-top: 1px solid var(--fv-color-border);
   }
   &__heading {
     display: flex;
-    align-items: flex-start;
-    gap: var(--fv-space-12);
-  }
-  &__text {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    p {
-      margin-top: var(--fv-space-4);
-    }
-  }
-  &__switch-target {
-    width: 44px;
-    height: 44px;
-    display: flex;
     align-items: center;
-    flex-shrink: 0;
-    cursor: pointer;
+    gap: 14px;
+    min-height: 60px;
   }
   &__modes {
-    display: grid;
-    gap: var(--fv-space-8);
+    display: flex;
+    padding: 3px;
+    gap: 4px;
+    background: var(--fv-color-bg-secondary);
+    margin: 6px 0 12px;
+    border-radius: 26px;
   }
   &__mode {
+    position: relative;
     display: flex;
     align-items: center;
-    min-height: 68px;
+    justify-content: center;
+    flex: 1;
+    min-width: 0;
     margin: 0;
-    padding: var(--fv-space-12);
-    border: 1px solid var(--fv-color-border);
-    border-radius: var(--fv-radius-sm);
-    font-size: var(--fv-text-p3-size);
-    line-height: var(--fv-text-p3-lh);
-    small {
-      display: block;
-      font-size: var(--fv-text-p4-size);
-      line-height: var(--fv-text-p4-lh);
-      color: var(--fv-color-text-secondary);
+    min-height: var(--account-target);
+    font: 500 14px/1.3 var(--fv-font-ui);
+    color: var(--account-muted);
+    border-radius: 26px;
+    :deep(.ant-radio) {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      opacity: 0;
+    }
+    :deep(.ant-radio + span) {
+      padding: 0;
     }
     &.ant-radio-wrapper-checked {
-      border-color: var(--fv-color-accent);
-      background: var(--fv-color-accent-soft);
+      background: var(--fv-color-bg-inverted);
+      color: var(--fv-color-text-inverted);
+      font-weight: 700;
     }
-    :deep(.ant-radio) {
-      align-self: center;
+    &:focus-within {
+      outline: 2px solid var(--fv-color-accent);
+      outline-offset: 2px;
     }
   }
   &__preview {
-    display: grid;
-    padding: var(--fv-space-12);
-    border-radius: var(--fv-radius-sm);
+    padding: 14px;
+    border-radius: var(--fv-radius-md);
     background: var(--fv-color-bg-secondary);
+  }
+  &__preview p,
+  &__hint {
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.42;
+    color: var(--account-muted);
+  }
+  &__hint {
+    margin-bottom: 7px;
+  }
+}
+.show-preview {
+  justify-content: flex-start;
+  align-self: stretch;
+  flex: 1;
+  min-width: 0;
+  gap: 15px;
+  color: inherit;
+  text-align: left;
+  font-size: 16px;
+  border-radius: var(--fv-radius-sm);
+  span {
+    display: grid;
+    gap: 1px;
     min-width: 0;
-    > * + * {
-      margin-top: var(--fv-space-8);
-    }
-    p {
-      font-size: var(--fv-text-caption-size);
-      line-height: var(--fv-text-caption-lh);
+  }
+  small {
+    font: 400 14px/1.42 var(--fv-font-ui);
+    color: var(--account-muted);
+  }
+  > svg:last-child {
+    margin-left: auto;
+    color: var(--account-muted);
+  }
+  > svg:first-child,
+  &[aria-expanded="true"] {
+    color: var(--account-link);
+  }
+  @include mediaHover {
+    &:enabled:hover {
+      background: var(--account-active);
     }
   }
-  &__preview-title {
-    font-size: var(--fv-text-p4-size);
-    line-height: var(--fv-text-p4-lh);
-    font-weight: var(--fv-weight-medium);
-  }
-  &__preview-detail,
-  &__preview-base {
-    display: flex;
-    align-items: center;
-    gap: var(--fv-space-8);
-    padding: var(--fv-space-8);
-    border-radius: var(--fv-radius-control);
+}
+.details {
+  padding: 2px 0 14px;
+  scroll-margin-block: 86px;
+}
+.example {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  span {
+    padding: 7px 10px;
+    border-radius: 9px;
+    font-weight: 500;
     background: var(--fv-color-bg-primary);
-    font-size: var(--fv-text-caption-size);
-    line-height: var(--fv-text-caption-lh);
   }
-  &__preview-detail {
-    color: var(--fv-color-accent);
+  [data-preview-detail] {
+    background: var(--account-active);
+    color: var(--account-link);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--account-link) 18%, transparent);
   }
-  &__preview-menu {
-    display: flex;
-    flex-wrap: wrap;
-    row-gap: var(--fv-space-4);
-    > span,
-    .preview-pill {
-      margin-right: var(--fv-space-4);
-      flex-shrink: 0;
-    }
-    > span {
-      padding: 6px var(--fv-space-8);
-      border-radius: var(--fv-radius-control);
-      background: var(--fv-color-bg-primary);
-      font-size: var(--fv-text-caption-size);
-      line-height: var(--fv-text-caption-lh);
-    }
+}
+@include mediaMax($desktopS - 0.02px) {
+  .visibility-settings__heading {
+    min-height: 54px;
   }
-  &__error {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--fv-space-8);
-    padding: var(--fv-space-12);
-    border-radius: var(--fv-radius-sm);
-    background: var(--fv-color-negative-soft);
-    color: var(--fv-color-negative);
-    font-size: var(--fv-text-p4-size);
-    line-height: var(--fv-text-p4-lh);
-    button {
-      min-height: 44px;
-      padding: var(--fv-space-8) var(--fv-space-12);
-      border: 0;
-      border-radius: var(--fv-radius-control);
-      font: inherit;
-      color: inherit;
-      background: transparent;
-      cursor: pointer;
+  .show-preview {
+    font-size: 15px;
+  }
+}
+@include mediaMax($tablet - 0.02px) {
+  .visibility-settings__heading {
+    min-height: 49px;
+    gap: 8px;
+  }
+  .visibility-settings__hint {
+    margin-top: 7px;
+  }
+  .show-preview {
+    gap: 10px;
+    span {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 3px;
     }
   }
 }
-
-.preview-reveal {
-  display: grid;
-  grid-template-rows: 1fr;
-  > div {
-    min-height: 0;
-    overflow: hidden;
+@include mediaMax(409px) {
+  .show-preview > svg:first-child {
+    display: none;
   }
 }
-.preview-pill {
-  display: grid;
-  grid-template-columns: 1fr;
-  > div {
-    display: flex;
-    min-width: 0;
-    overflow: hidden;
-  }
-  .visibility-settings__preview-detail {
-    white-space: nowrap;
-    padding: 6px var(--fv-space-8);
-  }
-}
-.preview-reveal-enter-active,
-.preview-reveal-leave-active {
-  transition: grid-template-rows 200ms var(--fv-ease), opacity 160ms ease,
-    margin-top 200ms var(--fv-ease);
-}
-.preview-pill-enter-active,
-.preview-pill-leave-active {
-  transition: grid-template-columns 200ms var(--fv-ease), opacity 160ms ease,
-    margin-right 200ms var(--fv-ease);
-}
-.preview-reveal-enter-from,
-.preview-reveal-leave-to {
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
-.visibility-settings__preview > .preview-reveal-enter-from,
-.visibility-settings__preview > .preview-reveal-leave-to {
-  margin-top: 0;
-}
-.preview-pill-enter-from,
-.preview-pill-leave-to {
-  grid-template-columns: 0fr;
-  opacity: 0;
-}
-.visibility-settings__preview-menu > .preview-pill-enter-from,
-.visibility-settings__preview-menu > .preview-pill-leave-to {
-  margin-right: 0;
-}
-@include mediaMin(1101px) {
-  .visibility-settings {
-    &__card {
-      grid-template-columns: minmax(0, 1fr) 240px;
-      gap: 12px 24px;
-      align-items: center;
-    }
-    &__preview {
-      grid-column: 2;
-      grid-row: 1 / span 2;
-    }
-    &__modes {
-      grid-column: 1;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+@include mediaMax($mobileXL - 0.02px) {
+  .show-preview {
+    font-size: 14px;
+    gap: 5px;
+    small {
+      font-size: 13px;
     }
   }
-}
-@include mediaReducedMotion {
-  .preview-reveal-enter-active,
-  .preview-reveal-leave-active,
-  .preview-pill-enter-active,
-  .preview-pill-leave-active {
-    transition: none;
+  .visibility-settings__mode {
+    font-size: 13px;
   }
 }
 </style>

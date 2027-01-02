@@ -37,12 +37,10 @@ defineProps<{ mode: LayoutPreferences[keyof LayoutPreferences] }>();
   </span>
 </template>
 <style scoped lang="scss">
-@use "@/styles/media" as *;
 .sketch {
-  display: grid;
-  grid-column: 1/-1;
-  grid-row: 1;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   height: 88px;
   border-radius: 10px;
@@ -76,8 +74,16 @@ defineProps<{ mode: LayoutPreferences[keyof LayoutPreferences] }>();
   justify-content: center;
   gap: 6px;
 }
+.stacks,
+.sample {
+  flex: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
 .stacks {
-  height: 100%;
+  height: 74px;
   align-items: flex-end;
 }
 .art {
@@ -309,7 +315,6 @@ defineProps<{ mode: LayoutPreferences[keyof LayoutPreferences] }>();
   }
   .stacks {
     scale: 0.62;
-    transform-origin: bottom;
   }
 }
 @container (max-width: 140px) {
@@ -337,11 +342,26 @@ defineProps<{ mode: LayoutPreferences[keyof LayoutPreferences] }>();
     scale: 0.6;
   }
 }
-@include mediaMax(860px) {
-  .sketch {
-    height: 72px;
-    grid-column: 3;
-    grid-row: 1;
+@container (max-width: 100px) {
+  .stacks {
+    scale: 0.5;
+  }
+  .sample {
+    scale: 0.4;
+  }
+  .sketch--MULTIPLE .sample {
+    scale: 0.54;
+  }
+}
+@container (max-width: 73px) {
+  .stacks {
+    scale: 0.4;
+  }
+  .sample {
+    scale: 0.31;
+  }
+  .sketch--MULTIPLE .sample {
+    scale: 0.46;
   }
 }
 </style>

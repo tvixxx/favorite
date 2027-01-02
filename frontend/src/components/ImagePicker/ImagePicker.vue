@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import BaseIcon from "@/components/BaseIcon/BaseIcon.vue";
-import ProtectedImage from "./ProtectedImage.vue";
+import FeedbackScreenshot from "./FeedbackScreenshot.vue";
 import { useMainStore } from "@/state/state";
 import { friendlyRequestError, getRequestStatus } from "@/utils/friendlyError";
 import { getApiResponseMessage } from "@/services/api";
@@ -105,7 +105,7 @@ function remove(): void {
 function cancel(): void {
   stop();
   freePreview();
-  filename.value = "";
+  if (!privateImage.value) filename.value = "";
   emit("update:modelValue", lastValid.value);
 }
 
@@ -140,10 +140,13 @@ async function chooseFile(event: Event): Promise<void> {
 
   controller = new AbortController();
   mode.value = "file";
-  filename.value = file.name;
+  if (!privateImage.value) {
+    filename.value = file.name;
+    info.value = null;
+  }
+
   error.value = "";
   previewFailed.value = false;
-  info.value = null;
   progress.value = 0;
   localPreview.value = URL.createObjectURL(file);
   uploadPhase.value = "uploading";
@@ -174,6 +177,7 @@ async function chooseFile(event: Event): Promise<void> {
     freePreview();
     discardTemporary();
     temporaryId = result.id;
+    filename.value = file.name;
     info.value = result;
     previewFailed.value = false;
 
@@ -197,8 +201,9 @@ async function chooseFile(event: Event): Promise<void> {
     error.value = [400, 422, 429].includes(status ?? 0)
       ? getApiResponseMessage(cause) ?? friendlyRequestError(cause)
       : friendlyRequestError(cause, {
-          fallback:
-            "Не удалось загрузить изображение. Можно повторить или вставить ссылку.",
+          fallback: privateImage.value
+            ? "Не удалось загрузить скриншот. Попробуйте ещё раз."
+            : "Не удалось загрузить изображение. Можно повторить или вставить ссылку.",
           byStatus: { 413: `Выберите изображение до ${maxMb.value} МБ` },
         });
 
@@ -318,6 +323,14 @@ onBeforeUnmount(() => {
         По ссылке
       </button>
     </div>
+    <FeedbackScreenshot
+      v-if="privateImage && showPreview && modelValue?.assetId && !uploading"
+      :asset-id="modelValue.assetId"
+      :filename="filename"
+      :byte-size="info?.byteSize"
+      :disabled="disabled"
+      @remove="remove"
+    />
     <div v-if="mode === 'file'" class="image-picker__file">
       <label
         class="image-picker__upload"
@@ -330,13 +343,38 @@ onBeforeUnmount(() => {
           :disabled="disabled"
           @change="chooseFile"
         />
-        <BaseIcon name="ph:upload-simple" :width="20" :height="20" />
-        {{ uploading ? "Выбрать другой файл" : "Выбрать изображение" }}
+        <template v-if="privateImage">
+          <BaseIcon
+            :name="
+              modelValue?.assetId ? 'ph:arrow-clockwise' : 'ph:upload-simple'
+            "
+            :width="18"
+            :height="18"
+          />
+          {{
+            uploading
+              ? "Выбрать другой"
+              : modelValue?.assetId
+              ? "Заменить"
+              : "Прикрепить скриншот"
+          }}
+        </template>
+        <template v-else>
+          <BaseIcon name="ph:upload-simple" :width="20" :height="20" />
+          {{ uploading ? "Выбрать другой файл" : "Выбрать изображение" }}
+        </template>
       </label>
-      <span class="image-picker__hint">
+      <span
+        v-if="privateImage && !modelValue?.assetId"
+        class="image-picker__hint"
+        >JPEG, PNG, WebP, HEIC или HEIF до {{ maxMb }} МБ</span
+      >
+      <span v-else-if="!privateImage" class="image-picker__hint">
         JPEG, PNG, WebP, HEIC до {{ maxMb }} МБ
       </span>
-      <span v-if="filename" class="image-picker__filename">{{ filename }}</span>
+      <span v-if="filename && !privateImage" class="image-picker__filename">{{
+        filename
+      }}</span>
     </div>
     <div v-else class="image-picker__url">
       <input
@@ -362,19 +400,14 @@ onBeforeUnmount(() => {
     </div>
     <p v-if="error" class="image-picker__error" role="alert">{{ error }}</p>
     <div
-      v-if="showPreview && preview"
+      v-if="showPreview && preview && !privateImage"
       class="image-picker__preview"
       :class="{
         'image-picker__preview--avatar': purpose === 'USER_AVATAR',
-        'image-picker__preview--screenshot': privateImage,
       }"
     >
-      <ProtectedImage
-        v-if="privateImage && modelValue?.assetId && !localPreview"
-        :asset-id="modelValue.assetId"
-      />
       <img
-        v-else-if="!previewFailed"
+        v-if="!previewFailed"
         :src="preview"
         :alt="`${label}: предпросмотр`"
         @error="previewFailed = true"
@@ -387,7 +420,7 @@ onBeforeUnmount(() => {
         }}
       </span>
     </div>
-    <div class="image-picker__result">
+    <div v-if="!privateImage || !showPreview" class="image-picker__result">
       <span v-if="info?.width && info?.height">
         {{ info.width }} × {{ info.height }}
         <template v-if="info.byteSize">
@@ -564,18 +597,6 @@ onBeforeUnmount(() => {
 
   &__preview--avatar {
     aspect-ratio: 1;
-  }
-
-  &__preview--screenshot {
-    width: min(100%, 480px);
-    aspect-ratio: auto;
-    min-height: 80px;
-
-    :deep(img) {
-      width: 100%;
-      height: auto;
-      max-height: 320px;
-    }
   }
 
   &__preview img {
